@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "id": "schematic",
+      "svg": "./schematic.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "text-layout",
+      "svg": "./text-layout.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "markers",
+      "svg": "./markers.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "text-independent",
+      "svg": "./text-independent.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}

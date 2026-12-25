@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="catalog-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="catalog-title" x="48" y="58" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#14253D">Basic shapes and line styles</text>
+  <text id="catalog-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#5B6B82">Compare shapes, paths, transparency, end shapes, and stacking order on one screen..</text>
+
+  <g id="catalog-top-row" fill="#FFFFFF" stroke="#B9C7D8" stroke-width="2">
+    <rect id="catalog-rect" x="52" y="126" width="100" height="72"/>
+    <rect id="catalog-rounded-rect" x="184" y="126" width="100" height="72" rx="18"/>
+    <circle id="catalog-circle" cx="366" cy="162" r="36"/>
+    <ellipse id="catalog-ellipse" cx="500" cy="162" rx="52" ry="31"/>
+    <polygon id="catalog-triangle" points="632,126 678,198 586,198"/>
+    <polygon id="catalog-star" points="766,124 777,150 806,151 783,169 791,198 766,181 741,198 749,169 726,151 755,150"/>
+    <path id="catalog-arc" d="M846 188 A40 32 0 0 1 918 154" fill="none" stroke="#7C4DAD" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="catalog-shape-labels" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" text-anchor="middle" fill="#41536B">
+    <text id="catalog-rect-label" x="102" y="222">rect</text>
+    <text id="catalog-rounded-label" x="234" y="222">rounded rect</text>
+    <text id="catalog-circle-label" x="366" y="222">circle</text>
+    <text id="catalog-ellipse-label" x="500" y="222">ellipse</text>
+    <text id="catalog-triangle-label" x="632" y="222">polygon</text>
+    <text id="catalog-star-label" x="766" y="222">multi-point</text>
+    <text id="catalog-arc-label" x="880" y="222">arc path</text>
+  </g>
+
+  <rect id="catalog-line-panel" x="48" y="258" width="526" height="220" rx="14" fill="#FFFFFF" stroke="#D7E0EB" stroke-width="1"/>
+  <text id="catalog-line-title" x="72" y="292" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#1E3550">Lines and Paths</text>
+  <line id="catalog-butt-line" x1="92" y1="330" x2="250" y2="330" stroke="#2463A8" stroke-width="10" stroke-linecap="butt"/>
+  <line id="catalog-round-line" x1="92" y1="370" x2="250" y2="370" stroke="#2F8B68" stroke-width="10" stroke-linecap="round"/>
+  <line id="catalog-square-line" x1="92" y1="410" x2="250" y2="410" stroke="#C66A35" stroke-width="10" stroke-linecap="square"/>
+  <g id="catalog-cap-labels" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#5B6B82">
+    <text id="catalog-butt-label" x="272" y="335">butt cap</text>
+    <text id="catalog-round-cap-label" x="272" y="375">round cap</text>
+    <text id="catalog-square-cap-label" x="272" y="415">square cap</text>
+  </g>
+  <polyline id="catalog-dashed-polyline" points="374,330 430,310 486,342 538,316" fill="none" stroke="#6A55A3" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="catalog-bezier" d="M374 390 Q430 342 476 390 C505 420 526 420 548 382" fill="none" stroke="#D14B64" stroke-width="4" stroke-linecap="round"/>
+  <text id="catalog-polyline-label" x="374" y="358" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#5B6B82">polyline / dash</text>
+  <text id="catalog-bezier-label" x="374" y="438" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#5B6B82">quadratic / cubic</text>
+
+  <rect id="catalog-layer-panel" x="596" y="258" width="316" height="220" rx="14" fill="#FFFFFF" stroke="#D7E0EB" stroke-width="1"/>
+  <text id="catalog-layer-title" x="620" y="292" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#1E3550">Transparency and Overlap</text>
+  <circle id="catalog-layer-blue" cx="700" cy="366" r="62" fill="#2878C8" fill-opacity="0.72" stroke="#1B5F9B" stroke-opacity="0.9" stroke-width="2"/>
+  <circle id="catalog-layer-green" cx="772" cy="366" r="62" fill="#35A46F" fill-opacity="0.62" stroke="#247A54" stroke-opacity="0.9" stroke-width="2"/>
+  <circle id="catalog-layer-red" cx="736" cy="402" r="42" fill="#E2605C" fill-opacity="0.58" stroke="#B64743" stroke-opacity="0.9" stroke-width="2"/>
+  <text id="catalog-layer-label" x="754" y="460" text-anchor="middle" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#5B6B82">fill-opacity / paint order</text>
+</svg>

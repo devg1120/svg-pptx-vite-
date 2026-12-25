@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs>
+    <marker id="scaled-arrow" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="10" refY="5" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="context-stroke"/>
+    </marker>
+    <marker id="fixed-arrow" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" markerWidth="18" markerHeight="18" refX="10" refY="5" orient="auto">
+      <polygon points="0 0 10 5 0 10 2.5 5" fill="context-stroke"/>
+    </marker>
+    <marker id="outlined-arrow" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" markerWidth="18" markerHeight="18" refX="10" refY="5" orient="auto" overflow="visible">
+      <g fill="white" stroke="context-stroke" stroke-width="1" stroke-linejoin="round">
+        <path d="M0 0L10 5L0 10L2.5 5Z"/>
+      </g>
+    </marker>
+    <g fill="#128063">
+      <marker id="offset-arrow" markerUnits="userSpaceOnUse" viewBox="10 0 10 10" preserveAspectRatio="xMaxYMin meet" markerWidth="24" markerHeight="18" refX="20" refY="5" orient="auto">
+        <path d="M10 0L20 5L10 10Z"/>
+      </marker>
+    </g>
+  </defs>
+  <rect width="960" height="540" fill="#F4F7FC"/>
+  <text x="42" y="57" font-family="NanumGothic" font-size="28" fill="#17263F">Editable SVG Arrow</text>
+  <text x="42" y="86" font-family="NanumGothic" font-size="14" fill="#55657F">Markers become separate native PowerPoint shapes</text>
+  <rect x="32" y="111" width="432" height="183" rx="12" fill="white" stroke="#DAE2EF"/>
+  <rect x="496" y="111" width="432" height="183" rx="12" fill="white" stroke="#DAE2EF"/>
+  <rect x="32" y="316" width="432" height="183" rx="12" fill="white" stroke="#DAE2EF"/>
+  <rect x="496" y="316" width="432" height="183" rx="12" fill="white" stroke="#DAE2EF"/>
+  <text x="56" y="145" font-family="NanumGothic" font-size="17" fill="#243750">Stroke width · two directions</text>
+  <path id="bidirectional" d="M78 205L414 205" fill="none" stroke="#2A63D4" stroke-width="4" marker-start="url(#scaled-arrow)" marker-end="url(#scaled-arrow)"/>
+  <text x="56" y="270" font-family="NanumGothic" font-size="13" fill="#63728B">auto-start-reverse / context-stroke</text>
+  <text x="520" y="145" font-family="NanumGothic" font-size="17" fill="#243750">Curved path · fixed marker size</text>
+  <path id="cubic-arrow" d="M550 234C623 149 771 149 865 234" fill="none" stroke="#8050BE" stroke-width="4" marker-end="url(#fixed-arrow)"/>
+  <text x="520" y="270" font-family="NanumGothic" font-size="13" fill="#63728B">Cubic endpoint tangent / userSpaceOnUse</text>
+  <text x="56" y="350" font-family="NanumGothic" font-size="17" fill="#243750">Rotated group · outlined arrow</text>
+  <g transform="translate(83 421) rotate(-9) scale(1.08)">
+    <path id="transformed-arrow" d="M0 15Q140 -48 295 15" fill="none" stroke="#D15067" stroke-width="4" marker-end="url(#outlined-arrow)"/>
+  </g>
+  <text x="56" y="475" font-family="NanumGothic" font-size="13" fill="#63728B">Uniform transform / explicit visible overflow</text>
+  <text x="520" y="350" font-family="NanumGothic" font-size="17" fill="#243750">Offset viewBox · definition color</text>
+  <line id="definition-color" x1="548" y1="397" x2="864" y2="442" stroke="#C5892C" stroke-width="4" marker-end="url(#offset-arrow)"/>
+  <text x="520" y="475" font-family="NanumGothic" font-size="13" fill="#63728B">refX/refY / inherited marker fill</text>
+</svg>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="architecture-definitions">
+    <marker id="architecture-arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="11" refY="6.5" viewBox="0 0 13 13" orient="auto" overflow="visible">
+      <path id="architecture-arrow-shape" d="M1 1 L12 6.5 L1 12 L3.5 6.5 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="architecture-background" x="0" y="0" width="960" height="540" fill="#F6F8FB"/>
+  <text id="architecture-title" x="44" y="54" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#152B43">Service Architecture</text>
+  <text id="architecture-subtitle" x="44" y="83" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#607188">Check for hierarchies, orthogonal connectors, branches, and external dependencies..</text>
+
+  <rect id="architecture-client-zone" x="44" y="110" width="872" height="86" rx="14" fill="#EAF2FA" stroke="#B9CADE" stroke-width="1"/>
+  <text id="architecture-client-zone-label" x="64" y="137" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#55708C">Client Tier</text>
+  <g id="architecture-clients" fill="#FFFFFF" stroke="#5382AE" stroke-width="2">
+    <rect id="architecture-web" x="178" y="143" width="150" height="36" rx="8"/>
+    <rect id="architecture-mobile" x="405" y="143" width="150" height="36" rx="8"/>
+    <rect id="architecture-partner" x="632" y="143" width="150" height="36" rx="8"/>
+  </g>
+  <g id="architecture-client-labels" font-family="NanumGothic" font-size="15" font-weight="400" font-style="normal" text-anchor="middle" fill="#1C3B58">
+    <text id="architecture-web-label" x="253" y="167">web app</text>
+    <text id="architecture-mobile-label" x="480" y="167">Mobile App</text>
+    <text id="architecture-partner-label" x="707" y="167">Partner API</text>
+  </g>
+
+  <path id="architecture-client-bus" d="M253 179 V218 H707 V179 M480 179 V218" fill="none" stroke="#6B8197" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="architecture-gateway-link" d="M480 218 V238" fill="none" stroke="#6B8197" stroke-width="3" marker-end="url(#architecture-arrow)"/>
+  <rect id="architecture-gateway" x="348" y="238" width="264" height="62" rx="12" fill="#245F98" stroke="#1C4D7B" stroke-width="2"/>
+  <text id="architecture-gateway-label" x="480" y="276" text-anchor="middle" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" fill="#FFFFFF">API Gateway</text>
+
+  <path id="architecture-service-bus" d="M480 300 V327 H236 V344 M480 327 V344 M480 327 H724 V344" fill="none" stroke="#6B8197" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="architecture-services" fill="#FFFFFF" stroke-width="2">
+    <rect id="architecture-auth" x="146" y="344" width="180" height="70" rx="12" stroke="#4E7CB4"/>
+    <rect id="architecture-order" x="390" y="344" width="180" height="70" rx="12" stroke="#795EB3"/>
+    <rect id="architecture-notify" x="634" y="344" width="180" height="70" rx="12" stroke="#B16650"/>
+  </g>
+  <g id="architecture-service-labels" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" text-anchor="middle" fill="#1A354F">
+    <text id="architecture-auth-label" x="236" y="374">Authentication Service</text>
+    <text id="architecture-order-label" x="480" y="374">Order Service</text>
+    <text id="architecture-notify-label" x="724" y="374">Notification Service</text>
+  </g>
+  <g id="architecture-service-details" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" text-anchor="middle" fill="#69798B">
+    <text id="architecture-auth-detail" x="236" y="397">Tokens and Permissions</text>
+    <text id="architecture-order-detail" x="480" y="397">Status and History</text>
+    <text id="architecture-notify-detail" x="724" y="397">Emails and messages</text>
+  </g>
+
+  <path id="architecture-storage-link" d="M236 414 V443 M480 414 V443 M724 414 V443" fill="none" stroke="#6B8197" stroke-width="2" marker-end="url(#architecture-arrow)"/>
+  <g id="architecture-stores" fill="#EEF3F7" stroke="#8294A7" stroke-width="2">
+    <path id="architecture-token-store" d="M180 451 C180 439 292 439 292 451 V482 C292 494 180 494 180 482 Z M180 451 C180 463 292 463 292 451"/>
+    <path id="architecture-order-store" d="M424 451 C424 439 536 439 536 451 V482 C536 494 424 494 424 482 Z M424 451 C424 463 536 463 536 451"/>
+    <path id="architecture-event-store" d="M668 451 C668 439 780 439 780 451 V482 C780 494 668 494 668 482 Z M668 451 C668 463 780 463 780 451"/>
+  </g>
+  <g id="architecture-store-labels" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" text-anchor="middle" fill="#42576C">
+    <text id="architecture-token-store-label" x="236" y="482">Session storage</text>
+    <text id="architecture-order-store-label" x="480" y="482">Order DB</text>
+    <text id="architecture-event-store-label" x="724" y="482">Event Queue</text>
+  </g>
+  <rect id="architecture-external" x="830" y="242" width="92" height="54" rx="10" fill="#FFF5EA" stroke="#C7894F" stroke-width="2" stroke-dasharray="6 4"/>
+  <text id="architecture-external-label" x="876" y="274" text-anchor="middle" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#79502D">External authentication</text>
+  <path id="architecture-external-link" d="M612 269 H818" fill="none" stroke="#C7894F" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#architecture-arrow)"/>
+</svg>

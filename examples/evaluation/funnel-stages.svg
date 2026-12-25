@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="funnel-background" x="0" y="0" width="960" height="540" fill="#FBFCFE"/>
+  <text id="funnel-title" x="48" y="58" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#172F48">Conversion funnel</text>
+  <text id="funnel-subtitle" x="48" y="89" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607187">Check polygon vertices, centre alignment, step-by-step width changes, and vertical alignment..</text>
+
+  <polygon id="funnel-stage-1" points="186,128 774,128 710,204 250,204" fill="#2C74B5" fill-opacity="0.94" stroke="#205B90" stroke-width="2" stroke-linejoin="round"/>
+  <polygon id="funnel-stage-2" points="250,218 710,218 656,294 304,294" fill="#4F68B3" fill-opacity="0.91" stroke="#3D5190" stroke-width="2" stroke-linejoin="round"/>
+  <polygon id="funnel-stage-3" points="304,308 656,308 608,384 352,384" fill="#8A5FA6" fill-opacity="0.89" stroke="#6E4B86" stroke-width="2" stroke-linejoin="round"/>
+  <polygon id="funnel-stage-4" points="352,398 608,398 566,474 394,474" fill="#2F8B69" fill-opacity="0.91" stroke="#246D53" stroke-width="2" stroke-linejoin="round"/>
+
+  <g id="funnel-stage-labels" font-family="NanumGothic" font-weight="400" font-style="normal" text-anchor="middle" fill="#FFFFFF">
+    <text id="funnel-stage-1-title" x="480" y="165" font-size="21">Awareness 100%</text>
+    <text id="funnel-stage-1-detail" x="480" y="188" font-size="12">Total traffic</text>
+    <text id="funnel-stage-2-title" x="480" y="255" font-size="21">WISHLIST 62%</text>
+    <text id="funnel-stage-2-detail" x="480" y="278" font-size="12">Detailed search</text>
+    <text id="funnel-stage-3-title" x="480" y="345" font-size="21">Review 31%</text>
+    <text id="funnel-stage-3-detail" x="480" y="368" font-size="12">Comparison of conditions</text>
+    <text id="funnel-stage-4-title" x="480" y="435" font-size="21">Switch 14%</text>
+    <text id="funnel-stage-4-detail" x="480" y="458" font-size="12">Final completion</text>
+  </g>
+
+  <g id="funnel-side-guides" fill="none" stroke="#9AA9B9" stroke-width="2" stroke-dasharray="6 5">
+    <line id="funnel-left-guide" x1="150" y1="128" x2="150" y2="474"/>
+    <line id="funnel-right-guide" x1="810" y1="128" x2="810" y2="474"/>
+  </g>
+  <g id="funnel-side-labels" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#64758A">
+    <text id="funnel-left-top" x="136" y="145" text-anchor="end">Wide input</text>
+    <text id="funnel-left-bottom" x="136" y="470" text-anchor="end">Narrow output</text>
+    <text id="funnel-right-top" x="824" y="145" text-anchor="start">588 px</text>
+    <text id="funnel-right-bottom" x="824" y="470" text-anchor="start">172 px</text>
+  </g>
+</svg>

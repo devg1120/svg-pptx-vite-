@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="process-definitions">
+    <marker id="process-arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" viewBox="0 0 14 14" orient="auto" overflow="visible">
+      <path id="process-arrow-shape" d="M1 1 L13 7 L1 13 L4 7 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="process-background" x="0" y="0" width="960" height="540" fill="#F5F8FC"/>
+  <text id="process-title" x="48" y="62" font-family="NanumGothic" font-size="30" font-weight="400" font-style="normal" fill="#132A43">Product Launch Process</text>
+  <text id="process-subtitle" x="48" y="94" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607188">Consecutive steps, reuse marker, Check the editability of multi-line labels.</text>
+
+  <path id="process-connector-1" d="M202 270 H215" fill="none" stroke="#6D7F94" stroke-width="3" marker-end="url(#process-arrow)"/>
+  <path id="process-connector-2" d="M372 270 H385" fill="none" stroke="#6D7F94" stroke-width="3" marker-end="url(#process-arrow)"/>
+  <path id="process-connector-3" d="M542 270 H555" fill="none" stroke="#6D7F94" stroke-width="3" marker-end="url(#process-arrow)"/>
+  <path id="process-connector-4" d="M712 270 H725" fill="none" stroke="#6D7F94" stroke-width="3" marker-end="url(#process-arrow)"/>
+
+  <g id="process-boxes" fill="#FFFFFF" stroke-width="2">
+    <rect id="process-box-1" x="52" y="184" width="150" height="172" rx="20" stroke="#2E73B8"/>
+    <rect id="process-box-2" x="222" y="184" width="150" height="172" rx="20" stroke="#5B63B7"/>
+    <rect id="process-box-3" x="392" y="184" width="150" height="172" rx="20" stroke="#8B5DAA"/>
+    <rect id="process-box-4" x="562" y="184" width="150" height="172" rx="20" stroke="#C06A4A"/>
+    <rect id="process-box-5" x="732" y="184" width="176" height="172" rx="20" stroke="#2D8A66"/>
+  </g>
+  <g id="process-icons" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle id="process-icon-1" cx="127" cy="232" r="18" stroke="#2E73B8"/>
+    <path id="process-icon-2" d="M279 244 L297 218 L315 244 Z" stroke="#5B63B7"/>
+    <rect id="process-icon-3" x="450" y="216" width="34" height="34" rx="5" stroke="#8B5DAA"/>
+    <polyline id="process-icon-4" points="610,242 627,222 641,235 659,214" stroke="#C06A4A"/>
+    <path id="process-icon-5" d="M789 231 L804 246 L835 216" stroke="#2D8A66"/>
+  </g>
+  <g id="process-numbers" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" text-anchor="middle" fill="#FFFFFF">
+    <circle id="process-number-bg-1" cx="75" cy="203" r="14" fill="#2E73B8"/>
+    <circle id="process-number-bg-2" cx="245" cy="203" r="14" fill="#5B63B7"/>
+    <circle id="process-number-bg-3" cx="415" cy="203" r="14" fill="#8B5DAA"/>
+    <circle id="process-number-bg-4" cx="585" cy="203" r="14" fill="#C06A4A"/>
+    <circle id="process-number-bg-5" cx="755" cy="203" r="14" fill="#2D8A66"/>
+    <text id="process-number-1" x="75" y="208">1</text>
+    <text id="process-number-2" x="245" y="208">2</text>
+    <text id="process-number-3" x="415" y="208">3</text>
+    <text id="process-number-4" x="585" y="208">4</text>
+    <text id="process-number-5" x="755" y="208">5</text>
+  </g>
+  <g id="process-primary-labels" font-family="NanumGothic" font-size="20" font-weight="400" font-style="normal" text-anchor="middle" fill="#17304B">
+    <text id="process-label-1" x="127" y="294">Problem definition</text>
+    <text id="process-label-2" x="297" y="294">Temporary structure design</text>
+    <text id="process-label-3" x="467" y="294">Prototype</text>
+    <text id="process-label-4" x="637" y="294">Verify</text>
+    <text id="process-label-5" x="820" y="294">Released</text>
+  </g>
+  <g id="process-secondary-labels" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" text-anchor="middle" fill="#66758A">
+    <text id="process-detail-1a" x="127" y="322">User needs and</text>
+    <text id="process-detail-1b" x="127" y="341">Organising constraints</text>
+    <text id="process-detail-2a" x="297" y="322">Key Assumptions</text>
+    <text id="process-detail-2b" x="297" y="341">Setting measurement criteria</text>
+    <text id="process-detail-3a" x="467" y="322">Editable</text>
+    <text id="process-detail-3b" x="467" y="341">Producing initial results</text>
+    <text id="process-detail-4a" x="637" y="322">With screen comparison and</text>
+    <text id="process-detail-4b" x="637" y="341">Fix Errors</text>
+    <text id="process-detail-5a" x="820" y="322">Version pinning and</text>
+    <text id="process-detail-5b" x="820" y="341">Regression testing</text>
+  </g>
+  <path id="process-footer-rule" d="M52 418 H908" fill="none" stroke="#D6E0EB" stroke-width="1"/>
+  <text id="process-footer" x="52" y="454" font-family="NanumGothic" font-size="15" font-weight="400" font-style="normal" fill="#607188">Verification points: Rounded corners, horizontal connecting lines, marker Orientation, centre-aligned text</text>
+</svg>

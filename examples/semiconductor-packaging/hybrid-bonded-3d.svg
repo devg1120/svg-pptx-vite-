@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="hb-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="hb-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">3D hybrid-bonded die stack</text>
+  <text id="hb-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Cu-to-Cu bond array, active base die, TSVand the lower part substrate Check the connection.</text>
+
+  <rect id="hb-top-die" x="334" y="130" width="292" height="100" rx="5" fill="#6F5CA4" stroke="#4E3D7C" stroke-width="2"/>
+  <text id="hb-top-label" x="480" y="178" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Top logic die</text>
+  <text id="hb-top-detail" x="480" y="205" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#E8E2F3">face-to-face stack</text>
+
+  <rect id="hb-bond-interface" x="320" y="230" width="320" height="44" fill="#E6DDD0" stroke="#B9A385" stroke-width="1"/>
+  <g id="hb-copper-bonds" fill="#C67D2D" stroke="#8E551B" stroke-width="1">
+    <circle id="hb-bond-1" cx="350" cy="252" r="9"/><circle id="hb-bond-2" cx="386" cy="252" r="9"/>
+    <circle id="hb-bond-3" cx="422" cy="252" r="9"/><circle id="hb-bond-4" cx="458" cy="252" r="9"/>
+    <circle id="hb-bond-5" cx="502" cy="252" r="9"/><circle id="hb-bond-6" cx="538" cy="252" r="9"/>
+    <circle id="hb-bond-7" cx="574" cy="252" r="9"/><circle id="hb-bond-8" cx="610" cy="252" r="9"/>
+  </g>
+
+  <rect id="hb-base-die" x="258" y="274" width="444" height="126" rx="5" fill="#3F75A5" stroke="#285279" stroke-width="2"/>
+  <text id="hb-base-label" x="480" y="322" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Active base die</text>
+  <text id="hb-base-detail" x="480" y="350" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#DDEAF5">routing / cache / I/O</text>
+  <g id="hb-tsvs" stroke="#E9CD64" stroke-width="7" stroke-linecap="round">
+    <line id="hb-tsv-1" x1="300" y1="290" x2="300" y2="388"/>
+    <line id="hb-tsv-2" x1="350" y1="290" x2="350" y2="388"/>
+    <line id="hb-tsv-3" x1="610" y1="290" x2="610" y2="388"/>
+    <line id="hb-tsv-4" x1="660" y1="290" x2="660" y2="388"/>
+  </g>
+  <g id="hb-base-routing" fill="none" stroke="#D3E4F2" stroke-width="3" stroke-dasharray="7 5">
+    <path id="hb-route-1" d="M350 294 H444 V380 H300"/>
+    <path id="hb-route-2" d="M610 294 H516 V380 H660"/>
+  </g>
+
+  <g id="hb-package-bumps" fill="#B7BEC7" stroke="#657383" stroke-width="1">
+    <circle id="hb-pb-1" cx="290" cy="414" r="11"/><circle id="hb-pb-2" cx="366" cy="414" r="11"/>
+    <circle id="hb-pb-3" cx="442" cy="414" r="11"/><circle id="hb-pb-4" cx="518" cy="414" r="11"/>
+    <circle id="hb-pb-5" cx="594" cy="414" r="11"/><circle id="hb-pb-6" cx="670" cy="414" r="11"/>
+  </g>
+  <rect id="hb-substrate" x="134" y="426" width="692" height="56" rx="4" fill="#3F8669" stroke="#28624C" stroke-width="2"/>
+  <g id="hb-substrate-traces" fill="none" stroke="#F0C75B" stroke-width="3" stroke-linecap="round">
+    <path id="hb-sub-route-1" d="M290 438 H214 V468"/>
+    <path id="hb-sub-route-2" d="M442 438 V468"/>
+    <path id="hb-sub-route-3" d="M518 438 V468"/>
+    <path id="hb-sub-route-4" d="M670 438 H746 V468"/>
+  </g>
+
+  <g id="hb-callouts" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#506377">
+    <text id="hb-callout-bond" x="706" y="252">hybrid bond array</text>
+    <line id="hb-callout-bond-line" x1="694" y1="248" x2="640" y2="248" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="hb-callout-tsv" x="194" y="334" text-anchor="end">TSV</text>
+    <line id="hb-callout-tsv-line" x1="206" y1="330" x2="292" y2="330" stroke="#7A8DA0" stroke-width="1"/>
+    <path id="hb-stack-guide" d="M734 130 H758 V400 H734" fill="none" stroke="#7A8DA0" stroke-width="1" stroke-dasharray="5 5"/>
+    <text id="hb-stack-guide-label" x="772" y="270">3D stack</text>
+  </g>
+</svg>

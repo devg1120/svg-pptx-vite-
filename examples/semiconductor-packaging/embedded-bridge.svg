@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="eb-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="eb-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">Embedded silicon bridge Cross-section</text>
+  <text id="eb-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Doubs die between local bridge, Micro-connections and general substrate routingScan.</text>
+
+  <rect id="eb-left-die" x="144" y="164" width="286" height="142" rx="5" fill="#3F75A5" stroke="#285279" stroke-width="2"/>
+  <rect id="eb-right-die" x="530" y="164" width="286" height="142" rx="5" fill="#6E5DA3" stroke="#4D3E7C" stroke-width="2"/>
+  <text id="eb-left-label" x="287" y="232" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Compute tile</text>
+  <text id="eb-right-label" x="673" y="232" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">I/O tile</text>
+  <text id="eb-left-detail" x="287" y="260" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#DDEAF5">advanced node</text>
+  <text id="eb-right-detail" x="673" y="260" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#E8E2F3">mixed signal</text>
+
+  <rect id="eb-substrate" x="92" y="340" width="776" height="116" rx="5" fill="#3F8769" stroke="#28634C" stroke-width="2"/>
+  <rect id="eb-bridge-pocket" x="386" y="356" width="188" height="54" rx="4" fill="#254E6E" stroke="#17364E" stroke-width="2"/>
+  <text id="eb-bridge-label" x="480" y="350" text-anchor="middle" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#17364E">local Si bridge</text>
+  <g id="eb-bridge-lines" stroke="#E8CA5C" stroke-width="3" stroke-linecap="round">
+    <line id="eb-bridge-line-1" x1="398" y1="367" x2="562" y2="367"/>
+    <line id="eb-bridge-line-2" x1="398" y1="376" x2="562" y2="376"/>
+    <line id="eb-bridge-line-3" x1="398" y1="385" x2="562" y2="385"/>
+    <line id="eb-bridge-line-4" x1="398" y1="394" x2="562" y2="394"/>
+  </g>
+
+  <g id="eb-fine-bumps" fill="#B8BEC6" stroke="#687482" stroke-width="1">
+    <circle id="eb-fb-1" cx="374" cy="322" r="7"/><circle id="eb-fb-2" cx="392" cy="322" r="7"/>
+    <circle id="eb-fb-3" cx="410" cy="322" r="7"/><circle id="eb-fb-4" cx="428" cy="322" r="7"/>
+    <circle id="eb-fb-5" cx="532" cy="322" r="7"/><circle id="eb-fb-6" cx="550" cy="322" r="7"/>
+    <circle id="eb-fb-7" cx="568" cy="322" r="7"/><circle id="eb-fb-8" cx="586" cy="322" r="7"/>
+  </g>
+  <g id="eb-c4-bumps" fill="#B7BEC7" stroke="#657383" stroke-width="1">
+    <circle id="eb-c4-1" cx="174" cy="322" r="11"/><circle id="eb-c4-2" cx="226" cy="322" r="11"/>
+    <circle id="eb-c4-3" cx="278" cy="322" r="11"/><circle id="eb-c4-4" cx="330" cy="322" r="11"/>
+    <circle id="eb-c4-5" cx="630" cy="322" r="11"/><circle id="eb-c4-6" cx="682" cy="322" r="11"/>
+    <circle id="eb-c4-7" cx="734" cy="322" r="11"/><circle id="eb-c4-8" cx="786" cy="322" r="11"/>
+  </g>
+  <g id="eb-vertical-links" stroke="#E4B64D" stroke-width="3">
+    <line id="eb-vlink-1" x1="392" y1="328" x2="406" y2="356"/>
+    <line id="eb-vlink-2" x1="410" y1="328" x2="430" y2="356"/>
+    <line id="eb-vlink-3" x1="550" y1="328" x2="530" y2="356"/>
+    <line id="eb-vlink-4" x1="568" y1="328" x2="554" y2="356"/>
+  </g>
+  <g id="eb-substrate-routes" fill="none" stroke="#F0C75B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <polyline id="eb-route-left" points="226,340 226,414 154,414"/>
+    <polyline id="eb-route-mid-left" points="330,340 330,430 382,430"/>
+    <polyline id="eb-route-mid-right" points="630,340 630,430 578,430"/>
+    <polyline id="eb-route-right" points="734,340 734,414 806,414"/>
+  </g>
+  <g id="eb-balls" fill="#B7BEC7" stroke="#657383" stroke-width="2">
+    <circle id="eb-ball-1" cx="154" cy="486" r="22"/><circle id="eb-ball-2" cx="284" cy="486" r="22"/>
+    <circle id="eb-ball-3" cx="414" cy="486" r="22"/><circle id="eb-ball-4" cx="546" cy="486" r="22"/>
+    <circle id="eb-ball-5" cx="676" cy="486" r="22"/><circle id="eb-ball-6" cx="806" cy="486" r="22"/>
+  </g>
+
+  <g id="eb-callouts" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#506377">
+    <text id="eb-callout-fine" x="480" y="140" text-anchor="middle">fine-pitch shoreline interconnect</text>
+    <path id="eb-callout-fine-line" d="M480 146 V154 M430 154 H530" fill="none" stroke="#7A8DA0" stroke-width="1" stroke-dasharray="5 4"/>
+    <text id="eb-callout-bridge" x="886" y="382" text-anchor="end" fill="#EAF4EF">bridge embedded in substrate</text>
+    <line id="eb-callout-bridge-line" x1="850" y1="388" x2="574" y2="388" stroke="#A9D7C5" stroke-width="1"/>
+  </g>
+</svg>

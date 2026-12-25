@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="background" width="960" height="540" fill="#FFFFFF"/>
+  <rect id="title-accent" x="32" y="38" width="5" height="36" fill="#176B69"/>
+  <rect id="start-panel" x="48" y="133" width="864" height="92" rx="12" fill="#F2F7FA"/>
+  <rect id="middle-panel" x="48" y="239" width="864" height="92" rx="12" fill="#F0F7F4"/>
+  <rect id="end-panel" x="48" y="345" width="864" height="92" rx="12" fill="#F6F4FA"/>
+  <path id="footer-rule" d="M48 462H912" fill="none" stroke="#D4DEE7" stroke-width="1"/>
+  <g font-family="NanumGothic" font-weight="400" font-style="normal">
+    <text id="independent-title" x="48" y="70" font-size="34" text-anchor="start" fill="#142C42">Independent verification · Text Wrap</text>
+    <text id="independent-subtitle" x="48" y="105" font-size="15" text-anchor="start" fill="#54687B">Korean in a new sentence, English, Check the position of the numbers.</text>
+    <text id="start-primary" x="76" y="173" font-size="26" text-anchor="start" fill="#183A55">Project A · Review completed 24 / 36</text>
+    <text id="start-secondary" x="76" y="204" font-size="12" text-anchor="start" fill="#54687B">The next step is to confirm the schedule. · Owner: Mina</text>
+    <text id="middle-primary" x="480" y="277" font-size="22" text-anchor="middle" fill="#20594A">Align Center · Center 128.75</text>
+    <text id="middle-secondary" x="480" y="309" font-size="15" text-anchor="middle" fill="#4A6D60">Experimental 0482 — This is the second verification material..</text>
+    <text id="end-primary" x="884" y="383" font-size="19" text-anchor="end" fill="#52466F">Final quantity 3,640bill(s) · Accuracy 97.8%</text>
+    <text id="end-secondary" x="884" y="415" font-size="12" text-anchor="end" fill="#6B617E">Check the right margin and the end of the sentence · Reference v2.0.</text>
+    <text id="independent-footer" x="48" y="496" font-size="19" text-anchor="start" fill="#54687B">NanumGothic Regular · Independent cases 01</text>
+  </g>
+</svg>

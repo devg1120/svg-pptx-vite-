@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="stack-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="stack-title" x="48" y="58" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#172F48">Data Platform Layer</text>
+  <text id="stack-subtitle" x="48" y="89" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607187">Check for asymmetrical polygons, stacking order, translucent shadows, and vertical connections..</text>
+
+  <g id="stack-shadows" fill="#40566D" fill-opacity="0.16" stroke="none">
+    <polygon id="stack-shadow-1" points="280,184 676,184 742,226 346,226"/>
+    <polygon id="stack-shadow-2" points="250,273 706,273 772,315 316,315"/>
+    <polygon id="stack-shadow-3" points="220,362 736,362 802,404 286,404"/>
+    <polygon id="stack-shadow-4" points="190,451 766,451 832,493 256,493"/>
+  </g>
+  <g id="stack-layers" stroke-width="2" stroke-linejoin="round">
+    <polygon id="stack-layer-1" points="270,164 666,164 732,206 336,206" fill="#E7F1FB" stroke="#3D78AE"/>
+    <polygon id="stack-layer-2" points="240,253 696,253 762,295 306,295" fill="#EEEAF8" stroke="#765DA5"/>
+    <polygon id="stack-layer-3" points="210,342 726,342 792,384 276,384" fill="#FFF0E5" stroke="#BC7142"/>
+    <polygon id="stack-layer-4" points="180,431 756,431 822,473 246,473" fill="#EAF6F0" stroke="#348663"/>
+  </g>
+  <g id="stack-connectors" fill="none" stroke="#7E91A5" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round">
+    <line id="stack-connector-left" x1="312" y1="206" x2="246" y2="431"/>
+    <line id="stack-connector-right" x1="690" y1="206" x2="756" y2="431"/>
+  </g>
+  <g id="stack-layer-labels" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" text-anchor="middle" fill="#1B344D">
+    <text id="stack-layer-1-label" x="500" y="193">Analysis and visualisation</text>
+    <text id="stack-layer-2-label" x="500" y="282">Service Model</text>
+    <text id="stack-layer-3-label" x="500" y="371">Processing and Quality Control</text>
+    <text id="stack-layer-4-label" x="500" y="460">Source data</text>
+  </g>
+  <g id="stack-side-badges" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" text-anchor="middle">
+    <circle id="stack-badge-1-bg" cx="188" cy="185" r="21" fill="#3D78AE"/>
+    <circle id="stack-badge-2-bg" cx="158" cy="274" r="21" fill="#765DA5"/>
+    <circle id="stack-badge-3-bg" cx="128" cy="363" r="21" fill="#BC7142"/>
+    <circle id="stack-badge-4-bg" cx="98" cy="452" r="21" fill="#348663"/>
+    <text id="stack-badge-1" x="188" y="190" fill="#FFFFFF">L4</text>
+    <text id="stack-badge-2" x="158" y="279" fill="#FFFFFF">L3</text>
+    <text id="stack-badge-3" x="128" y="368" fill="#FFFFFF">L2</text>
+    <text id="stack-badge-4" x="98" y="457" fill="#FFFFFF">L1</text>
+  </g>
+  <path id="stack-brace" d="M852 166 C880 166 880 204 858 214 C880 224 880 262 852 262 M852 262 C880 262 880 300 858 310 C880 320 880 358 852 358 M852 358 C880 358 880 396 858 406 C880 416 880 454 852 454" fill="none" stroke="#697C90" stroke-width="3" stroke-linecap="round"/>
+  <text id="stack-brace-label" x="906" y="316" text-anchor="middle" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#5F7185">Editable</text>
+  <text id="stack-brace-detail" x="906" y="338" text-anchor="middle" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#5F7185">4Dog hierarchy</text>
+</svg>

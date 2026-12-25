@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="ribbon-background" x="0" y="0" width="960" height="540" fill="#FAFBFD"/>
+  <text id="ribbon-title" x="48" y="58" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#172F48">Data Flow Ribbon</text>
+  <text id="ribbon-subtitle" x="48" y="89" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607187">closed cubic Check paths, curved boundaries, overlapping flows, and stacking order..</text>
+
+  <path id="ribbon-flow-a" d="M202 142 C350 142 390 170 536 184 L536 232 C390 214 350 192 202 192 Z" fill="#2D75B6" fill-opacity="0.76" stroke="#225C90" stroke-width="2" stroke-linejoin="round"/>
+  <path id="ribbon-flow-b" d="M202 244 C340 244 416 216 536 210 L536 270 C416 276 340 294 202 294 Z" fill="#7A60AE" fill-opacity="0.7" stroke="#5F4B8A" stroke-width="2" stroke-linejoin="round"/>
+  <path id="ribbon-flow-c" d="M202 348 C340 348 414 320 536 296 L536 348 C414 366 340 398 202 398 Z" fill="#D1784A" fill-opacity="0.72" stroke="#A85E36" stroke-width="2" stroke-linejoin="round"/>
+  <path id="ribbon-merge" d="M536 184 C660 184 686 244 758 244 L758 342 C686 342 660 348 536 348 Z" fill="#2F8A68" fill-opacity="0.68" stroke="#246E53" stroke-width="2" stroke-linejoin="round"/>
+
+  <g id="ribbon-guides" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2" stroke-dasharray="7 6">
+    <path id="ribbon-guide-a" d="M214 167 C352 167 400 190 524 208"/>
+    <path id="ribbon-guide-b" d="M214 269 C350 269 414 245 524 240"/>
+    <path id="ribbon-guide-c" d="M214 373 C350 373 416 342 524 322"/>
+    <path id="ribbon-guide-merge" d="M548 266 C642 266 690 292 746 292"/>
+  </g>
+
+  <g id="ribbon-source-boxes" stroke-width="2">
+    <rect id="ribbon-source-a" x="58" y="126" width="144" height="82" rx="13" fill="#EDF5FD" stroke="#3D7CB5"/>
+    <rect id="ribbon-source-b" x="58" y="228" width="144" height="82" rx="13" fill="#F1EEFA" stroke="#765DA7"/>
+    <rect id="ribbon-source-c" x="58" y="332" width="144" height="82" rx="13" fill="#FFF1E8" stroke="#BE7143"/>
+  </g>
+  <g id="ribbon-source-labels" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" text-anchor="middle" fill="#1C354E">
+    <text id="ribbon-source-a-label" x="130" y="164">Events</text>
+    <text id="ribbon-source-b-label" x="130" y="266">Deals</text>
+    <text id="ribbon-source-c-label" x="130" y="370">Logarithm</text>
+  </g>
+  <g id="ribbon-source-details" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" text-anchor="middle" fill="#67798D">
+    <text id="ribbon-source-a-detail" x="130" y="187">Real-time input</text>
+    <text id="ribbon-source-b-detail" x="130" y="289">Structured data</text>
+    <text id="ribbon-source-c-detail" x="130" y="393">Operation log</text>
+  </g>
+
+  <rect id="ribbon-transform" x="536" y="170" width="154" height="192" rx="18" fill="#FFFFFF" fill-opacity="0.86" stroke="#6B8298" stroke-width="2"/>
+  <text id="ribbon-transform-label" x="613" y="253" text-anchor="middle" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" fill="#1C354E">Integrated processing</text>
+  <text id="ribbon-transform-detail-1" x="613" y="282" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#65788C">Normalise</text>
+  <text id="ribbon-transform-detail-2" x="613" y="302" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#65788C">Remove duplicates</text>
+
+  <ellipse id="ribbon-output" cx="828" cy="292" rx="86" ry="64" fill="#EAF6F0" stroke="#348764" stroke-width="3"/>
+  <text id="ribbon-output-label" x="828" y="286" text-anchor="middle" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" fill="#234C3D">Analytics Repository</text>
+  <text id="ribbon-output-detail" x="828" y="314" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#587568">Queries and model training</text>
+  <path id="ribbon-output-outline" d="M758 244 C800 244 862 244 898 270 M758 342 C800 342 862 342 898 318" fill="none" stroke="#348764" stroke-width="2" stroke-linecap="round"/>
+</svg>

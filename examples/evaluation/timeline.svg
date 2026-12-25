@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="timeline-definitions">
+    <marker id="timeline-arrow" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="14" refY="8" viewBox="0 0 16 16" orient="auto" overflow="visible">
+      <path id="timeline-arrow-shape" d="M2 2 L14 8 L2 14 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="timeline-background" x="0" y="0" width="960" height="540" fill="#FBFCFE"/>
+  <text id="timeline-title" x="48" y="60" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#18304A">Project Timeline</text>
+  <text id="timeline-subtitle" x="48" y="92" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#617287">Check the solid and dotted lines, the top and bottom labels, and the alignment of the start and end together..</text>
+
+  <line id="timeline-solid-axis" x1="74" y1="276" x2="704" y2="276" stroke="#315F8F" stroke-width="5" stroke-linecap="round"/>
+  <line id="timeline-future-axis" x1="704" y1="276" x2="888" y2="276" stroke="#315F8F" stroke-width="5" stroke-linecap="round" stroke-dasharray="11 9" marker-end="url(#timeline-arrow)"/>
+  <g id="timeline-stems" fill="none" stroke="#9BAABC" stroke-width="2">
+    <line id="timeline-stem-1" x1="126" y1="276" x2="126" y2="240"/>
+    <line id="timeline-stem-2" x1="286" y1="276" x2="286" y2="318"/>
+    <line id="timeline-stem-3" x1="450" y1="276" x2="450" y2="240"/>
+    <line id="timeline-stem-4" x1="614" y1="276" x2="614" y2="318"/>
+    <line id="timeline-stem-5" x1="782" y1="276" x2="782" y2="240" stroke-dasharray="5 5"/>
+  </g>
+  <g id="timeline-points" stroke="#FFFFFF" stroke-width="4">
+    <circle id="timeline-point-1" cx="126" cy="276" r="13" fill="#2D78BC"/>
+    <circle id="timeline-point-2" cx="286" cy="276" r="13" fill="#5166B2"/>
+    <circle id="timeline-point-3" cx="450" cy="276" r="13" fill="#8B5EAA"/>
+    <circle id="timeline-point-4" cx="614" cy="276" r="13" fill="#D07145"/>
+    <circle id="timeline-point-5" cx="782" cy="276" r="13" fill="#2A936B"/>
+  </g>
+  <g id="timeline-date-labels" font-family="NanumGothic" font-size="15" font-weight="400" font-style="normal" text-anchor="middle" fill="#506176">
+    <text id="timeline-date-1" x="126" y="168">1Month</text>
+    <text id="timeline-date-2" x="286" y="392">3Month</text>
+    <text id="timeline-date-3" x="450" y="168">6Month</text>
+    <text id="timeline-date-4" x="614" y="392">9Month</text>
+    <text id="timeline-date-5" x="782" y="168">12Month</text>
+  </g>
+  <g id="timeline-primary-labels" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" text-anchor="middle" fill="#18304A">
+    <text id="timeline-label-1" x="126" y="210">Scope finalisation</text>
+    <text id="timeline-label-2" x="286" y="340">Initial implementation</text>
+    <text id="timeline-label-3" x="450" y="210">File Verification</text>
+    <text id="timeline-label-4" x="614" y="340">Screen comparison</text>
+    <text id="timeline-label-5" x="782" y="210">Official release</text>
+  </g>
+  <g id="timeline-detail-labels" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" text-anchor="middle" fill="#708095">
+    <text id="timeline-detail-1" x="126" y="231">Drafting of Support Agreement</text>
+    <text id="timeline-detail-2" x="286" y="419">Paranoid check</text>
+    <text id="timeline-detail-3" x="450" y="231">PPTX Structure verification</text>
+    <text id="timeline-detail-4" x="614" y="419">Comparison with reference image</text>
+    <text id="timeline-detail-5" x="782" y="231">Fix regression criteria</text>
+  </g>
+  <rect id="timeline-legend-panel" x="48" y="456" width="864" height="48" rx="10" fill="#F0F4F8" stroke="#D7E0E9" stroke-width="1"/>
+  <line id="timeline-legend-solid" x1="76" y1="480" x2="136" y2="480" stroke="#315F8F" stroke-width="4" stroke-linecap="round"/>
+  <text id="timeline-legend-solid-label" x="150" y="485" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506176">Completed sections</text>
+  <line id="timeline-legend-dash" x1="322" y1="480" x2="382" y2="480" stroke="#315F8F" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>
+  <text id="timeline-legend-dash-label" x="396" y="485" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506176">Scheduled section</text>
+  <text id="timeline-edge-left" x="660" y="485" text-anchor="start" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506176">start</text>
+  <text id="timeline-edge-middle" x="760" y="485" text-anchor="middle" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506176">middle</text>
+  <text id="timeline-edge-right" x="884" y="485" text-anchor="end" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506176">end</text>
+</svg>

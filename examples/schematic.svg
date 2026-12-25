@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="background" width="960" height="540" fill="#f6f8fb"/>
+  <text id="title" x="56" y="76" font-family="NanumGothic" font-size="32" fill="#10243a">SVGEditable in PowerPointRO</text>
+  <text id="subtitle" x="58" y="114" font-family="NanumGothic" font-size="16" fill="#516174">Use the same coordinate and font files, and verify the conversion results..</text>
+  <g fill="#ffffff" stroke="#cad6e4" stroke-width="2">
+    <rect id="input-box" x="58" y="190" width="232" height="160" rx="16"/>
+    <rect id="scene-box" x="364" y="190" width="232" height="160" rx="16"/>
+    <rect id="output-box" x="670" y="190" width="232" height="160" rx="16"/>
+  </g>
+  <g fill="#1768ac">
+    <circle id="input-icon" cx="174" cy="230" r="16"/>
+    <rect id="scene-icon" x="465" y="215" width="30" height="30" rx="4"/>
+    <path id="output-icon" d="M786 212 L804 232 L786 250 L768 232 Z"/>
+  </g>
+  <g stroke="#1768ac" stroke-width="3" fill="none" stroke-linecap="round">
+    <path id="arrow-one-line" d="M302 268 H340"/>
+    <path id="arrow-two-line" d="M608 268 H646"/>
+  </g>
+  <g fill="#1768ac">
+    <polygon id="arrow-one-head" points="340,260 352,268 340,276"/>
+    <polygon id="arrow-two-head" points="646,260 658,268 646,276"/>
+  </g>
+  <g font-family="NanumGothic" font-size="23" text-anchor="middle" fill="#10243a">
+    <text id="input-label" x="174" y="287">SVG Analysis</text>
+    <text id="scene-label" x="480" y="287">Coordinate normalisation</text>
+    <text id="output-label" x="786" y="287">PPTX Create</text>
+  </g>
+  <g font-family="NanumGothic" font-size="14" text-anchor="middle" fill="#516174">
+    <text id="input-description" x="174" y="321">Support features and font check</text>
+    <text id="scene-description" x="480" y="321">Fix path and text position</text>
+    <text id="output-description" x="786" y="321">Edit shapes and text individually</text>
+  </g>
+  <path id="divider" d="M58 406 H902" stroke="#cad6e4" stroke-width="1" fill="none"/>
+  <text id="footer" x="58" y="448" font-family="NanumGothic" font-size="16" fill="#516174">Diagnose unsupported features, and compare the original and the actual PPT Compare the output screens.</text>
+</svg>

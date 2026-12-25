@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="decision-definitions">
+    <marker id="decision-arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" refX="11" refY="6.5" viewBox="0 0 13 13" orient="auto" overflow="visible">
+      <path id="decision-arrow-shape" d="M1 1 L12 6.5 L1 12 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="decision-background" x="0" y="0" width="960" height="540" fill="#FAFBFD"/>
+  <text id="decision-title" x="48" y="56" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#182E45">Conversion Approval Flowchart</text>
+  <text id="decision-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607187">Check the diamond shapes, elbow connectors, exception paths, and endpoints..</text>
+
+  <ellipse id="decision-start" cx="172" cy="184" rx="92" ry="38" fill="#EAF5F0" stroke="#3C8A69" stroke-width="2"/>
+  <text id="decision-start-label" x="172" y="191" text-anchor="middle" font-family="NanumGothic" font-size="19" font-weight="400" font-style="normal" fill="#244C3E">SVG ENTER</text>
+  <path id="decision-link-start" d="M264 184 H330" fill="none" stroke="#62778D" stroke-width="3" marker-end="url(#decision-arrow)"/>
+
+  <rect id="decision-preflight" x="346" y="142" width="190" height="84" rx="14" fill="#EDF4FC" stroke="#427DB5" stroke-width="2"/>
+  <text id="decision-preflight-label" x="441" y="177" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#1D3D5B">Pre-entry check</text>
+  <text id="decision-preflight-detail" x="441" y="202" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#62758A">Check shape, font, and coordinates</text>
+  <path id="decision-link-preflight" d="M536 184 H590" fill="none" stroke="#62778D" stroke-width="3" marker-end="url(#decision-arrow)"/>
+
+  <polygon id="decision-diamond" points="704,116 812,184 704,252 596,184" fill="#FFF4E7" stroke="#C47B3E" stroke-width="2" stroke-linejoin="miter"/>
+  <text id="decision-question-1" x="704" y="178" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#65401F">An error</text>
+  <text id="decision-question-2" x="704" y="202" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#65401F">Isn't there??</text>
+
+  <path id="decision-yes-link" d="M704 252 V318" fill="none" stroke="#3E8A68" stroke-width="3" marker-end="url(#decision-arrow)"/>
+  <text id="decision-yes-label" x="720" y="288" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#3E765E">Yes</text>
+  <rect id="decision-export" x="602" y="334" width="204" height="82" rx="14" fill="#EAF5F0" stroke="#3E8A68" stroke-width="2"/>
+  <text id="decision-export-label" x="704" y="369" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#244D3E">PPTX Create</text>
+  <text id="decision-export-detail" x="704" y="394" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#5D776D">Separating shapes and text</text>
+  <path id="decision-end-link" d="M704 416 V458" fill="none" stroke="#62778D" stroke-width="3" marker-end="url(#decision-arrow)"/>
+  <ellipse id="decision-end" cx="704" cy="490" rx="104" ry="30" fill="#EEF1F5" stroke="#7D8B99" stroke-width="2"/>
+  <text id="decision-end-label" x="704" y="496" text-anchor="middle" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#405163">Awaiting verification</text>
+
+  <path id="decision-no-link" d="M812 184 H868 V438 H334 V375 H316" fill="none" stroke="#C45151" stroke-width="3" stroke-dasharray="8 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#decision-arrow)"/>
+  <text id="decision-no-label" x="829" y="171" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#A74343">No</text>
+  <rect id="decision-reject" x="66" y="334" width="250" height="82" rx="14" fill="#FFF0F0" stroke="#C45151" stroke-width="2"/>
+  <text id="decision-reject-label" x="191" y="369" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#773737">Edit entry</text>
+  <text id="decision-reject-detail" x="191" y="394" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#8B5B5B">Rewrite based on diagnostic code</text>
+  <path id="decision-retry-link" d="M191 334 V270 H441 V242" fill="none" stroke="#C45151" stroke-width="3" stroke-dasharray="8 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#decision-arrow)"/>
+</svg>

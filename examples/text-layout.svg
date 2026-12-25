@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="page" width="960" height="540" fill="#f6f8fb"/>
+  <text id="heading" x="56" y="72" font-family="NanumGothic" font-size="32" fill="#10243a">Font size and alignment verification</text>
+  <g stroke="#cad6e4" stroke-width="1" fill="none">
+    <path id="small-baseline" d="M56 152 H900"/>
+    <path id="medium-baseline" d="M56 222 H900"/>
+    <path id="large-baseline" d="M56 302 H900"/>
+    <path id="alignment-guide" d="M480 346 V442" stroke-dasharray="5 5"/>
+  </g>
+  <g font-family="NanumGothic" fill="#10243a">
+    <text id="small-text" x="58" y="152" font-size="14">Small Label A-Z ABC abc 0123456789</text>
+    <text id="medium-text" x="58" y="222" font-size="20">The Korean text on the middle label and English 2026</text>
+    <text id="large-text" x="58" y="302" font-size="28">AVATAR To office 123.45%</text>
+    <text id="start-aligned" x="56" y="380" font-size="18">Sort by start time</text>
+    <text id="middle-aligned" x="480" y="380" font-size="18" text-anchor="middle">Middle ABC</text>
+    <text id="end-aligned" x="900" y="380" font-size="18" text-anchor="end">Align to end 123</text>
+    <text id="middle-numeric" x="480" y="432" font-size="24" text-anchor="middle">2026.09 / 85.7%</text>
+  </g>
+  <text id="caption" x="56" y="496" font-family="NanumGothic" font-size="14" fill="#516174">Baseline, character width, mix of Korean and English, start·Middle·Check the alignment of the ends together..</text>
+</svg>

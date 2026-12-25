@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "shape-catalog",
+      "svg": "./evaluation/shape-catalog.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "process-flow",
+      "svg": "./evaluation/process-flow.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "timeline",
+      "svg": "./evaluation/timeline.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "cycle-loop",
+      "svg": "./evaluation/cycle-loop.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "architecture",
+      "svg": "./evaluation/architecture.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "decision-flowchart",
+      "svg": "./evaluation/decision-flowchart.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "network-topology",
+      "svg": "./evaluation/network-topology.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "funnel-stages",
+      "svg": "./evaluation/funnel-stages.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "layered-stack",
+      "svg": "./evaluation/layered-stack.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "data-flow-ribbons",
+      "svg": "./evaluation/data-flow-ribbons.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}

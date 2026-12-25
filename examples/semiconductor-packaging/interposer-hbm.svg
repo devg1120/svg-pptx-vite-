@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="ip-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="ip-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">2.5D interposerWa HBM Cross-section</text>
+  <text id="ip-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">HBM stack, compute die, microbump, interposer TSVWa C4 Check the connection.</text>
+
+  <g id="ip-left-hbm" stroke="#5A6680" stroke-width="2">
+    <rect id="ip-left-hbm-1" x="124" y="148" width="196" height="40" fill="#9A8CC4"/>
+    <rect id="ip-left-hbm-2" x="124" y="190" width="196" height="40" fill="#A99CD0"/>
+    <rect id="ip-left-hbm-3" x="124" y="232" width="196" height="40" fill="#B8ACDB"/>
+    <rect id="ip-left-hbm-base" x="112" y="274" width="220" height="54" fill="#7663A7"/>
+  </g>
+  <g id="ip-right-hbm" stroke="#5A6680" stroke-width="2">
+    <rect id="ip-right-hbm-1" x="640" y="148" width="196" height="40" fill="#9A8CC4"/>
+    <rect id="ip-right-hbm-2" x="640" y="190" width="196" height="40" fill="#A99CD0"/>
+    <rect id="ip-right-hbm-3" x="640" y="232" width="196" height="40" fill="#B8ACDB"/>
+    <rect id="ip-right-hbm-base" x="628" y="274" width="220" height="54" fill="#7663A7"/>
+  </g>
+  <g id="ip-hbm-tsvs" stroke="#E9D37A" stroke-width="4">
+    <line id="ip-left-tsv-1" x1="168" y1="156" x2="168" y2="314"/>
+    <line id="ip-left-tsv-2" x1="222" y1="156" x2="222" y2="314"/>
+    <line id="ip-left-tsv-3" x1="276" y1="156" x2="276" y2="314"/>
+    <line id="ip-right-tsv-1" x1="684" y1="156" x2="684" y2="314"/>
+    <line id="ip-right-tsv-2" x1="738" y1="156" x2="738" y2="314"/>
+    <line id="ip-right-tsv-3" x1="792" y1="156" x2="792" y2="314"/>
+  </g>
+  <text id="ip-left-hbm-label" x="222" y="216" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#FFFFFF">HBM stack</text>
+  <text id="ip-right-hbm-label" x="738" y="216" text-anchor="middle" font-family="NanumGothic" font-size="18" font-weight="400" font-style="normal" fill="#FFFFFF">HBM stack</text>
+
+  <rect id="ip-compute-die" x="350" y="178" width="260" height="150" rx="5" fill="#3975A8" stroke="#24547C" stroke-width="2"/>
+  <text id="ip-compute-label" x="480" y="248" text-anchor="middle" font-family="NanumGothic" font-size="22" font-weight="400" font-style="normal" fill="#FFFFFF">Compute die</text>
+  <text id="ip-compute-detail" x="480" y="277" text-anchor="middle" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#DCEAF5">logic / accelerator</text>
+
+  <g id="ip-microbumps" fill="#B8BEC6" stroke="#687482" stroke-width="1">
+    <circle id="ip-mb-1" cx="142" cy="338" r="8"/><circle id="ip-mb-2" cx="178" cy="338" r="8"/>
+    <circle id="ip-mb-3" cx="214" cy="338" r="8"/><circle id="ip-mb-4" cx="250" cy="338" r="8"/>
+    <circle id="ip-mb-5" cx="286" cy="338" r="8"/><circle id="ip-mb-6" cx="322" cy="338" r="8"/>
+    <circle id="ip-mb-7" cx="372" cy="338" r="8"/><circle id="ip-mb-8" cx="408" cy="338" r="8"/>
+    <circle id="ip-mb-9" cx="444" cy="338" r="8"/><circle id="ip-mb-10" cx="480" cy="338" r="8"/>
+    <circle id="ip-mb-11" cx="516" cy="338" r="8"/><circle id="ip-mb-12" cx="552" cy="338" r="8"/>
+    <circle id="ip-mb-13" cx="588" cy="338" r="8"/><circle id="ip-mb-14" cx="638" cy="338" r="8"/>
+    <circle id="ip-mb-15" cx="674" cy="338" r="8"/><circle id="ip-mb-16" cx="710" cy="338" r="8"/>
+    <circle id="ip-mb-17" cx="746" cy="338" r="8"/><circle id="ip-mb-18" cx="782" cy="338" r="8"/>
+  </g>
+  <rect id="ip-interposer" x="88" y="346" width="784" height="68" fill="#91B5C7" stroke="#527A8D" stroke-width="2"/>
+  <g id="ip-interposer-routes" fill="none" stroke="#E9C95D" stroke-width="3" stroke-linecap="round">
+    <path id="ip-route-left" d="M178 366 C278 366 310 390 408 390"/>
+    <path id="ip-route-center" d="M408 366 H552"/>
+    <path id="ip-route-right" d="M552 390 C650 390 682 366 782 366"/>
+  </g>
+  <g id="ip-interposer-tsvs" stroke="#476E82" stroke-width="5">
+    <line id="ip-tsv-1" x1="210" y1="352" x2="210" y2="410"/>
+    <line id="ip-tsv-2" x1="480" y1="352" x2="480" y2="410"/>
+    <line id="ip-tsv-3" x1="750" y1="352" x2="750" y2="410"/>
+  </g>
+  <g id="ip-c4-bumps" fill="#B7BEC7" stroke="#657383" stroke-width="1">
+    <circle id="ip-c4-1" cx="160" cy="426" r="11"/><circle id="ip-c4-2" cx="288" cy="426" r="11"/>
+    <circle id="ip-c4-3" cx="416" cy="426" r="11"/><circle id="ip-c4-4" cx="544" cy="426" r="11"/>
+    <circle id="ip-c4-5" cx="672" cy="426" r="11"/><circle id="ip-c4-6" cx="800" cy="426" r="11"/>
+  </g>
+  <rect id="ip-substrate" x="70" y="438" width="820" height="48" fill="#3F8669" stroke="#28624C" stroke-width="2"/>
+
+  <g id="ip-callouts" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#506377">
+    <text id="ip-callout-hbm" x="100" y="126">stacked memory</text>
+    <text id="ip-callout-mb" x="872" y="342">microbump</text>
+    <line id="ip-callout-mb-line" x1="860" y1="338" x2="812" y2="338" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="ip-callout-interposer" x="904" y="390" text-anchor="end">silicon interposer</text>
+    <text id="ip-callout-substrate" x="870" y="470" text-anchor="end" fill="#FFFFFF">package substrate</text>
+  </g>
+</svg>

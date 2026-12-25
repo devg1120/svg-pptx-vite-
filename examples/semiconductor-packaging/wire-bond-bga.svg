@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="wb-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="wb-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">Wire bond BGA Cross-section</text>
+  <text id="wb-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Curve bond wire, die attach, substrate traceWa ball arrayScan.</text>
+
+  <rect id="wb-mold" x="92" y="126" width="776" height="270" rx="18" fill="#E8EDF3" stroke="#8698AA" stroke-width="2"/>
+  <rect id="wb-substrate" x="92" y="374" width="776" height="64" fill="#3F8769" stroke="#28634C" stroke-width="2"/>
+  <rect id="wb-die-attach" x="348" y="324" width="264" height="18" fill="#D8A84E" stroke="#A77A2C" stroke-width="1"/>
+  <rect id="wb-die" x="368" y="238" width="224" height="86" rx="4" fill="#466D9D" stroke="#284D79" stroke-width="2"/>
+  <text id="wb-die-label" x="480" y="288" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Silicon die</text>
+
+  <g id="wb-die-pads" fill="#E5B75C" stroke="#9A6D21" stroke-width="1">
+    <rect id="wb-die-pad-l1" x="370" y="246" width="14" height="8"/>
+    <rect id="wb-die-pad-l2" x="392" y="246" width="14" height="8"/>
+    <rect id="wb-die-pad-l3" x="414" y="246" width="14" height="8"/>
+    <rect id="wb-die-pad-r1" x="532" y="246" width="14" height="8"/>
+    <rect id="wb-die-pad-r2" x="554" y="246" width="14" height="8"/>
+    <rect id="wb-die-pad-r3" x="576" y="246" width="14" height="8"/>
+  </g>
+  <g id="wb-bond-fingers" fill="#E5B75C" stroke="#9A6D21" stroke-width="1">
+    <rect id="wb-finger-l1" x="184" y="364" width="22" height="10"/>
+    <rect id="wb-finger-l2" x="238" y="364" width="22" height="10"/>
+    <rect id="wb-finger-l3" x="292" y="364" width="22" height="10"/>
+    <rect id="wb-finger-r1" x="646" y="364" width="22" height="10"/>
+    <rect id="wb-finger-r2" x="700" y="364" width="22" height="10"/>
+    <rect id="wb-finger-r3" x="754" y="364" width="22" height="10"/>
+  </g>
+  <g id="wb-bond-wires" fill="none" stroke="#D59632" stroke-width="3" stroke-linecap="round">
+    <path id="wb-wire-l1" d="M377 246 C350 174 240 174 195 364"/>
+    <path id="wb-wire-l2" d="M399 246 C372 190 300 192 249 364"/>
+    <path id="wb-wire-l3" d="M421 246 C398 208 346 214 303 364"/>
+    <path id="wb-wire-r1" d="M539 246 C562 208 614 214 657 364"/>
+    <path id="wb-wire-r2" d="M561 246 C588 190 660 192 711 364"/>
+    <path id="wb-wire-r3" d="M583 246 C610 174 720 174 765 364"/>
+  </g>
+
+  <g id="wb-substrate-traces" fill="none" stroke="#F1C85D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline id="wb-trace-l1" points="195,382 195,408 252,408"/>
+    <polyline id="wb-trace-l2" points="249,382 249,420 330,420"/>
+    <polyline id="wb-trace-r1" points="765,382 765,408 708,408"/>
+    <polyline id="wb-trace-r2" points="711,382 711,420 630,420"/>
+  </g>
+  <g id="wb-balls" fill="#B7BEC7" stroke="#657383" stroke-width="2">
+    <circle id="wb-ball-1" cx="168" cy="468" r="22"/>
+    <circle id="wb-ball-2" cx="292" cy="468" r="22"/>
+    <circle id="wb-ball-3" cx="416" cy="468" r="22"/>
+    <circle id="wb-ball-4" cx="544" cy="468" r="22"/>
+    <circle id="wb-ball-5" cx="668" cy="468" r="22"/>
+    <circle id="wb-ball-6" cx="792" cy="468" r="22"/>
+  </g>
+
+  <g id="wb-callouts" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#4F6276">
+    <path id="wb-callout-wire" d="M164 151 H268 L320 190" fill="none" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="wb-callout-wire-label" x="164" y="145">Bond wire</text>
+    <path id="wb-callout-mold" d="M762 151 H828 V206" fill="none" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="wb-callout-mold-label" x="762" y="145">Mold compound</text>
+    <text id="wb-callout-substrate-label" x="110" y="423" fill="#FFFFFF">BGA substrate</text>
+    <text id="wb-callout-ball-label" x="854" y="476">Solder ball</text>
+    <line id="wb-callout-ball-line" x1="842" y1="470" x2="814" y2="470" stroke="#7A8DA0" stroke-width="1"/>
+  </g>
+</svg>

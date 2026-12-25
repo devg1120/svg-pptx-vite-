@@ -1,0 +1,12 @@
+node_modules/
+dist/
+artifacts/
+*.tgz
+.DS_Store
+._*
+.AppleDouble/
+.env
+.env.*
+!.env.example
+.codex/
+.agents/

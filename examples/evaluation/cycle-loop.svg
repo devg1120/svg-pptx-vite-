@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="cycle-definitions">
+    <marker id="cycle-arrow" markerUnits="userSpaceOnUse" markerWidth="15" markerHeight="15" refX="13" refY="7.5" viewBox="0 0 15 15" orient="auto" overflow="visible">
+      <path id="cycle-arrow-shape" d="M1 1 L14 7.5 L1 14 L4 7.5 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="cycle-background" x="0" y="0" width="960" height="540" fill="#F7FAFC"/>
+  <text id="cycle-title" x="48" y="60" font-family="NanumGothic" font-size="29" font-weight="400" font-style="normal" fill="#17314B">Continuous Improvement Cycle</text>
+  <text id="cycle-subtitle" x="48" y="92" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Tangent to a curve, marker Check orientation, rotational groups, and central symmetry..</text>
+
+  <g id="cycle-orbit" transform="translate(480 286) rotate(-8) scale(1.03) translate(-480 -286)" fill="none" stroke="#7890A8" stroke-width="4" stroke-linecap="round">
+    <path id="cycle-arrow-1" d="M480 166 C610 158 710 210 734 276" marker-end="url(#cycle-arrow)"/>
+    <path id="cycle-arrow-2" d="M746 310 C718 398 615 438 518 422" marker-end="url(#cycle-arrow)"/>
+    <path id="cycle-arrow-3" d="M444 422 C340 438 240 392 214 316" marker-end="url(#cycle-arrow)"/>
+    <path id="cycle-arrow-4" d="M218 278 C248 202 350 156 442 166" marker-end="url(#cycle-arrow)"/>
+  </g>
+
+  <circle id="cycle-center-ring" cx="480" cy="292" r="96" fill="#FFFFFF" stroke="#CBD7E3" stroke-width="2"/>
+  <circle id="cycle-center-core" cx="480" cy="292" r="72" fill="#EAF2F8" stroke="#8DA7BE" stroke-width="2"/>
+  <text id="cycle-center-line-1" x="480" y="284" text-anchor="middle" font-family="NanumGothic" font-size="23" font-weight="400" font-style="normal" fill="#17314B">Quality standards</text>
+  <text id="cycle-center-line-2" x="480" y="315" text-anchor="middle" font-family="NanumGothic" font-size="15" font-weight="400" font-style="normal" fill="#5E7187">Comparison between the original and the printout</text>
+
+  <g id="cycle-nodes" stroke-width="2">
+    <rect id="cycle-node-plan" x="386" y="112" width="188" height="88" rx="18" fill="#EDF5FD" stroke="#347AB8"/>
+    <rect id="cycle-node-build" x="688" y="248" width="188" height="88" rx="18" fill="#F4EFFA" stroke="#8059A4"/>
+    <rect id="cycle-node-check" x="386" y="384" width="188" height="88" rx="18" fill="#FFF4EA" stroke="#C6763D"/>
+    <rect id="cycle-node-learn" x="84" y="248" width="188" height="88" rx="18" fill="#EDF8F3" stroke="#338462"/>
+  </g>
+  <g id="cycle-node-titles" font-family="NanumGothic" font-size="20" font-weight="400" font-style="normal" text-anchor="middle" fill="#18314A">
+    <text id="cycle-plan-title" x="480" y="149">plans</text>
+    <text id="cycle-build-title" x="782" y="285">Implementation</text>
+    <text id="cycle-check-title" x="480" y="421">Verify</text>
+    <text id="cycle-learn-title" x="178" y="285">Learn</text>
+  </g>
+  <g id="cycle-node-details" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" text-anchor="middle" fill="#66788C">
+    <text id="cycle-plan-detail" x="480" y="176">Define test scope</text>
+    <text id="cycle-build-detail" x="782" y="312">SVGWa PPTX Create</text>
+    <text id="cycle-check-detail" x="480" y="448">Check structure and screen</text>
+    <text id="cycle-learn-detail" x="178" y="312">Classification of causes of errors</text>
+  </g>
+</svg>

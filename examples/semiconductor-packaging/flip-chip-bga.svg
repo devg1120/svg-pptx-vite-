@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="fc-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="fc-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">Flip-chip BGA Cross-section</text>
+  <text id="fc-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Cu pillarWa microbump Repetitions, underfill, substrate routingScan.</text>
+
+  <path id="fc-heat-spreader" d="M218 148 H742 V174 H678 V258 H282 V174 H218 Z" fill="#C4CBD3" stroke="#727F8D" stroke-width="2" stroke-linejoin="round"/>
+  <rect id="fc-thermal-interface" x="316" y="164" width="328" height="12" fill="#D98E52" stroke="#A65C2F" stroke-width="1"/>
+  <rect id="fc-die" x="300" y="176" width="360" height="96" rx="4" fill="#456D9E" stroke="#284C78" stroke-width="2"/>
+  <text id="fc-die-label" x="480" y="229" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Flip-chip die</text>
+
+  <rect id="fc-underfill" x="286" y="272" width="388" height="54" rx="6" fill="#E8DCC8" stroke="#B69B76" stroke-width="1"/>
+  <g id="fc-pillars" fill="#C78239" stroke="#8D5523" stroke-width="1">
+    <rect id="fc-pillar-1" x="320" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-2" x="364" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-3" x="408" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-4" x="452" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-5" x="496" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-6" x="540" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-7" x="584" y="264" width="14" height="40" rx="4"/>
+    <rect id="fc-pillar-8" x="628" y="264" width="14" height="40" rx="4"/>
+  </g>
+  <g id="fc-microbumps" fill="#B8BEC6" stroke="#687482" stroke-width="1">
+    <circle id="fc-microbump-1" cx="327" cy="310" r="9"/>
+    <circle id="fc-microbump-2" cx="371" cy="310" r="9"/>
+    <circle id="fc-microbump-3" cx="415" cy="310" r="9"/>
+    <circle id="fc-microbump-4" cx="459" cy="310" r="9"/>
+    <circle id="fc-microbump-5" cx="503" cy="310" r="9"/>
+    <circle id="fc-microbump-6" cx="547" cy="310" r="9"/>
+    <circle id="fc-microbump-7" cx="591" cy="310" r="9"/>
+    <circle id="fc-microbump-8" cx="635" cy="310" r="9"/>
+  </g>
+
+  <rect id="fc-substrate" x="144" y="326" width="672" height="104" rx="5" fill="#3E8568" stroke="#28614B" stroke-width="2"/>
+  <g id="fc-routing" fill="none" stroke="#F1C75B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <polyline id="fc-route-1" points="327,336 327,362 224,362 224,398"/>
+    <polyline id="fc-route-2" points="371,336 371,378 322,378 322,414"/>
+    <polyline id="fc-route-3" points="415,336 415,350 420,350 420,398"/>
+    <polyline id="fc-route-4" points="503,336 503,350 540,350 540,398"/>
+    <polyline id="fc-route-5" points="591,336 591,378 638,378 638,414"/>
+    <polyline id="fc-route-6" points="635,336 635,362 736,362 736,398"/>
+  </g>
+  <g id="fc-balls" fill="#B7BEC7" stroke="#657383" stroke-width="2">
+    <circle id="fc-ball-1" cx="196" cy="466" r="23"/>
+    <circle id="fc-ball-2" cx="310" cy="466" r="23"/>
+    <circle id="fc-ball-3" cx="424" cy="466" r="23"/>
+    <circle id="fc-ball-4" cx="536" cy="466" r="23"/>
+    <circle id="fc-ball-5" cx="650" cy="466" r="23"/>
+    <circle id="fc-ball-6" cx="764" cy="466" r="23"/>
+  </g>
+
+  <g id="fc-callouts" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506377">
+    <text id="fc-callout-spreader" x="94" y="162">Heat spreader</text>
+    <line id="fc-callout-spreader-line" x1="188" y1="158" x2="218" y2="158" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="fc-callout-underfill" x="720" y="300">Underfill</text>
+    <line id="fc-callout-underfill-line" x1="708" y1="294" x2="674" y2="294" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="fc-callout-pillar" x="718" y="240">Cu pillar</text>
+    <path id="fc-callout-pillar-line" d="M706 236 H676 L635 274" fill="none" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="fc-callout-substrate" x="162" y="350" fill="#FFFFFF">Build-up substrate</text>
+  </g>
+</svg>

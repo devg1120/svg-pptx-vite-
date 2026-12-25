@@ -1,0 +1,3351 @@
+### Directory Tree 
+
+```
+
+.
+|--- examples
+|  |--- build.mjs
+|  |--- evaluation
+|  |  |--- architecture.svg
+|  |  |--- cycle-loop.svg
+|  |  |--- data-flow-ribbons.svg
+|  |  |--- decision-flowchart.svg
+|  |  |--- funnel-stages.svg
+|  |  |--- layered-stack.svg
+|  |  |--- network-topology.svg
+|  |  |--- process-flow.svg
+|  |  |--- shape-catalog.svg
+|  |  |--- timeline.svg
+|  |--- evaluation-cases.json
+|  |--- fonts
+|  |  |--- Abel-OFL.txt
+|  |  |--- Abel-Regular.ttf
+|  |  |--- NanumGothic-OFL.txt
+|  |  |--- NanumGothic-Regular.ttf
+|  |  |--- NotoSansJP-Black.ttf
+|  |  |--- NotoSansJP-Bold.ttf
+|  |  |--- NotoSansJP-ExtraBold.ttf
+|  |  |--- NotoSansJP-ExtraLight.ttf
+|  |  |--- NotoSansJP-Light.ttf
+|  |  |--- NotoSansJP-Medium.ttf
+|  |  |--- NotoSansJP-Regular.ttf
+|  |  |--- NotoSansJP-SemiBold.ttf
+|  |  |--- NotoSansJP-Thin.ttf
+|  |  |--- README.md
+|  |--- libreoffice-dev.config.json
+|  |--- markers.svg
+|  |--- schematic.svg
+|  |--- semiconductor-packaging
+|  |  |--- chiplet-sip-top.svg
+|  |  |--- embedded-bridge.svg
+|  |  |--- fan-out-wlp.svg
+|  |  |--- flip-chip-bga.svg
+|  |  |--- hybrid-bonded-3d.svg
+|  |  |--- interposer-hbm.svg
+|  |  |--- package-on-package.svg
+|  |  |--- wire-bond-bga.svg
+|  |--- semiconductor-packaging-cases.json
+|  |--- svg-pptx.config.json
+|  |--- text-independent.svg
+|  |--- text-layout.svg
+|  |--- visual-cases.json
+|--- index.html
+|--- package.json
+|--- src
+|  |--- App.tsx
+|  |--- components
+|  |  |--- Canvas.tsx
+|  |  |--- LayerPanel.tsx
+|  |  |--- PropertyPanel.tsx
+|  |  |--- Toolbar.tsx
+|  |--- core
+|  |  |--- editor.js
+|  |  |--- fonts.js
+|  |  |--- index.js
+|  |  |--- inlineSvgStyles.ts
+|  |  |--- normalize.js
+|  |  |--- pptx.js
+|  |  |--- preview.js
+|  |--- main.tsx
+|  |--- state
+|  |  |--- editorStore.ts
+|  |--- styles.css
+|--- translate_ko_to_en.py
+|--- tsconfig.json
+|--- vite.config.ts
+
+```
+
+
+##############################################
+### ./examples/evaluation-cases.json 
+##############################################
+
+```json:./examples/evaluation-cases.json
+
+{
+  "cases": [
+    {
+      "id": "shape-catalog",
+      "svg": "./evaluation/shape-catalog.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "process-flow",
+      "svg": "./evaluation/process-flow.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "timeline",
+      "svg": "./evaluation/timeline.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "cycle-loop",
+      "svg": "./evaluation/cycle-loop.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "architecture",
+      "svg": "./evaluation/architecture.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "decision-flowchart",
+      "svg": "./evaluation/decision-flowchart.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "network-topology",
+      "svg": "./evaluation/network-topology.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "funnel-stages",
+      "svg": "./evaluation/funnel-stages.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "layered-stack",
+      "svg": "./evaluation/layered-stack.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "data-flow-ribbons",
+      "svg": "./evaluation/data-flow-ribbons.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}
+
+```
+
+
+##############################################
+### ./examples/libreoffice-dev.config.json 
+##############################################
+
+```json:./examples/libreoffice-dev.config.json
+
+{
+  "fonts": [
+    {
+      "family": "NanumGothic",
+      "path": "./fonts/NanumGothic-Regular.ttf",
+      "weight": 400,
+      "style": "normal",
+      "sha256": "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31",
+      "baselineShiftEm": -0.156,
+      "calibrationId": "libreofficedev-26.8-alpha0-2c87e51-macos-nanumgothic-v02",
+      "advanceQuantumPt": 0.1,
+      "baselineShiftPt": 0.0625,
+      "advanceCorrection": "expand-only"
+    }
+  ],
+  "slideWidthInches": 13.3333333333,
+  "title": "SVG to editable PowerPoint"
+}
+
+```
+
+
+##############################################
+### ./examples/semiconductor-packaging-cases.json 
+##############################################
+
+```json:./examples/semiconductor-packaging-cases.json
+
+{
+  "cases": [
+    {
+      "id": "wire-bond-bga",
+      "svg": "./semiconductor-packaging/wire-bond-bga.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "flip-chip-bga",
+      "svg": "./semiconductor-packaging/flip-chip-bga.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "fan-out-wlp",
+      "svg": "./semiconductor-packaging/fan-out-wlp.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "interposer-hbm",
+      "svg": "./semiconductor-packaging/interposer-hbm.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "embedded-bridge",
+      "svg": "./semiconductor-packaging/embedded-bridge.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "hybrid-bonded-3d",
+      "svg": "./semiconductor-packaging/hybrid-bonded-3d.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "chiplet-sip-top",
+      "svg": "./semiconductor-packaging/chiplet-sip-top.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "package-on-package",
+      "svg": "./semiconductor-packaging/package-on-package.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}
+
+```
+
+
+##############################################
+### ./examples/svg-pptx.config.json 
+##############################################
+
+```json:./examples/svg-pptx.config.json
+
+{
+  "fonts": [
+    { "family": "NanumGothic", "path": "./fonts/NanumGothic-Regular.ttf", "weight": 400, "style": "normal", "sha256": "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31" }
+  ],
+  "slideWidthInches": 13.3333333333,
+  "title": "SVG to editable PowerPoint"
+}
+
+```
+
+
+##############################################
+### ./examples/visual-cases.json 
+##############################################
+
+```json:./examples/visual-cases.json
+
+{
+  "cases": [
+    {
+      "id": "schematic",
+      "svg": "./schematic.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "text-layout",
+      "svg": "./text-layout.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "markers",
+      "svg": "./markers.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "text-independent",
+      "svg": "./text-independent.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}
+
+```
+
+
+##############################################
+### ./package.json 
+##############################################
+
+```json:./package.json
+
+{
+  "name": "svg-pptx-editor-spa",
+  "version": "0.4.0",
+  "description": "Browser-based SVG to editable PowerPoint editor powered by Solid 2.0 and Vite",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "fmt": "prettier --write \"src/**/*.{js,ts,jsx,tsx,json,css,md}\"",
+    "fmt:ck": "prettier --check \"src/**/*.{js,ts,jsx,tsx,json,css,md}\""
+  },
+  "dependencies": {
+    "@solidjs/web": "^2.0.0",
+    "fontkit": "2.0.4",
+    "jszip": "3.10.1",
+    "prettier": "^3.10.3",
+    "sax": "1.6.1",
+    "solid-js": "^2.0.0",
+    "svgpath": "2.6.0"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.0.0",
+    "vite-plugin-node-polyfills": "^0.24.0"
+  }
+}
+
+```
+
+
+##############################################
+### ./src/App.tsx 
+##############################################
+
+```tsx:./src/App.tsx
+
+import { onSettled, Show, createSignal } from "solid-js";
+import { createEditorStore } from "./state/editorStore";
+import Toolbar from "./components/Toolbar";
+import LayerPanel from "./components/LayerPanel";
+import Canvas from "./components/Canvas";
+import PropertyPanel from "./components/PropertyPanel";
+
+export default function App() {
+  const store = createEditorStore();
+  const [draggingFile, setDraggingFile] = createSignal(false);
+  let dropDepth = 0;
+
+  onSettled(() => {
+    store.initialize();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]'))
+        return;
+
+      const cmd = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (e.key === "Escape") {
+        store.selectObject(null);
+        return;
+      }
+      if (store.busy() || !store.doc()) return;
+
+      if (cmd && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) store.redo();
+        else store.undo();
+      } else if (cmd && key === "y") {
+        e.preventDefault();
+        store.redo();
+      } else if (cmd && key === "a") {
+        e.preventDefault();
+        const all = new Set<string>(store.nodes().map((n: any) => n.id));
+        store.selectObject(null);
+        all.forEach((id) => store.selectObject(id, true));
+      } else if (
+        store.selectedIds().size &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx =
+          e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy =
+          e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        store.edit([
+          { type: "translate", ids: [...store.selectedIds()], dx, dy },
+        ]);
+      } else if (
+        store.selectedIds().size &&
+        ["Delete", "Backspace"].includes(e.key)
+      ) {
+        e.preventDefault();
+        store.edit(
+          [{ type: "delete", ids: [...store.selectedIds()] }],
+          "オブジェクトを削除しました",
+        );
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const handleDrop = (e: DragEvent) => {
+    e.preventDefault();
+    dropDepth = 0;
+    setDraggingFile(false);
+    const file = e.dataTransfer?.files[0];
+    if (!file) return;
+    if (/\.(ttf|otf)$/i.test(file.name)) {
+      store.addFontFile(file);
+    } else if (/\.(svg|json)$/i.test(file.name)) {
+      store.importFile(file);
+    } else {
+      store.setNotice({
+        message: ".svg / .json / .ttf / .otf ファイルに対応しています",
+        error: true,
+      });
+    }
+  };
+
+  return (
+    <div
+      class="app-shell"
+      onDragEnter={(e) => {
+        if (e.dataTransfer?.types.includes("Files")) {
+          e.preventDefault();
+          dropDepth++;
+          setDraggingFile(true);
+        }
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={() => {
+        dropDepth = Math.max(0, dropDepth - 1);
+        if (!dropDepth) setDraggingFile(false);
+      }}
+      onDrop={handleDrop}
+    >
+      <Toolbar store={store} />
+
+      <Show when={store.notice()}>
+        {(n) => (
+          <div class={`notification${n().error ? " error" : ""}`} role="status">
+            <span>{n().message}</span>
+            <button type="button" onClick={() => store.setNotice(null)}>
+              ×
+            </button>
+          </div>
+        )}
+      </Show>
+
+      <main class="editor-layout">
+        <LayerPanel store={store} />
+
+        <section class="workspace">
+          <div class="workspace-caption">
+            <span class="status-dot" />
+            <span>SLIDE CANVAS</span>
+          </div>
+
+          <Canvas store={store} />
+
+          <div class="canvas-hints">
+            <span>クリックで選択 · ドラッグで移動</span>
+            <span class="hint-separator">·</span>
+            <span>右下ハンドルでリサイズ</span>
+            <span class="hint-separator">·</span>
+            <span>矢印キーで微調整</span>
+          </div>
+
+          <Show when={draggingFile()}>
+            <div class="drop-overlay">
+              SVG / Project JSON / Font (TTF/OTF) をドロップして読み込み
+            </div>
+          </Show>
+        </section>
+
+        <PropertyPanel store={store} />
+      </main>
+    </div>
+  );
+}
+
+```
+
+
+##############################################
+### ./src/components/Canvas.tsx 
+##############################################
+
+```tsx:./src/components/Canvas.tsx
+
+import { createEffect, onSettled, createSignal } from "solid-js";
+import type { EditorStore } from "../state/editorStore";
+
+//const SVG_NS = 'http://w3.org';
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export default function Canvas(props: { store: EditorStore }) {
+  let scrollContainer!: HTMLDivElement;
+  let slideSurface!: HTMLDivElement;
+
+  const [zoomScale, setZoomScale] = createSignal(1);
+  let svgRoot: SVGSVGElement | null = null;
+  let overlayGroup: SVGGElement | null = null;
+  const elementMap = new Map<string, SVGGraphicsElement>();
+  const boxMap = new Map<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >();
+
+  let gesture: {
+    mode: "translate" | "scale";
+    pointerId: number;
+    start: DOMPoint;
+    clientX: number;
+    clientY: number;
+    bounds: { x: number; y: number; width: number; height: number };
+    ids: string[];
+    dx: number;
+    dy: number;
+    scale: number;
+    moved: boolean;
+  } | null = null;
+
+  const resizeCanvas = () => {
+    const scene = props.store.doc()?.scene;
+    if (!scene || !scrollContainer || !slideSurface) return;
+    const mode = props.store.zoom();
+    let z = 1;
+    if (mode === "fit") {
+      const style = getComputedStyle(scrollContainer);
+      const availW =
+        scrollContainer.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const availH =
+        scrollContainer.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      // コンテナ計測前の 0px を防ぐ
+      if (availW > 50 && availH > 50) {
+        z = Math.max(
+          0.03,
+          Math.min(availW / scene.width, availH / scene.height),
+        );
+      } else {
+        z = 0.8;
+      }
+    } else {
+      z = Number(mode);
+    }
+    setZoomScale(z);
+    slideSurface.style.width = `${scene.width * z}px`;
+    slideSurface.style.height = `${scene.height * z}px`;
+    drawSelection();
+  };
+
+  const measureBoxes = () => {
+    boxMap.clear();
+    for (const [id, el] of elementMap) {
+      try {
+        const b = el.getBBox();
+        if ([b.x, b.y, b.width, b.height].every(Number.isFinite)) {
+          boxMap.set(id, { x: b.x, y: b.y, width: b.width, height: b.height });
+        }
+      } catch {
+        // 計測不能な要素はスキップ
+      }
+    }
+  };
+
+  const getSelectionBounds = () => {
+    const list = [...props.store.selectedIds()]
+      .map((id) => boxMap.get(id))
+      .filter(Boolean) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }[];
+    if (!list.length) return null;
+    const x = Math.min(...list.map((b) => b.x));
+    const y = Math.min(...list.map((b) => b.y));
+    return {
+      x,
+      y,
+      width: Math.max(...list.map((b) => b.x + b.width)) - x,
+      height: Math.max(...list.map((b) => b.y + b.height)) - y,
+    };
+  };
+
+  const transformBox = (box: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) => {
+    if (!gesture?.moved) return box;
+    if (gesture.mode === "translate") {
+      return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
+    }
+    return {
+      x: gesture.bounds.x + (box.x - gesture.bounds.x) * gesture.scale,
+      y: gesture.bounds.y + (box.y - gesture.bounds.y) * gesture.scale,
+      width: box.width * gesture.scale,
+      height: box.height * gesture.scale,
+    };
+  };
+
+  const drawSelection = () => {
+    if (!overlayGroup) return;
+    overlayGroup.replaceChildren();
+    const bounds = getSelectionBounds();
+    if (!bounds) return;
+
+    const current = transformBox(bounds);
+    const rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("x", String(current.x));
+    rect.setAttribute("y", String(current.y));
+    rect.setAttribute("width", String(current.width));
+    rect.setAttribute("height", String(current.height));
+    rect.setAttribute("class", "selection-outline");
+    overlayGroup.append(rect);
+
+    const handleSize = 8 / zoomScale();
+    const handle = document.createElementNS(SVG_NS, "rect");
+    handle.setAttribute(
+      "x",
+      String(current.x + current.width - handleSize / 2),
+    );
+    handle.setAttribute(
+      "y",
+      String(current.y + current.height - handleSize / 2),
+    );
+    handle.setAttribute("width", String(handleSize));
+    handle.setAttribute("height", String(handleSize));
+    handle.setAttribute("class", "selection-handle");
+    handle.setAttribute("data-resize-handle", "true");
+    overlayGroup.append(handle);
+  };
+
+  // SVGプレビュー更新時にDOMを構築
+  // シーンデータ更新時に正しい SVG 名前空間で DOM を直接構築
+  createEffect(
+    () => props.store.doc()?.scene,
+    (scene) => {
+      if (!scene || !slideSurface) return;
+
+      svgRoot = document.createElementNS(SVG_NS, "svg");
+      svgRoot.setAttribute("xmlns", SVG_NS);
+      svgRoot.setAttribute("viewBox", `0 0 ${scene.width} ${scene.height}`);
+      svgRoot.setAttribute("width", "100%");
+      svgRoot.setAttribute("height", "100%");
+      svgRoot.setAttribute("class", "scene-projection");
+
+      elementMap.clear();
+
+      for (const node of scene.nodes) {
+        if (node.kind === "path") {
+          const path = document.createElementNS(SVG_NS, "path");
+          path.setAttribute("data-object-id", node.id);
+          path.setAttribute(
+            "d",
+            node.commands.map((c: any) => c.join(" ")).join(" "),
+          );
+          if (node.fill) {
+            path.setAttribute("fill", `#${node.fill.color}`);
+            path.setAttribute("fill-opacity", String(node.fill.opacity));
+          } else {
+            path.setAttribute("fill", "none");
+          }
+          if (node.stroke) {
+            path.setAttribute("stroke", `#${node.stroke.color}`);
+            path.setAttribute("stroke-opacity", String(node.stroke.opacity));
+            path.setAttribute("stroke-width", String(node.stroke.width));
+            path.setAttribute("stroke-linecap", node.stroke.linecap);
+            path.setAttribute("stroke-linejoin", node.stroke.linejoin);
+            path.setAttribute(
+              "stroke-miterlimit",
+              String(node.stroke.miterlimit),
+            );
+            if (node.stroke.dash) {
+              path.setAttribute("stroke-dasharray", node.stroke.dash.join(" "));
+            }
+          }
+          svgRoot.append(path);
+          elementMap.set(node.id, path);
+        } else if (node.kind === "text") {
+          const text = document.createElementNS(SVG_NS, "text");
+          text.setAttribute("data-object-id", node.id);
+          text.setAttribute("x", String(node.x));
+          text.setAttribute("y", String(node.y));
+          text.setAttribute("font-family", node.fontFamily);
+          text.setAttribute("font-size", String(node.fontSize));
+          text.setAttribute("font-weight", String(node.fontWeight));
+          text.setAttribute("font-style", node.fontStyle);
+          text.setAttribute("text-anchor", node.anchor);
+          text.setAttribute("xml:space", "preserve");
+          text.setAttribute("fill", `#${node.fill.color}`);
+          text.setAttribute("fill-opacity", String(node.fill.opacity));
+          text.textContent = node.text;
+          svgRoot.append(text);
+          elementMap.set(node.id, text);
+        }
+      }
+
+      const overlaySvg = document.createElementNS(SVG_NS, "svg");
+      overlaySvg.setAttribute("viewBox", `0 0 ${scene.width} ${scene.height}`);
+      overlaySvg.setAttribute("width", "100%");
+      overlaySvg.setAttribute("height", "100%");
+      overlaySvg.setAttribute("class", "selection-overlay");
+      overlayGroup = document.createElementNS(SVG_NS, "g");
+      overlaySvg.append(overlayGroup);
+
+      slideSurface.replaceChildren(svgRoot, overlaySvg);
+      resizeCanvas();
+      measureBoxes();
+      drawSelection();
+
+      document.fonts.ready.then(() => {
+        requestAnimationFrame(() => {
+          resizeCanvas();
+          measureBoxes();
+          drawSelection();
+        });
+      });
+    },
+  );
+
+  createEffect(
+    () => [props.store.selectedIds(), props.store.zoom()],
+    () => {
+      resizeCanvas();
+    },
+  );
+
+  onSettled(() => {
+    const observer = new ResizeObserver(() => {
+      if (!gesture) resizeCanvas();
+    });
+    observer.observe(scrollContainer);
+    return () => observer.disconnect();
+  });
+
+  const pointFromEvent = (e: PointerEvent) => {
+    const matrix = svgRoot?.getScreenCTM();
+    if (!matrix) return null;
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (props.store.busy() || !svgRoot || e.button !== 0 || gesture) return;
+    const pt = pointFromEvent(e);
+    if (!pt) return;
+
+    const target = e.target as Element;
+    const isResize = target.getAttribute("data-resize-handle") === "true";
+
+    if (!isResize) {
+      const hit =
+        target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
+        null;
+      if (!hit) {
+        if (!e.shiftKey) props.store.selectObject(null);
+        return;
+      }
+      if (e.shiftKey) {
+        props.store.selectObject(hit, true);
+      } else if (!props.store.selectedIds().has(hit)) {
+        props.store.selectObject(hit, false);
+      }
+    }
+
+    const bounds = getSelectionBounds();
+    if (!bounds) return;
+
+    e.preventDefault();
+    slideSurface.setPointerCapture(e.pointerId);
+    gesture = {
+      mode: isResize ? "scale" : "translate",
+      pointerId: e.pointerId,
+      start: pt,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      bounds,
+      ids: [...props.store.selectedIds()],
+      dx: 0,
+      dy: 0,
+      scale: 1,
+      moved: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!gesture || e.pointerId !== gesture.pointerId) return;
+    const pt = pointFromEvent(e);
+    if (!pt) return;
+    if (
+      !gesture.moved &&
+      Math.hypot(e.clientX - gesture.clientX, e.clientY - gesture.clientY) < 3
+    )
+      return;
+
+    gesture.moved = true;
+    gesture.dx = pt.x - gesture.start.x;
+    gesture.dy = pt.y - gesture.start.y;
+
+    if (gesture.mode === "scale") {
+      const { width, height } = gesture.bounds;
+      const denom = width * width + height * height;
+      if (!denom) return;
+      gesture.scale = Math.max(
+        0.02,
+        Math.min(100, 1 + (gesture.dx * width + gesture.dy * height) / denom),
+      );
+    }
+
+    const transform =
+      gesture.mode === "translate"
+        ? `translate(${gesture.dx} ${gesture.dy})`
+        : `translate(${gesture.bounds.x} ${gesture.bounds.y}) scale(${gesture.scale}) translate(${-gesture.bounds.x} ${-gesture.bounds.y})`;
+
+    for (const id of gesture.ids) {
+      elementMap.get(id)?.setAttribute("transform", transform);
+    }
+    drawSelection();
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!gesture || e.pointerId !== gesture.pointerId) return;
+    const completed = gesture;
+    if (slideSurface.hasPointerCapture(e.pointerId)) {
+      slideSurface.releasePointerCapture(e.pointerId);
+    }
+    gesture = null;
+
+    if (!completed.moved) {
+      drawSelection();
+      return;
+    }
+
+    if (completed.mode === "translate") {
+      props.store.edit([
+        {
+          type: "translate",
+          ids: completed.ids,
+          dx: completed.dx,
+          dy: completed.dy,
+        },
+      ]);
+    } else {
+      props.store.edit([
+        {
+          type: "scale",
+          ids: completed.ids,
+          originX: completed.bounds.x,
+          originY: completed.bounds.y,
+          scale: completed.scale,
+        },
+      ]);
+    }
+  };
+
+  return (
+    <div ref={scrollContainer} class="canvas-scroll">
+      <div class="slide-mat">
+        <div
+          ref={slideSurface}
+          class="slide-surface"
+          tabIndex={0}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+        />
+      </div>
+    </div>
+  );
+}
+
+```
+
+
+##############################################
+### ./src/components/LayerPanel.tsx 
+##############################################
+
+```tsx:./src/components/LayerPanel.tsx
+
+import { For, Show, createMemo } from "solid-js";
+//import type { EditorStore } from '../state/editorStore';
+//import { EXAMPLE_LIST, type EditorStore } from '../state/editorStore';
+
+export default function LayerPanel(props: { store: EditorStore }) {
+  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse());
+
+  return (
+    <aside class="panel layers-panel">
+      {/*
+<div class="examples-control">
+        <label for="sample-select">
+          選択中: <strong>{props.store.activeExample() ?? 'なし（カスタム / 初期スライド）'}</strong>
+        </label>
+        <select
+          id="sample-select"
+          disabled={props.store.busy()}
+          onChange={e => {
+            const id = e.currentTarget.value;
+            e.currentTarget.value = '';
+            if (id) props.store.loadExample(id);
+          }}
+        >
+          <option value="">サンプルを切り替え ({EXAMPLE_LIST.length}件)…</option>
+          <For each={EXAMPLE_LIST}>
+            {item => <option value={item.id}>{item.label}</option>}
+          </For>
+        </select>
+</div>
+*/}
+      <div class="panel-heading">
+        <h2>レイヤー ({props.store.nodes().length})</h2>
+      </div>
+      <div class="layer-list">
+        <Show
+          when={reversedNodes().length}
+          fallback={<p class="empty-layer-message">オブジェクトがありません</p>}
+        >
+          <For each={reversedNodes()}>
+            {(node) => (
+              <button
+                type="button"
+                class="layer-row"
+                aria-pressed={props.store.selectedIds().has(node.id)}
+                onClick={(e) => props.store.selectObject(node.id, e.shiftKey)}
+              >
+                <span class="layer-icon">
+                  {node.kind === "text" ? "T" : "◇"}
+                </span>
+                <span class="layer-name">
+                  {node.kind === "text" ? node.text : node.id}
+                </span>
+              </button>
+            )}
+          </For>
+        </Show>
+      </div>
+    </aside>
+  );
+}
+
+```
+
+
+##############################################
+### ./src/components/PropertyPanel.tsx 
+##############################################
+
+```tsx:./src/components/PropertyPanel.tsx
+
+import { Show, For, createMemo } from "solid-js";
+import type { EditorStore } from "../state/editorStore";
+
+export default function PropertyPanel(props: { store: EditorStore }) {
+  const selected = () => props.store.selectedNodes();
+  const singleNode = createMemo(() =>
+    selected().length === 1 ? selected()[0] : null,
+  );
+
+  const updateSingle = (changes: Record<string, any>) => {
+    const node = singleNode();
+    if (!node) return;
+    props.store.edit([{ type: "update", id: node.id, changes }]);
+  };
+
+  return (
+    <aside class="panel properties-panel">
+      <div class="panel-heading">
+        <h2>プロパティ</h2>
+      </div>
+
+      <div class="properties-content">
+        <Show
+          when={selected().length > 0}
+          fallback={
+            <p class="empty-selection">
+              キャンバスまたはレイヤーからオブジェクトを選択してください。
+            </p>
+          }
+        >
+          <Show when={singleNode()}>
+            {(node) => (
+              <>
+                <Show when={node().kind === "text"}>
+                  <section class="property-section">
+                    <h3>テキスト</h3>
+                    <label class="field field-full">
+                      <span>内容</span>
+                      <input
+                        type="text"
+                        value={node().text}
+                        onChange={(e) =>
+                          updateSingle({ text: e.currentTarget.value })
+                        }
+                      />
+                    </label>
+                    <label class="field field-full">
+                      <span>フォント</span>
+                      <select
+                        value={node().fontFamily}
+                        onChange={(e) =>
+                          updateSingle({ fontFamily: e.currentTarget.value })
+                        }
+                      >
+                        <For
+                          each={[
+                            ...new Set([
+                              node().fontFamily,
+                              ...props.store.fonts().map((f) => f.family),
+                            ]),
+                          ]}
+                        >
+                          {(fam) => <option value={fam}>{fam}</option>}
+                        </For>
+                      </select>
+                    </label>
+                    <div class="property-grid">
+                      <label class="field">
+                        <span>サイズ</span>
+                        <input
+                          type="number"
+                          step="any"
+                          min="0.1"
+                          value={node().fontSize}
+                          onChange={(e) =>
+                            updateSingle({
+                              fontSize: Number(e.currentTarget.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label class="field">
+                        <span>配置</span>
+                        <select
+                          value={node().anchor}
+                          onChange={(e) =>
+                            updateSingle({ anchor: e.currentTarget.value })
+                          }
+                        >
+                          <option value="start">左揃え</option>
+                          <option value="middle">中央</option>
+                          <option value="end">右揃え</option>
+                        </select>
+                      </label>
+                    </div>
+                  </section>
+                </Show>
+
+                <section class="property-section">
+                  <h3>塗り (Fill)</h3>
+                  <Show when={node().fill}>
+                    {(fill) => (
+                      <div class="paint-row">
+                        <input
+                          type="color"
+                          value={`#${fill().color}`}
+                          onChange={(e) =>
+                            updateSingle({
+                              fill: {
+                                ...fill(),
+                                color: e.currentTarget.value
+                                  .slice(1)
+                                  .toUpperCase(),
+                              },
+                            })
+                          }
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={Math.round(fill().opacity * 100)}
+                          onChange={(e) =>
+                            updateSingle({
+                              fill: {
+                                ...fill(),
+                                opacity: Number(e.currentTarget.value) / 100,
+                              },
+                            })
+                          }
+                        />
+                        <span>%</span>
+                      </div>
+                    )}
+                  </Show>
+                </section>
+              </>
+            )}
+          </Show>
+
+          <section class="property-section">
+            <h3>レイヤー順序・操作</h3>
+            <div class="property-actions">
+              <button
+                type="button"
+                class="button"
+                onClick={() =>
+                  props.store.edit([
+                    {
+                      type: "reorder",
+                      ids: [...props.store.selectedIds()],
+                      placement: "front",
+                    },
+                  ])
+                }
+              >
+                最前面へ
+              </button>
+              <button
+                type="button"
+                class="button"
+                onClick={() =>
+                  props.store.edit([
+                    {
+                      type: "reorder",
+                      ids: [...props.store.selectedIds()],
+                      placement: "back",
+                    },
+                  ])
+                }
+              >
+                最背面へ
+              </button>
+            </div>
+            <button
+              type="button"
+              class="delete-button"
+              onClick={() =>
+                props.store.edit(
+                  [{ type: "delete", ids: [...props.store.selectedIds()] }],
+                  "削除しました",
+                )
+              }
+            >
+              選択オブジェクトを削除
+            </button>
+          </section>
+        </Show>
+      </div>
+    </aside>
+  );
+}
+
+```
+
+
+##############################################
+### ./src/components/Toolbar.tsx 
+##############################################
+
+```tsx:./src/components/Toolbar.tsx
+
+import { For, Show } from "solid-js";
+//import type { EditorStore } from '../state/editorStore';
+import { EXAMPLE_LIST, type EditorStore } from "../state/editorStore";
+
+export default function Toolbar(props: { store: EditorStore }) {
+  let svgInput!: HTMLInputElement;
+  let fontInput!: HTMLInputElement;
+  let exportDetails!: HTMLDetailsElement;
+
+  const dimensions = () => {
+    const scene = props.store.doc()?.scene;
+    return scene
+      ? `${Math.round(scene.width)} × ${Math.round(scene.height)}`
+      : "";
+  };
+
+  return (
+    <>
+      {/* 上段：ブランド・ドキュメント名・入出力アクション */}
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <div>
+            <strong>SVG</strong> PPTX
+            <span class="brand-tag">LOCAL SPA STUDIO</span>
+          </div>
+        </div>
+
+        <div class="file-identity">
+          <span class="document-name" title={props.store.docName()}>
+            {props.store.docName()}
+          </span>
+          <div class="document-meta">
+            <Show when={props.store.doc()}>
+              {(d) => <span>revision {d().revision}</span>}
+            </Show>
+            <span class="meta-dot">·</span>
+            <span>ブラウザ内自動保存</span>
+          </div>
+        </div>
+        {/*
+<div class="examples-control">
+        <select
+          id="sample-select"
+          disabled={props.store.busy()}
+          onChange={e => {
+            const id = e.currentTarget.value;
+            e.currentTarget.value = '';
+            if (id) props.store.loadExample(id);
+          }}
+        >
+          <option value="">サンプルを切り替え ({EXAMPLE_LIST.length}件)…</option>
+          <For each={EXAMPLE_LIST}>
+            {item => <option value={item.id}>{item.label}</option>}
+          </For>
+        </select>
+</div>
+*/}
+
+          <select
+            id="sample-select"
+            class="header-sample-select"
+            aria-label="サンプル図解を選択"
+            disabled={props.store.busy()}
+            value={props.store.activeExample() ?? ""}
+            onChange={(e) => {
+              const id = e.currentTarget.value;
+              if (id) props.store.loadExample(id);
+            }}
+          >
+            <option value="" disabled>
+              サンプルを選択 ({EXAMPLE_LIST.length}件)…
+            </option>
+            <For each={EXAMPLE_LIST}>
+              {(item) => <option value={item.id}>{item.label}</option>}
+            </For>
+          </select>
+
+        <div class="file-actions">
+          <button
+            type="button"
+            class="button button-outline"
+            disabled={props.store.busy()}
+            onClick={() => svgInput.click()}
+          >
+            SVG / Project 開く
+          </button>
+
+          <button
+            type="button"
+            class="button button-outline"
+            disabled={props.store.busy()}
+            onClick={() => fontInput.click()}
+          >
+            フォント追加 ({props.store.fonts().length})
+          </button>
+
+          <details ref={exportDetails} class="export-menu">
+            <summary class="button button-primary">エクスポート ▾</summary>
+            <div class="dropdown">
+              <button
+                type="button"
+                disabled={props.store.busy()}
+                onClick={() => {
+                  exportDetails.open = false;
+                  props.store.exportArtifact("pptx");
+                }}
+              >
+                <strong>PowerPoint (.pptx)</strong>
+                <span>編集可能なネイティブ図形・テキストとして出力</span>
+              </button>
+              <button
+                type="button"
+                disabled={props.store.busy()}
+                onClick={() => {
+                  exportDetails.open = false;
+                  props.store.exportArtifact("svg");
+                }}
+              >
+                <strong>正規化 SVG (.svg)</strong>
+                <span>現在の編集状態を反映したSVGを保存</span>
+              </button>
+              <button
+                type="button"
+                disabled={props.store.busy()}
+                onClick={() => {
+                  exportDetails.open = false;
+                  props.store.exportArtifact("json");
+                }}
+              >
+                <strong>プロジェクト保存 (.json)</strong>
+                <span>編集履歴を含むプロジェクトデータ</span>
+              </button>
+              <button
+                type="button"
+                disabled={props.store.busy()}
+                onClick={() => {
+                  exportDetails.open = false;
+                  props.store.exportArtifact("zip");
+                }}
+              >
+                <strong>一式まとめて ZIP (.zip)</strong>
+                <span>PPTX・SVG・プロジェクト・検証レポート一式</span>
+              </button>
+            </div>
+          </details>
+
+          <input
+            ref={svgInput}
+            type="file"
+            accept=".svg,.json"
+            hidden
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              if (file) props.store.importFile(file);
+              e.currentTarget.value = "";
+            }}
+          />
+          <input
+            ref={fontInput}
+            type="file"
+            accept=".ttf,.otf"
+            hidden
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              if (file) props.store.addFontFile(file);
+              e.currentTarget.value = "";
+            }}
+          />
+        </div>
+      </header>
+      {/* 下段：編集操作（Undo/Redo）・スライド寸法・ズーム倍率 */}
+      <div class="editor-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-title">編集</span>
+          <span class="page-badge">SLIDE 1</span>
+          <span class="toolbar-divider" />
+          <button
+            type="button"
+            class="icon-button"
+            title="元に戻す (Ctrl+Z)"
+            aria-label="元に戻す"
+            disabled={props.store.busy() || !props.store.canUndo()}
+            onClick={props.store.undo}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            title="やり直す (Ctrl+Y)"
+            aria-label="やり直す"
+            disabled={props.store.busy() || !props.store.canRedo()}
+            onClick={props.store.redo}
+          >
+            ↷
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <Show when={dimensions()}>
+            <span class="slide-dimensions">{dimensions()} px</span>
+            <span class="toolbar-divider" />
+          </Show>
+          <select
+            class="zoom-select"
+            aria-label="表示倍率"
+            value={props.store.zoom()}
+            onChange={(e) => props.store.setZoom(e.currentTarget.value)}
+          >
+            <option value="fit">画面に合わせる</option>
+            <option value="0.5">50%</option>
+            <option value="1">100%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+          </select>
+        </div>
+      </div>
+    </>
+  );
+}
+
+```
+
+
+##############################################
+### ./src/core/inlineSvgStyles.ts 
+##############################################
+
+```ts:./src/core/inlineSvgStyles.ts
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const PRESENTATION_PROPS = [
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-opacity',
+  'stroke-width',
+  'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-miterlimit',
+  'opacity',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-anchor',
+];
+
+function applyCssDeclarations(el: Element, declarations: string, overwrite = false) {
+  for (const decl of declarations.split(';')) {
+    const colonIdx = decl.indexOf(':');
+    if (colonIdx === -1) continue;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).replace(/!important/gi, '').trim();
+    if (PRESENTATION_PROPS.includes(prop) && val) {
+      if (overwrite || !el.hasAttribute(prop)) {
+        el.setAttribute(prop, val);
+      }
+    }
+  }
+}
+
+/**
+ * D2 や Figma/Draw.io 等の SVG を svg-pptx-kit が受け入れられる正規化形式へ前処理する
+ */
+//export function inlineSvgStyles(rawSvg: string, fallbackFontFamily = 'NanumGothic'): string {
+export function inlineSvgStyles(
+  rawSvg: string,
+  resolveFontFamily: (text: string, currentFamily: string) => string = (_t, ff) => ff || 'NanumGothic'
+): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
+  let root = doc.documentElement;
+  if (!root || root.localName !== 'svg') return rawSvg;
+
+  // 1. ネストされた内側 <svg> をルートへ統合（D2 出力対策）
+  const innerSvg = root.querySelector('svg');
+  if (innerSvg) {
+    const innerViewBox = innerSvg.getAttribute('viewBox');
+    const innerWidth = innerSvg.getAttribute('width');
+    const innerHeight = innerSvg.getAttribute('height');
+    if (innerViewBox) root.setAttribute('viewBox', innerViewBox);
+    if (innerWidth) root.setAttribute('width', innerWidth);
+    if (innerHeight) root.setAttribute('height', innerHeight);
+
+    const children = Array.from(innerSvg.childNodes);
+    innerSvg.replaceWith(...children);
+  }
+
+  // 2. <style> ブロックのルールを各要素のプレゼンテーション属性へ展開
+  const styleElements = Array.from(root.querySelectorAll('style'));
+  if (styleElements.length) {
+    const cssText = styleElements.map(el => el.textContent ?? '').join('\n');
+    const cleanedCss = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+    const ruleRegex = /([^{}]+)\{([^{}]+)\}/g;
+    let match: RegExpExecArray | null;
+
+    while ((match = ruleRegex.exec(cleanedCss)) !== null) {
+      const selectorGroup = match[1].trim();
+      const declarations = match[2].trim();
+      if (!selectorGroup || !declarations || selectorGroup.startsWith('@')) continue;
+
+      for (const rawSelector of selectorGroup.split(',')) {
+        const selector = rawSelector.trim();
+        if (!selector) continue;
+        try {
+          const targets = root.querySelectorAll(selector);
+          for (const el of Array.from(targets)) {
+            applyCssDeclarations(el, declarations, false);
+          }
+        } catch {
+          // 非対応セレクタはスキップ
+        }
+      }
+    }
+    for (const el of styleElements) el.remove();
+  }
+
+  // 3. 各要素のインライン style="..." 属性をプレゼンテーション属性へ展開
+  for (const el of Array.from(root.querySelectorAll('[style]'))) {
+    const styleAttr = el.getAttribute('style') ?? '';
+    applyCssDeclarations(el, styleAttr, true);
+    el.removeAttribute('style');
+  }
+
+  // 4. <mask> 要素と mask="..." 参照を除去（非対応要素対策）
+  for (const maskEl of Array.from(root.querySelectorAll('mask'))) {
+    maskEl.remove();
+  }
+  for (const maskedEl of Array.from(root.querySelectorAll('[mask]'))) {
+    maskedEl.removeAttribute('mask');
+  }
+
+  // 5. <g> 内に散在する <marker> をルートの <defs> へ集約
+  const markers = Array.from(root.querySelectorAll('marker'));
+  if (markers.length) {
+    let defs = root.querySelector('defs');
+    if (!defs) {
+      defs = doc.createElementNS(SVG_NS, 'defs');
+      root.insertBefore(defs, root.firstChild);
+    }
+    for (const marker of markers) {
+      defs.appendChild(marker);
+    }
+  }
+
+  // 6. <text> 要素のフォント名・太字の正規化（テキスト内容に応じて登録済みフォントを自動選択）
+  for (const textEl of Array.from(root.querySelectorAll('text'))) {
+    const cls = textEl.getAttribute('class') ?? '';
+    const ff = textEl.getAttribute('font-family') ?? '';
+    const textContent = textEl.textContent ?? '';
+
+    const resolved = resolveFontFamily(textContent, ff);
+    textEl.setAttribute('font-family', resolved);
+
+    if (cls.includes('bold') && !textEl.hasAttribute('font-weight')) {
+      textEl.setAttribute('font-weight', '700');
+    }
+  }
+
+  // 7. class 属性と data-* 属性をクリーンアップ
+  for (const el of Array.from(root.querySelectorAll('[class]'))) {
+    el.removeAttribute('class');
+  }
+
+  return new XMLSerializer().serializeToString(root);
+}
+
+```
+
+
+##############################################
+### ./src/main.tsx 
+##############################################
+
+```tsx:./src/main.tsx
+
+import { render } from "@solidjs/web";
+import App from "./App";
+import "./styles.css";
+
+const root = document.getElementById("root");
+
+if (!root) {
+  throw new Error("Root element #root not found");
+}
+
+render(() => <App />, root);
+
+```
+
+
+##############################################
+### ./src/state/editorStore.ts 
+##############################################
+
+```ts:./src/state/editorStore.ts
+
+import { createSignal, createMemo } from "solid-js";
+import JSZip from "jszip";
+import { create } from "fontkit";
+import {
+  createEditorDocument,
+  validateEditorDocument,
+  applyEditorEdits,
+  undoEditorEdit,
+  redoEditorEdit,
+  replaceEditorDocument,
+  exportEditorDocument,
+} from "../core/index.js";
+
+// 1. ファイル先頭付近にインポートを追加
+import { inlineSvgStyles } from '../core/inlineSvgStyles';
+
+
+import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
+import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
+import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
+
+export interface LoadedFontSpec {
+  family: string;
+  bytes: Uint8Array;
+  weight: 400 | 700;
+  style: "normal" | "italic";
+}
+
+const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+  <rect id="accent-bar" x="60" y="60" width="12" height="420" fill="#2563EB"/>
+  <circle id="badge" cx="820" cy="140" r="36" fill="#DBEAFE" stroke="#2563EB" stroke-width="3"/>
+</svg>`;
+
+const STORAGE_KEY = "svg-pptx-editor-session-v1";
+
+export function createEditorStore() {
+  const [doc, setDoc] = createSignal<any>(null);
+  const [svgPreview, setSvgPreview] = createSignal<string>("");
+  const [docName, setDocName] = createSignal<string>("Untitled.svg");
+  const [fonts, setFonts] = createSignal<LoadedFontSpec[]>([]);
+  const [selectedIds, setSelectedIds] = createSignal<Set<string>>(new Set());
+  const [busy, setBusy] = createSignal<boolean>(false);
+  const [notice, setNotice] = createSignal<{
+    message: string;
+    error: boolean;
+  } | null>(null);
+  const [zoom, setZoom] = createSignal<string>("fit");
+  const [activeExample, setActiveExample] = createSignal<string | null>(null);
+
+  const preloadBundledFonts = async () => {
+    const urls = [nanumGothicUrl, abelRegularUrl, notoSansJpUrl];
+    const loaded: LoadedFontSpec[] = [];
+
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        // fontkit でフォント内部の正確な familyName / weight / style を自動判定
+        const parsed = create(Buffer.from(bytes));
+        const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
+        const isItalic = Boolean(
+          parsed.italicAngle ||
+            parsed.head?.macStyle?.italic ||
+            parsed["OS/2"]?.fsSelection?.italic
+        );
+        loaded.push({
+          family: parsed.familyName,
+          bytes,
+          weight,
+          style: isItalic ? "italic" : "normal",
+        });
+      } catch {
+        // 読み込み失敗時はスキップ
+      }
+    }
+
+    if (loaded.length) {
+      setFonts((prev) => [...prev, ...loaded]);
+    }
+  };
+/*
+  const preloadBundledFonts = async () => {
+    const bundled = [
+      {
+        url: nanumGothicUrl,
+        family: "NanumGothic",
+        weight: 400 as const,
+        style: "normal" as const,
+      },
+      {
+        url: abelRegularUrl,
+        family: "Abel",
+        weight: 400 as const,
+        style: "normal" as const,
+      },
+    ];
+    const loaded: LoadedFontSpec[] = [];
+    for (const item of bundled) {
+      try {
+        const res = await fetch(item.url);
+        if (!res.ok) continue;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        loaded.push({
+          family: item.family,
+          bytes,
+          weight: item.weight,
+          style: item.style,
+        });
+      } catch {
+        // 読み込み失敗時はスキップ
+      }
+    }
+    if (loaded.length) {
+      setFonts((prev) => [...prev, ...loaded]);
+    }
+  };
+*/
+
+  let noticeTimer: number | undefined;
+
+  const notify = (message: string, error = false) => {
+    window.clearTimeout(noticeTimer);
+    setNotice({ message, error });
+    if (!error) {
+      noticeTimer = window.setTimeout(() => setNotice(null), 4500);
+    }
+  };
+
+  const conversionOptions = createMemo(() => ({
+    fonts: fonts(),
+    title: docName().replace(/\.[^.]+$/, ""),
+  }));
+
+  const nodes = createMemo(() => doc()?.scene?.nodes ?? []);
+  const selectedNodes = createMemo(() =>
+    nodes().filter((n: any) => selectedIds().has(n.id)),
+  );
+  const canUndo = createMemo(() => Boolean(doc()?.history?.past?.length));
+  const canRedo = createMemo(() => Boolean(doc()?.history?.future?.length));
+
+  const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
+    const exported = await exportEditorDocument(nextDoc, conversionOptions());
+    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
+    setSelectedIds(
+      (prev) => new Set([...prev].filter((id) => validIds.has(id))),
+    );
+    setDoc(nextDoc);
+    setDocName(nextName);
+    setSvgPreview(exported.normalizedSvg);
+
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ name: nextName, document: nextDoc }),
+      );
+    } catch {
+      // 容量超過時はセッション内メモリのみで継続
+    }
+  };
+
+  // 初期化（保存済みセッションがあれば復元）
+  const initialize = async () => {
+    setBusy(true);
+    try {
+      await preloadBundledFonts();
+      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        const restored = await validateEditorDocument(
+          saved.document,
+          conversionOptions(),
+        );
+        await syncExportAndSave(restored, saved.name || "Restored.svg");
+        return;
+      }
+      const initial = await createEditorDocument(
+        DEFAULT_SVG,
+        conversionOptions(),
+      );
+      await syncExportAndSave(initial, "Sample.svg");
+    } catch (e: any) {
+      // フォント未登録等で復元できない場合はデフォルトSVGで開始
+      const fallback = await createEditorDocument(DEFAULT_SVG, { fonts: [] });
+      await syncExportAndSave(fallback, "Sample.svg");
+      notify(e.message || "初期スライドを読み込みました", false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 編集トランザクション実行
+  const edit = async (operations: any[], successMessage?: string) => {
+    const current = doc();
+    if (!current || busy()) return false;
+    setBusy(true);
+    try {
+      const next = await applyEditorEdits(
+        current,
+        { baseRevision: current.revision, actor: "human", operations },
+        conversionOptions(),
+      );
+      await syncExportAndSave(next);
+      if (successMessage) notify(successMessage);
+      return true;
+    } catch (e: any) {
+      notify(e.message || "変更の適用に失敗しました", true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async () => {
+    const current = doc();
+    if (!current || !canUndo() || busy()) return;
+    setBusy(true);
+    try {
+      const next = await undoEditorEdit(
+        current,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+      await syncExportAndSave(next);
+    } catch (e: any) {
+      notify(e.message, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const redo = async () => {
+    const current = doc();
+    if (!current || !canRedo() || busy()) return;
+    setBusy(true);
+    try {
+      const next = await redoEditorEdit(
+        current,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+      await syncExportAndSave(next);
+    } catch (e: any) {
+      notify(e.message, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 登録済みフォントの中から、指定テキストの全文字を描画できるフォントを自動選択する
+  const pickCompatibleFont = (text: string, requestedFamily: string): string => {
+    const registered = fonts();
+    if (!registered.length) return requestedFamily || 'NanumGothic';
+
+    const cleanRequested = requestedFamily.trim().replace(/^(['"])(.*)\1$/, '$2');
+
+    // fontkit で各登録フォントのグリフ対応状況をチェック
+    const parsedEntries = registered.map(spec => {
+      try {
+        return { spec, font: create(Buffer.from(spec.bytes)) };
+      } catch {
+        return { spec, font: null };
+      }
+    });
+
+    const hasAllGlyphs = (font: any) => {
+      if (!font) return false;
+      for (const ch of text) {
+        const cp = ch.codePointAt(0);
+        if (cp !== undefined && !font.hasGlyphForCodePoint(cp)) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    // 1. 元の指定フォントが登録済みかつ全文字対応ならそのまま使う
+    const exactMatch = parsedEntries.find(
+      e => e.spec.family.toLowerCase() === cleanRequested.toLowerCase() && hasAllGlyphs(e.font)
+    );
+    if (exactMatch) return exactMatch.spec.family;
+
+    // 2. 全文字（日本語含む）に対応している登録済みフォントを優先選択
+    const capable = parsedEntries.find(e => hasAllGlyphs(e.font));
+    if (capable) return capable.spec.family;
+
+    // 3. 見つからない場合は登録済みの先頭フォントを返す（後続の検証で不足文字コードが通知される）
+    return registered[0].family;
+  };
+
+  // SVG / Project JSON インポート
+  const importFile = async (file: File) => {
+    if (!file || busy()) return;
+    setBusy(true);
+    try {
+      /*
+      const text = await file.text();
+      const isProject = /\.json$/i.test(file.name);
+      const candidate = isProject
+        ? await validateEditorDocument(JSON.parse(text), conversionOptions())
+        : await createEditorDocument(text, conversionOptions());
+*/
+      /*
+      const rawText = await file.text();
+      const isProject = /\.json$/i.test(file.name);
+      const text = isProject ? rawText : inlineSvgStyles(rawText);
+*/
+      const rawText = await file.text();
+      const isProject = /\.json$/i.test(file.name);
+      const text = isProject
+        ? rawText
+        : inlineSvgStyles(rawText, (txt, ff) => pickCompatibleFont(txt, ff));
+
+      const candidate = isProject
+        ? await validateEditorDocument(JSON.parse(text), conversionOptions())
+        : await createEditorDocument(text, conversionOptions());
+
+      const current = doc();
+      const next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate;
+
+      await syncExportAndSave(next, file.name);
+      setActiveExample(null);
+
+      notify(
+        isProject ? "プロジェクトを開きました" : "SVGをインポートしました",
+      );
+    } catch (e: any) {
+      notify(e.message || "ファイルの読み込みに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // examples/ 内のサンプルSVGをID指定で読み込む
+  const loadExample = async (exampleId: string) => {
+    if (!exampleId || busy()) return;
+    const item = EXAMPLE_LIST.find((ex) => ex.id === exampleId);
+    if (!item) return;
+
+    setBusy(true);
+    try {
+      const candidate = await createEditorDocument(
+        item.svg,
+        conversionOptions(),
+      );
+      const current = doc();
+      const next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate;
+
+      const fileName = item.id.split("/").pop() || item.id;
+      await syncExportAndSave(next, fileName);
+      //setActiveExample(item.label);
+      setActiveExample(item.id);
+
+      notify(`サンプルを読み込みました: ${item.label}`);
+    } catch (e: any) {
+      notify(e.message || "サンプルの読み込みに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
+  const addFontFile = async (file: File) => {
+    setBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const parsed = create(Buffer.from(bytes));
+      const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
+      const isItalic = Boolean(
+        parsed.italicAngle ||
+        parsed.head?.macStyle?.italic ||
+        parsed["OS/2"]?.fsSelection?.italic,
+      );
+      const style = isItalic ? "italic" : "normal";
+
+      const newSpec: LoadedFontSpec = {
+        family: parsed.familyName,
+        bytes,
+        weight,
+        style,
+      };
+
+      const filtered = fonts().filter(
+        (f) =>
+          !(
+            f.family.toLowerCase() === newSpec.family.toLowerCase() &&
+            f.weight === newSpec.weight &&
+            f.style === newSpec.style
+          ),
+      );
+      setFonts([...filtered, newSpec]);
+      notify(`フォント登録完了: ${newSpec.family} (${weight} / ${style})`);
+    } catch (e: any) {
+      notify(`フォントの読み込みに失敗しました: ${e.message}`, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 各種エクスポート（PPTX / SVG / Project JSON / ZIP）
+  const downloadFile = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
+
+  const exportArtifact = async (type: "pptx" | "svg" | "json" | "zip") => {
+    const current = doc();
+    if (!current || busy()) return;
+    setBusy(true);
+    try {
+      const result = await exportEditorDocument(current, conversionOptions());
+      if (type === "pptx") {
+        downloadFile(
+          new Blob([result.pptx], {
+            type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          }),
+          "editable.pptx",
+        );
+      } else if (type === "svg") {
+        downloadFile(
+          new Blob([result.normalizedSvg], {
+            type: "image/svg+xml;charset=utf-8",
+          }),
+          "updated.svg",
+        );
+      } else if (type === "json") {
+        downloadFile(
+          new Blob([JSON.stringify(current, null, 2)], {
+            type: "application/json",
+          }),
+          "project.json",
+        );
+      } else if (type === "zip") {
+        const zip = new JSZip();
+        zip.file("source.svg", current.sourceSvg);
+        zip.file("updated.svg", result.normalizedSvg);
+        zip.file("editable.pptx", result.pptx);
+        zip.file("project.json", JSON.stringify(current, null, 2));
+        zip.file("report.json", JSON.stringify(result.manifest, null, 2));
+        const blob = await zip.generateAsync({
+          type: "blob",
+          compression: "DEFLATE",
+        });
+        downloadFile(blob, "edited-slide.zip");
+      }
+      notify("ダウンロードを開始しました");
+    } catch (e: any) {
+      notify(e.message || "エクスポートに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const selectObject = (id: string | null, additive = false) => {
+    if (id === null) {
+      setSelectedIds(new Set());
+      return;
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(additive ? prev : []);
+      if (additive && next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return {
+    doc,
+    svgPreview,
+    docName,
+    activeExample,
+    fonts,
+    selectedIds,
+    selectedNodes,
+    nodes,
+    busy,
+    notice,
+    setNotice,
+    zoom,
+    setZoom,
+    canUndo,
+    canRedo,
+    initialize,
+    edit,
+    undo,
+    redo,
+    importFile,
+    loadExample,
+    addFontFile,
+    exportArtifact,
+    selectObject,
+  };
+}
+
+export type EditorStore = ReturnType<typeof createEditorStore>;
+
+// 1. ファイル上部（import群の下あたり）に追記
+const rawExampleModules = import.meta.glob("../../examples/**/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
+export interface ExampleItem {
+  id: string;
+  label: string;
+  svg: string;
+}
+
+export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
+  .map(([path, svg]) => {
+    // "../../examples/evaluation/architecture.svg" -> "evaluation / architecture.svg"
+    const shortPath = path.replace(/^.*\/examples\//, "");
+    return {
+      id: shortPath,
+      label: shortPath.replace("/", " / "),
+      svg,
+    };
+  })
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+```
+
+
+##############################################
+### ./src/styles.css 
+##############################################
+
+```css:./src/styles.css
+
+@font-face {
+  font-family: StudioFallback;
+  src: local("Apple SD Gothic Neo");
+  font-display: swap;
+}
+:root {
+  font-family:
+    Inter,
+    StudioFallback,
+    "Noto Sans KR",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: #272c32;
+  background: #f6f6f4;
+  font-synthesis: none;
+  font-size: 13px;
+  --accent: #e76f51;
+  --accent-light: #fff1eb;
+  --line: #e8e9e5;
+  --muted: #838990;
+  --panel: #fff;
+  --shadow: 0 12px 32px #25302e0b;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button {
+  color: inherit;
+}
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+button,
+summary,
+input,
+select {
+  outline: none;
+}
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button {
+  transition:
+    background 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+button:hover:not(:disabled) {
+  background: #f5f5f2;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+[hidden] {
+  display: none !important;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.app-shell {
+  height: 100dvh;
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-header {
+  height: 48px;
+  flex-shrink: 0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 30px;
+  border-bottom: 1px solid var(--line);
+  z-index: 10;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+  font-size: 20px;
+  font-weight: 400;
+}
+.brand strong {
+  font-weight: 720;
+}
+.brand-tag {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.brand-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 12px);
+  grid-template-rows: repeat(2, 12px);
+  gap: 3px;
+  transform: rotate(-8deg);
+}
+.brand-mark i {
+  display: block;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.brand-mark i:nth-child(2) {
+  opacity: 0.5;
+}
+.brand-mark i:nth-child(3) {
+  grid-column: 2;
+  opacity: 0.8;
+}
+.file-identity {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+  min-width: 120px;
+  flex: 1;
+  overflow: hidden;
+}
+.document-name {
+  font-size: 13px;
+  font-weight: 640;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.document-meta {
+  display: flex;
+  gap: 7px;
+  margin-top: 5px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.meta-dot {
+  color: #c0c3c3;
+}
+.file-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.button {
+ height: 32px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 9px 12px;
+  background: transparent;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-size: 11px;
+  font-weight: 580;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-decoration: none;
+  user-select: none;
+}
+.button-quiet {
+  color: #666e73;
+}
+.button-outline {
+  border-color: #e0e3df;
+  background: #fff;
+}
+.button-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 3px 6px #e76f5118;
+}
+.button-primary:hover {
+  background: #d86145 !important;
+}
+.export-menu {
+  position: relative;
+}
+.export-menu summary {
+  list-style: none;
+}
+.export-menu summary::-webkit-details-marker {
+  display: none;
+}
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 240px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 6px;
+  box-shadow: 0 12px 32px #27332d20;
+  z-index: 20;
+}
+.dropdown button {
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 12px;
+  width: 100%;
+  text-align: left;
+  border-radius: 6px;
+}
+.dropdown strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.dropdown span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.editor-toolbar {
+  height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 0 24px;
+  flex-shrink: 0;
+  background: #fff;
+}
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar-title {
+  font-size: 11px;
+  color: #596168;
+  font-weight: 550;
+}
+.page-badge {
+  font-size: 10px;
+  color: var(--accent);
+  background: var(--accent-light);
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.toolbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.icon-button {
+  background: none;
+  border: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  font-size: 23px;
+  line-height: 1;
+  color: #676f75;
+  padding: 0 0 2px;
+}
+.slide-dimensions {
+  font-size: 10px;
+  color: #7c8489;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-select {
+  font-size: 11px;
+  color: #596168;
+  background: #fff;
+  border: 0;
+  max-width: 140px;
+  padding: 5px 0;
+}
+.editor-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 224px minmax(200px, 1fr) 258px;
+  min-height: 0;
+}
+.panel {
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.layers-panel {
+  border-right: 1px solid var(--line);
+}
+.properties-panel {
+  border-left: 1px solid var(--line);
+}
+.panel-heading {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-heading h1,
+.panel-heading h2 {
+  font-size: 12px;
+  margin: 0;
+  font-weight: 660;
+  letter-spacing: -0.2px;
+}
+.count-badge {
+  color: #889088;
+  background: #f3f4f1;
+  font-size: 10px;
+  border-radius: 4px;
+  padding: 3px 6px;
+  min-width: 22px;
+  text-align: center;
+}
+.selection-label {
+  font-size: 10px;
+  color: var(--muted);
+}
+.examples-control {
+  margin: 0 14px 22px;
+  padding: 11px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcf9;
+}
+.examples-control label {
+  display: block;
+  font-size: 9px;
+  color: #92998e;
+  margin-bottom: 6px;
+  letter-spacing: 0.1px;
+}
+.examples-control select {
+  background: none;
+  border: 0;
+  font-size: 11px;
+  color: #5e685a;
+  width: 100%;
+  padding: 0;
+}
+.layer-section-label {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 19px 10px;
+  font-size: 9px;
+  color: #91988e;
+  letter-spacing: 0.3px;
+}
+.layer-section-label span:last-child {
+  color: #b0b5ae;
+  font-size: 9px;
+}
+.layer-list {
+  padding: 0 8px 12px;
+  overflow: auto;
+  flex: 1;
+  min-height: 50px;
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  width: 100%;
+  min-height: 30px;
+  padding: 0px 10px;
+  text-align: left;
+  border-radius: 6px;
+  margin: 2px 0;
+  font-size: 11px;
+  position: relative;
+}
+.layer-row[aria-pressed="true"] {
+  background: var(--accent-light) !important;
+  border-color: #f3d8cc;
+  color: #b45137;
+}
+.layer-icon {
+  font-size: 12px;
+  width: 19px;
+  text-align: center;
+  color: #a1a8a0;
+  flex-shrink: 0;
+}
+.layer-row[aria-pressed="true"] .layer-icon {
+  color: var(--accent);
+}
+.layer-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.layer-row[aria-pressed="true"]:after {
+  content: "";
+  margin-left: auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.layers-footer {
+  padding: 14px 10px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 9px;
+  color: #979e95;
+  line-height: 1.8;
+}
+.keyboard-key {
+  font-size: 9px;
+  display: inline-block;
+  border: 1px solid #dfe3dc;
+  border-radius: 4px;
+  padding: 1px 5px;
+  line-height: 1.5;
+  background: #ffffff85;
+  color: #8a9386;
+}
+.workspace {
+  background: #f2f3f0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  isolation: isolate;
+}
+.workspace:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#c5cbc255 0.7px, transparent 0.7px);
+  background-size: 14px 14px;
+  pointer-events: none;
+  z-index: -1;
+}
+.workspace-caption {
+  position: absolute;
+  left: 27px;
+  top: 24px;
+  font-size: 8px;
+  letter-spacing: 1.7px;
+  color: #969f92;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  z-index: 1;
+}
+.status-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #97a18e;
+}
+.canvas-scroll {
+  overflow: auto;
+  flex: 1;
+  padding: 70px 36px 60px;
+  display: flex;
+  min-height: 0;
+}
+.slide-mat {
+  margin: auto;
+  flex-shrink: 0;
+  position: relative;
+  line-height: 0;
+}
+.slide-surface {
+  position: relative;
+  background: #fff;
+  box-shadow:
+    0 2px 4px #303c2310,
+    0 16px 45px #303c2314;
+  touch-action: none;
+  outline: none;
+  line-height: 0;
+}
+.slide-surface:focus-visible {
+  outline: 1px solid #e76f5145;
+  outline-offset: 8px;
+}
+.slide-surface > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  user-select: none;
+}
+.slide-surface.is-busy {
+  cursor: wait;
+}
+.slide-surface.is-dragging {
+  cursor: grabbing;
+}
+.slide-surface [data-object-id] {
+  cursor: move;
+}
+.selection-outline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.selection-outline.multi {
+  stroke-dasharray: 4 3;
+  opacity: 0.5;
+}
+.selection-handle {
+  fill: white;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: nwse-resize;
+  pointer-events: all;
+}
+.selection-label-text {
+  fill: #bc5c43;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+.canvas-hints {
+  position: absolute;
+  bottom: 18px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  color: #949e8d;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.hint-separator {
+  color: #b8bfb2;
+}
+.loading-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: #939a8c;
+  font-size: 12px;
+  pointer-events: none;
+}
+.loading-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #dde2d7;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.drop-overlay {
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: #fff6f0ed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c06648;
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 4;
+  pointer-events: none;
+}
+.slide-surface > svg.scene-projection {
+  overflow: hidden;
+}
+.slide-surface > svg.selection-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.properties-content {
+  overflow: auto;
+  padding: 0 18px 18px;
+  flex: 1;
+}
+.empty-selection {
+  text-align: center;
+  padding: 75px 0 0;
+  color: #a3a89f;
+}
+.empty-selection-icon {
+  font-size: 29px;
+  color: #acb5a3;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7ebe1;
+  background: #f8faf5;
+  border-radius: 14px;
+  margin: 0 auto 20px;
+}
+.empty-selection h3 {
+  font-size: 11px;
+  font-weight: 550;
+  color: #757f6c;
+  margin: 0 0 10px;
+}
+.empty-selection p {
+  font-size: 10px;
+  line-height: 1.9;
+  margin: 0;
+  color: #a0a798;
+}
+.property-section {
+  padding: 18px 0 19px;
+  border-top: 1px solid var(--line);
+}
+.property-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.property-section h3 {
+  font-size: 10px;
+  color: #5e6957;
+  margin: 0 0 14px;
+  font-weight: 650;
+}
+.object-type-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+}
+.object-type-icon {
+  width: 29px;
+  height: 29px;
+  background: #f6f7f3;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #7d886f;
+  font-size: 14px;
+}
+.object-type-text {
+  font-size: 11px;
+  color: #505b49;
+  font-weight: 550;
+}
+.object-id {
+  display: block;
+  color: #a0a996;
+  font-size: 9px;
+  font-weight: 400;
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+.property-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.field {
+  display: block;
+  min-width: 0;
+}
+.field > span {
+  display: block;
+  font-size: 9px;
+  color: #969f8e;
+  margin-bottom: 6px;
+}
+.field input:not([type="color"]):not([type="checkbox"]),
+.field select {
+  border: 1px solid #e4e8df;
+  border-radius: 5px;
+  background: #fcfdfb;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #525e48;
+  line-height: 1.2;
+}
+.field input[readonly] {
+  background: #f8faf5 !important;
+  color: #a2ab99 !important;
+}
+.field-full {
+  margin-bottom: 10px;
+}
+.field-note {
+  font-size: 9px;
+  color: #a3ab9c;
+  line-height: 1.7;
+  margin: 10px 0 0;
+}
+.paint-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.paint-heading h3 {
+  margin: 0;
+}
+.toggle-label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 9px;
+  color: #929d89;
+}
+.toggle-label input {
+  accent-color: var(--accent);
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+.paint-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.paint-swatch {
+  width: 31px;
+  height: 31px;
+  border: 1px solid #e2e7dc;
+  border-radius: 5px;
+  padding: 3px;
+  background: white;
+  flex-shrink: 0;
+}
+.paint-hex {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #e4e8df;
+  border-radius: 5px;
+  padding: 8px 9px;
+  color: #616e54;
+  background: #fcfdfb;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.property-actions {
+  display: flex;
+  gap: 7px;
+}
+.property-actions .button {
+  font-size: 10px;
+  padding: 8px;
+  flex: 1;
+}
+.delete-button {
+  margin-top: 9px;
+  width: 100%;
+  border: 1px solid #f0dfd9;
+  color: #bd7561;
+  background: #fffaf7;
+  font-size: 10px;
+  padding: 8px;
+  border-radius: 5px;
+}
+.delete-button:hover {
+  background: #fdf0e9 !important;
+}
+.multi-selection-note {
+  font-size: 10px;
+  line-height: 1.8;
+  color: #939e87;
+  margin: 0 0 18px;
+}
+.empty-layer-message {
+  padding: 24px 12px;
+  font-size: 10px;
+  text-align: center;
+  color: #9ca694;
+  line-height: 1.8;
+}
+.app-footer {
+  height: 30px;
+  min-height: 30px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  font-size: 9px;
+  color: #9ca595;
+  gap: 12px;
+}
+.app-footer > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.footer-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #9bae8a;
+}
+.notification {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 46px;
+  z-index: 30;
+  background: #344136;
+  color: #fff;
+  max-width: min(620px, calc(100vw - 30px));
+  padding: 13px 14px 13px 18px;
+  box-shadow: 0 8px 24px #28382722;
+  border-radius: 9px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.notification.error {
+  background: #7d453b;
+}
+.notification button {
+  border: 0;
+  background: transparent;
+  color: #fff8;
+  font-size: 19px;
+  line-height: 1.1;
+  padding: 3px;
+}
+.notification button:hover {
+  background: transparent !important;
+  color: white;
+}
+@media (min-width: 1600px) {
+  .editor-layout {
+    grid-template-columns: 242px minmax(200px, 1fr) 278px;
+  }
+  .panel-heading {
+    padding: 0 23px;
+  }
+  .properties-content {
+    padding: 0 22px 22px;
+  }
+  .canvas-scroll {
+    padding-left: 60px;
+    padding-right: 60px;
+  }
+}
+@media (max-width: 1150px) {
+  .app-header {
+    gap: 18px;
+    padding: 0 16px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  .file-identity {
+    padding-left: 16px;
+  }
+  .file-actions {
+    gap: 4px;
+  }
+  .button {
+    padding: 8px 9px;
+    font-size: 10px;
+  }
+  .editor-layout {
+    grid-template-columns: 185px minmax(160px, 1fr) 227px;
+  }
+  .panel-heading {
+    padding: 0 15px;
+  }
+  .properties-content {
+    padding: 0 14px 14px;
+  }
+  .canvas-scroll {
+    padding-left: 25px;
+    padding-right: 25px;
+  }
+  .toolbar-title {
+    display: none;
+  }
+  .canvas-hints {
+    gap: 6px;
+    font-size: 8px;
+  }
+  .brand-tag {
+    font-size: 7px;
+  }
+  .layer-list {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .file-actions .button-quiet {
+    font-size: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .app-header {
+    height: auto;
+    min-height: 102px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 13px 15px;
+  }
+  .brand {
+    min-width: 135px;
+  }
+  .file-identity {
+    flex: 1;
+  }
+  .file-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .editor-toolbar {
+    height: 43px;
+    padding: 0 14px;
+  }
+  .editor-layout {
+    grid-template-columns: 155px minmax(160px, 1fr) 210px;
+  }
+  .panel-heading {
+    height: 51px;
+    min-height: 51px;
+    padding: 0 12px;
+  }
+  .properties-content {
+    padding: 0 11px 14px;
+  }
+  .examples-control {
+    margin: 0 8px 16px;
+  }
+  .layer-section-label {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .layer-row {
+    gap: 5px;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 10px;
+  }
+  .canvas-hints {
+    display: none;
+  }
+  .canvas-scroll {
+    padding: 60px 20px 40px;
+  }
+  .workspace-caption {
+    left: 20px;
+    font-size: 7px;
+  }
+  .app-footer > span:first-child {
+    display: none;
+  }
+  .app-footer {
+    justify-content: center;
+    font-size: 8px;
+  }
+}
+@media (max-width: 640px) {
+  .app-shell {
+    min-height: 680px;
+    height: 100dvh;
+  }
+  .editor-layout {
+    grid-template-columns: 115px minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 1fr) 245px;
+  }
+  .layers-panel {
+    grid-row: 1 / 3;
+  }
+  .workspace {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .properties-panel {
+    grid-column: 2;
+    grid-row: 2;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .properties-panel .panel-heading {
+    min-height: 40px;
+    height: 40px;
+  }
+  .properties-content {
+    padding: 0 13px 18px;
+  }
+  .empty-selection {
+    padding-top: 13px;
+  }
+  .empty-selection-icon {
+    display: none;
+  }
+  .property-section {
+    padding-top: 13px;
+    padding-bottom: 14px;
+  }
+  .object-type-row {
+    margin-bottom: 10px;
+  }
+  .layer-icon {
+    width: 14px;
+    font-size: 10px;
+  }
+  .layer-row {
+    font-size: 9px;
+    gap: 3px;
+    min-height: 35px;
+  }
+  .examples-control label {
+    font-size: 8px;
+  }
+  .examples-control select {
+    font-size: 9px;
+  }
+  .layer-section-label span:last-child {
+    display: none;
+  }
+  .layers-footer {
+    font-size: 8px;
+    padding: 9px 4px;
+  }
+  .file-actions {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .file-actions .button {
+    font-size: 9px;
+    padding: 8px 7px;
+  }
+  .file-identity {
+    min-width: 100px;
+  }
+  .brand {
+    font-size: 17px;
+    min-width: 125px;
+  }
+  .slide-dimensions {
+    font-size: 8px;
+  }
+  .toolbar-group {
+    gap: 5px;
+  }
+  .zoom-select {
+    font-size: 9px;
+    max-width: 105px;
+  }
+  .canvas-scroll {
+    padding: 42px 14px 28px;
+  }
+  .workspace-caption {
+    top: 15px;
+    left: 14px;
+    font-size: 6px;
+  }
+  .app-footer {
+    font-size: 7px;
+    padding: 0 5px;
+    height: 25px;
+    min-height: 25px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.editor-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ヘッダー内1行サンプルセレクタ（隣のボタンと高さを完全一致） */
+.header-sample-select {
+  height: 32px;
+  border: 1px solid #e0e3df;
+  border-radius: 7px;
+  padding: 0 12px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 580;
+  color: #272c32;
+  line-height: 32px;
+  min-width: 190px;
+  max-width: 240px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.header-sample-select:hover:not(:disabled) {
+  background: #f5f5f2;
+}
+
+```
+
+
+##############################################
+### ./tsconfig.json 
+##############################################
+
+```json:./tsconfig.json
+
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}
+
+```
+
+
+##############################################
+### ./vite.config.ts 
+##############################################
+
+```ts:./vite.config.ts
+
+import { defineConfig } from 'vite';
+import solid from '@solidjs/vite-plugin';
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
+
+export default defineConfig({
+  plugins: [
+    solid(),
+    nodePolyfills({
+      include: ['buffer', 'process', 'stream', 'util'],
+      globals: {
+        Buffer: true,
+        global: true,
+        process: true,
+      },
+    }),
+  ],
+  resolve: {
+    alias: {
+      '@': '/src',
+    },
+  },
+  build: {
+    target: 'esnext',
+  },
+});
+
+```
+
+

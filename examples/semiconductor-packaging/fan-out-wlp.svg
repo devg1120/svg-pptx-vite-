@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect id="fo-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="fo-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">Fan-out WLP Cross-section</text>
+  <text id="fo-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Die Expanding outwards RDL Route, mold Area, fan-out ball Check the location.</text>
+
+  <rect id="fo-mold" x="126" y="132" width="708" height="224" rx="14" fill="#E7EBF0" stroke="#8495A7" stroke-width="2"/>
+  <rect id="fo-die" x="372" y="176" width="216" height="158" rx="4" fill="#476F9F" stroke="#2A4F7B" stroke-width="2"/>
+  <text id="fo-die-label" x="480" y="250" text-anchor="middle" font-family="NanumGothic" font-size="21" font-weight="400" font-style="normal" fill="#FFFFFF">Embedded die</text>
+  <text id="fo-die-face" x="480" y="278" text-anchor="middle" font-family="NanumGothic" font-size="12" font-weight="400" font-style="normal" fill="#DCE8F4">active face down</text>
+
+  <g id="fo-die-pads" fill="#D69A3E" stroke="#9B6721" stroke-width="1">
+    <rect id="fo-pad-1" x="390" y="324" width="18" height="10"/>
+    <rect id="fo-pad-2" x="426" y="324" width="18" height="10"/>
+    <rect id="fo-pad-3" x="462" y="324" width="18" height="10"/>
+    <rect id="fo-pad-4" x="498" y="324" width="18" height="10"/>
+    <rect id="fo-pad-5" x="534" y="324" width="18" height="10"/>
+    <rect id="fo-pad-6" x="570" y="324" width="18" height="10"/>
+  </g>
+
+  <rect id="fo-dielectric-1" x="112" y="356" width="736" height="24" fill="#DCE4EC" stroke="#9AAABB" stroke-width="2"/>
+  <rect id="fo-rdl-layer" x="112" y="380" width="736" height="40" fill="#F2E7CF" stroke="#C2A875" stroke-width="2"/>
+  <rect id="fo-dielectric-2" x="112" y="420" width="736" height="22" fill="#DCE4EC" stroke="#9AAABB" stroke-width="2"/>
+  <g id="fo-rdl-traces" fill="none" stroke="#CF8731" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <polyline id="fo-trace-1" points="399,334 399,368 198,368 198,406"/>
+    <polyline id="fo-trace-2" points="435,334 435,380 306,380 306,406"/>
+    <polyline id="fo-trace-3" points="471,334 471,392 414,392 414,406"/>
+    <polyline id="fo-trace-4" points="507,334 507,392 546,392 546,406"/>
+    <polyline id="fo-trace-5" points="543,334 543,380 654,380 654,406"/>
+    <polyline id="fo-trace-6" points="579,334 579,368 762,368 762,406"/>
+  </g>
+  <g id="fo-vias" fill="#C47C29" stroke="#8E571B" stroke-width="2">
+    <circle id="fo-via-1" cx="198" cy="406" r="7"/>
+    <circle id="fo-via-2" cx="306" cy="406" r="7"/>
+    <circle id="fo-via-3" cx="414" cy="406" r="7"/>
+    <circle id="fo-via-4" cx="546" cy="406" r="7"/>
+    <circle id="fo-via-5" cx="654" cy="406" r="7"/>
+    <circle id="fo-via-6" cx="762" cy="406" r="7"/>
+  </g>
+  <g id="fo-balls" fill="#B7BEC7" stroke="#657383" stroke-width="2">
+    <circle id="fo-ball-1" cx="198" cy="468" r="23"/>
+    <circle id="fo-ball-2" cx="306" cy="468" r="23"/>
+    <circle id="fo-ball-3" cx="414" cy="468" r="23"/>
+    <circle id="fo-ball-4" cx="546" cy="468" r="23"/>
+    <circle id="fo-ball-5" cx="654" cy="468" r="23"/>
+    <circle id="fo-ball-6" cx="762" cy="468" r="23"/>
+  </g>
+
+  <g id="fo-callouts" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#506377">
+    <text id="fo-callout-mold" x="160" y="160">Mold compound</text>
+    <text id="fo-callout-rdl" x="850" y="403">RDL</text>
+    <line id="fo-callout-rdl-line" x1="838" y1="398" x2="806" y2="398" stroke="#7A8DA0" stroke-width="1"/>
+    <text id="fo-callout-fanout" x="118" y="490" text-anchor="end">Fan-out I/O</text>
+    <path id="fo-callout-fanout-line" d="M130 484 H160 L190 470" fill="none" stroke="#7A8DA0" stroke-width="1"/>
+    <path id="fo-die-width-guide" d="M372 118 V106 H588 V118" fill="none" stroke="#74889C" stroke-width="1"/>
+    <text id="fo-die-width-label" x="480" y="102" text-anchor="middle">Die footprint</text>
+    <path id="fo-package-width-guide" d="M126 118 V96 H360 M600 96 H834 V118" fill="none" stroke="#9AAABC" stroke-width="2"/>
+  </g>
+</svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs id="cs-definitions">
+    <marker id="cs-arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" viewBox="0 0 12 12" orient="auto-start-reverse" overflow="visible">
+      <path id="cs-arrow-shape" d="M1 1 L11 6 L1 11 L3.5 6 Z" fill="context-stroke"/>
+    </marker>
+  </defs>
+  <rect id="cs-background" x="0" y="0" width="960" height="540" fill="#F7F9FC"/>
+  <text id="cs-title" x="48" y="56" font-family="NanumGothic" font-size="28" font-weight="400" font-style="normal" fill="#142C45">Chiplet SiP Floor plan</text>
+  <text id="cs-subtitle" x="48" y="86" font-family="NanumGothic" font-size="14" font-weight="400" font-style="normal" fill="#607287">Network of chiplet, die-to-die lane, HBMLesson 1 package keep-out Check the arrangement.</text>
+
+  <rect id="cs-package" x="90" y="118" width="780" height="352" rx="28" fill="#E9F0F4" stroke="#72889B" stroke-width="3"/>
+  <rect id="cs-keepout" x="118" y="144" width="724" height="300" rx="20" fill="none" stroke="#A9B8C6" stroke-opacity="0.72" stroke-width="2"/>
+
+  <g id="cs-links" fill="none" stroke-width="3" stroke-linecap="round" marker-start="url(#cs-arrow)" marker-end="url(#cs-arrow)">
+    <path id="cs-link-left" d="M360 292 H278" stroke="#2F78B5"/>
+    <path id="cs-link-right" d="M600 292 H682" stroke="#2F78B5"/>
+    <path id="cs-link-top" d="M480 222 V190" stroke="#7B5EAA"/>
+    <path id="cs-link-bottom" d="M480 362 V400" stroke="#C06B40"/>
+  </g>
+  <g id="cs-lanes" fill="none" stroke="#E2B746" stroke-width="2" stroke-linecap="round">
+    <line id="cs-lane-left-1" x1="286" y1="276" x2="352" y2="276"/>
+    <line id="cs-lane-left-2" x1="286" y1="284" x2="352" y2="284"/>
+    <line id="cs-lane-left-3" x1="286" y1="300" x2="352" y2="300"/>
+    <line id="cs-lane-left-4" x1="286" y1="308" x2="352" y2="308"/>
+    <line id="cs-lane-right-1" x1="608" y1="276" x2="674" y2="276"/>
+    <line id="cs-lane-right-2" x1="608" y1="284" x2="674" y2="284"/>
+    <line id="cs-lane-right-3" x1="608" y1="300" x2="674" y2="300"/>
+    <line id="cs-lane-right-4" x1="608" y1="308" x2="674" y2="308"/>
+  </g>
+
+  <rect id="cs-fabric" x="360" y="222" width="240" height="140" rx="16" fill="#315F8F" stroke="#21476B" stroke-width="3"/>
+  <text id="cs-fabric-label" x="480" y="286" text-anchor="middle" font-family="NanumGothic" font-size="22" font-weight="400" font-style="normal" fill="#FFFFFF">Fabric chiplet</text>
+  <text id="cs-fabric-detail" x="480" y="316" text-anchor="middle" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#DDEAF5">coherent die-to-die links</text>
+
+  <rect id="cs-compute-left" x="152" y="232" width="126" height="120" rx="12" fill="#EAF4FC" stroke="#377CB5" stroke-width="2"/>
+  <rect id="cs-compute-right" x="682" y="232" width="126" height="120" rx="12" fill="#EAF4FC" stroke="#377CB5" stroke-width="2"/>
+  <text id="cs-compute-left-label" x="215" y="286" text-anchor="middle" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#214466">Compute A</text>
+  <text id="cs-compute-right-label" x="745" y="286" text-anchor="middle" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#214466">Compute B</text>
+  <text id="cs-compute-left-detail" x="215" y="312" text-anchor="middle" font-family="NanumGothic" font-size="11" font-weight="400" font-style="normal" fill="#60778C">CPU tile</text>
+  <text id="cs-compute-right-detail" x="745" y="312" text-anchor="middle" font-family="NanumGothic" font-size="11" font-weight="400" font-style="normal" fill="#60778C">accelerator</text>
+
+  <rect id="cs-io-tile" x="398" y="150" width="164" height="72" rx="12" fill="#F1EEFA" stroke="#765DA7" stroke-width="2"/>
+  <text id="cs-io-label" x="480" y="192" text-anchor="middle" font-family="NanumGothic" font-size="17" font-weight="400" font-style="normal" fill="#514174">I/O tile</text>
+  <rect id="cs-media-tile" x="398" y="400" width="164" height="44" rx="12" fill="#FFF0E7" stroke="#C27443" stroke-width="2"/>
+  <text id="cs-media-label" x="480" y="428" text-anchor="middle" font-family="NanumGothic" font-size="15" font-weight="400" font-style="normal" fill="#774828">Media tile</text>
+
+  <g id="cs-hbm-left" stroke="#5B527A" stroke-width="2">
+    <rect id="cs-hbm-left-1" x="122" y="164" width="94" height="18" fill="#A697C9"/>
+    <rect id="cs-hbm-left-2" x="122" y="184" width="94" height="18" fill="#B4A7D5"/>
+    <rect id="cs-hbm-left-3" x="122" y="204" width="94" height="18" fill="#C2B8E0"/>
+  </g>
+  <g id="cs-hbm-right" stroke="#5B527A" stroke-width="2">
+    <rect id="cs-hbm-right-1" x="744" y="164" width="94" height="18" fill="#A697C9"/>
+    <rect id="cs-hbm-right-2" x="744" y="184" width="94" height="18" fill="#B4A7D5"/>
+    <rect id="cs-hbm-right-3" x="744" y="204" width="94" height="18" fill="#C2B8E0"/>
+  </g>
+  <text id="cs-hbm-left-label" x="169" y="216" text-anchor="middle" font-family="NanumGothic" font-size="11" font-weight="400" font-style="normal" fill="#3F365F">HBM</text>
+  <text id="cs-hbm-right-label" x="791" y="216" text-anchor="middle" font-family="NanumGothic" font-size="11" font-weight="400" font-style="normal" fill="#3F365F">HBM</text>
+
+  <text id="cs-package-label" x="116" y="492" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#556A7F">Organic package substrate</text>
+  <text id="cs-ucie-label" x="844" y="492" text-anchor="end" font-family="NanumGothic" font-size="13" font-weight="400" font-style="normal" fill="#556A7F">UCIe-style package links</text>
+</svg>

@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "id": "wire-bond-bga",
+      "svg": "./semiconductor-packaging/wire-bond-bga.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "flip-chip-bga",
+      "svg": "./semiconductor-packaging/flip-chip-bga.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "fan-out-wlp",
+      "svg": "./semiconductor-packaging/fan-out-wlp.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "interposer-hbm",
+      "svg": "./semiconductor-packaging/interposer-hbm.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "embedded-bridge",
+      "svg": "./semiconductor-packaging/embedded-bridge.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "hybrid-bonded-3d",
+      "svg": "./semiconductor-packaging/hybrid-bonded-3d.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "chiplet-sip-top",
+      "svg": "./semiconductor-packaging/chiplet-sip-top.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    },
+    {
+      "id": "package-on-package",
+      "svg": "./semiconductor-packaging/package-on-package.svg",
+      "config": "./libreoffice-dev.config.json",
+      "width": 960
+    }
+  ]
+}
