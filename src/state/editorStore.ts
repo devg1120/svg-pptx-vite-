@@ -428,6 +428,23 @@ export function createEditorStore() {
     }
   };
 
+  const stepExample = async (delta: -1 | 1) => {
+    if (!EXAMPLE_LIST.length || busy()) return;
+    const currentId = activeExample();
+    const idx = currentId
+      ? EXAMPLE_LIST.findIndex((ex) => ex.id === currentId)
+      : -1;
+
+    const nextIdx =
+      idx === -1
+        ? delta === 1
+          ? 0
+          : EXAMPLE_LIST.length - 1
+        : (idx + delta + EXAMPLE_LIST.length) % EXAMPLE_LIST.length;
+
+    await loadExample(EXAMPLE_LIST[nextIdx].id);
+  };
+
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {
     setBusy(true);
@@ -563,6 +580,7 @@ export function createEditorStore() {
     redo,
     importFile,
     loadExample,
+    stepExample,
     addFontFile,
     exportArtifact,
     selectObject,

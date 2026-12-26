@@ -42,25 +42,7 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span>ブラウザ内自動保存</span>
           </div>
         </div>
-        {/*
-<div class="examples-control">
-        <select
-          id="sample-select"
-          disabled={props.store.busy()}
-          onChange={e => {
-            const id = e.currentTarget.value;
-            e.currentTarget.value = '';
-            if (id) props.store.loadExample(id);
-          }}
-        >
-          <option value="">サンプルを切り替え ({EXAMPLE_LIST.length}件)…</option>
-          <For each={EXAMPLE_LIST}>
-            {item => <option value={item.id}>{item.label}</option>}
-          </For>
-        </select>
-</div>
-*/}
-
+	{/*
           <select
             id="sample-select"
             class="header-sample-select"
@@ -79,6 +61,48 @@ export default function Toolbar(props: { store: EditorStore }) {
               {(item) => <option value={item.id}>{item.label}</option>}
             </For>
           </select>
+*/}
+          <div class="sample-nav-group">
+            <select
+              id="sample-select"
+              class="header-sample-select"
+              aria-label="サンプル図解を選択"
+              disabled={props.store.busy()}
+              value={props.store.activeExample() ?? ""}
+              onChange={(e) => {
+                const id = e.currentTarget.value;
+                if (id) props.store.loadExample(id);
+              }}
+            >
+              <option value="" disabled>
+                サンプルを選択 ({EXAMPLE_LIST.length}件)…
+              </option>
+              <For each={EXAMPLE_LIST}>
+                {(item) => <option value={item.id}>{item.label}</option>}
+              </For>
+            </select>
+
+            <button
+              type="button"
+              class="button button-outline sample-step-button"
+              title="前のサンプル"
+              aria-label="前のサンプル"
+              disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
+              onClick={() => props.store.stepExample(-1)}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              class="button button-outline sample-step-button"
+              title="次のサンプル"
+              aria-label="次のサンプル"
+              disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
+              onClick={() => props.store.stepExample(1)}
+            >
+              ▼
+            </button>
+          </div>
 
         <div class="file-actions">
 

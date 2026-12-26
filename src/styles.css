@@ -1306,3 +1306,30 @@ summary.button-outline:hover {
   background-clip: content-box;
 }
 
+/* サンプルセレクタ＋▲▼ナビゲーション */
+.sample-nav-group {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.sample-nav-group .header-sample-select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sample-step-button {
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  font-size: 9px;
+  border-radius: 0;
+  border-left: 0;
+  color: var(--text-sub);
+}
+
+.sample-step-button:last-child {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
