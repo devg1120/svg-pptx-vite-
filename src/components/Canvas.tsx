@@ -242,13 +242,39 @@ export default function Canvas(props: { store: EditorStore }) {
       resizeCanvas();
     },
   );
-
+/*
   onSettled(() => {
     const observer = new ResizeObserver(() => {
       if (!gesture) resizeCanvas();
     });
     observer.observe(scrollContainer);
     return () => observer.disconnect();
+  });
+*/
+  onSettled(() => {
+    const observer = new ResizeObserver(() => {
+      if (!gesture) resizeCanvas();
+    });
+    observer.observe(scrollContainer);
+
+    const onWheel = (e: WheelEvent) => {
+      if (props.store.busy() || !props.store.doc()?.scene) return;
+      e.preventDefault();
+
+      // 現在の実効倍率（"fit" の場合も zoomScale() に数値が入っている）をベースにする
+      const current = zoomScale();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const next = Math.max(0.1, Math.min(4, Number((current * factor).toFixed(2))));
+
+      props.store.setZoom(String(next));
+    };
+
+    scrollContainer.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      observer.disconnect();
+      scrollContainer.removeEventListener("wheel", onWheel);
+    };
   });
 
   const pointFromEvent = (e: PointerEvent) => {

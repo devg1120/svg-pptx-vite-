@@ -249,6 +249,8 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span class="slide-dimensions">{dimensions()} px</span>
             <span class="toolbar-divider" />
           </Show>
+
+	  {/*
           <select
             class="zoom-select"
             aria-label="表示倍率"
@@ -261,6 +263,30 @@ export default function Toolbar(props: { store: EditorStore }) {
             <option value="1.5">150%</option>
             <option value="2">200%</option>
           </select>
+*/}
+          <select
+            class="zoom-select"
+            aria-label="表示倍率"
+            value={props.store.zoom()}
+            onChange={(e) => props.store.setZoom(e.currentTarget.value)}
+          >
+            <option value="fit">画面に合わせる</option>
+            <option value="0.5">50%</option>
+            <option value="1">100%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+            <Show
+              when={
+                !["fit", "0.5", "1", "1.5", "2"].includes(props.store.zoom())
+              }
+            >
+              <option value={props.store.zoom()}>
+                {Math.round(Number(props.store.zoom()) * 100)}%
+              </option>
+            </Show>
+          </select>
+
+
         </div>
       </div>
     </>
