@@ -1,64 +1,64 @@
-# SVG 입력 지원표 — 0.2.0
+# SVG Input Support Table — 0.2.0
 
-이 표는 이 SDK의 계약입니다. SVG 규격 전체나 PowerPoint의 SVG 가져오기 기능을 설명하는 표가 아닙니다. 지원하지 않는 시각적 요소와 속성은 진단 오류로 보고하고 PPTX 변환을 중단합니다. 이미지 fallback은 없습니다.
+This table shows SDKThis is a contract for. SVG The entire standard or PowerPointof SVG This is not a table describing the import function. Unsupported visual elements and properties should be reported as diagnostic errors, and PPTX Stop conversion. Image fallbackThere are none..
 
-| 기능 | 상태 | 조건과 결과 |
+| Features | Status | Conditions and Results |
 | --- | --- | --- |
-| `rect`, 모서리가 둥근 `rect` | 지원 | 개별 자유형 경로로 출력 |
-| `circle`, `ellipse` | 지원 | 편집 가능한 경로로 출력; 곡선 근사 경고 발생; ellipse는 `rx`와 `ry` 모두 명시해야 함 |
-| `line`, `polyline`, `polygon`, `path` | 지원 | 절대 좌표 경로로 정규화; 호는 곡선으로 근사하고 경고 |
-| `<g>`와 그리기 순서 | 지원 | 속성과 변환을 각 노드에 적용; PPT 그룹 구조 보존은 보장하지 않음 |
-| `viewBox`, `preserveAspectRatio` | 지원 | 출력 캔버스 좌표로 정규화 |
-| `width`와 `height` | 지원 | 둘 다 명시 권장; 둘 다 없고 유효한 `viewBox`가 있으면 크기를 유도하고 경고 |
-| 절대 길이 단위 | 지원 | 단위 없음, `px`, `pt`, `pc`, `mm`, `cm`, `in`; SVG의 CSS 픽셀 기준으로 환산 |
-| `%`, `em`, `rem` 등 상대 길이 | 미지원 | 뷰포트나 폰트에 맞춰 추측하지 않음 |
-| 도형의 affine transform | 제한 지원 | 경로 좌표에 적용; 선이 있는 도형의 비균일 배율은 거부 |
-| 단색 채우기와 선 | 지원 | hex, `rgb()`/`rgba()`, `currentColor`, 제한된 이름 색상; hex 권장 |
-| `none` 색상 | 제한 지원 | `fill="none"`, `stroke="none"`은 허용; `color="none"`은 거부 |
-| `fill-opacity`, `stroke-opacity` | 지원 | 개별 채우기·선의 투명도 |
-| 요소 `opacity` | 제한 지원 | 채우기와 선 중 하나만 그리는 요소에 허용; 둘을 함께 그리면서 1 미만이면 거부 |
-| 선 끝/결합 | 지원 | `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit` |
-| `stroke-dasharray` | 제한 지원 | 양수 배열; 홀수 길이는 반복; 일부 성분만 0이면 거부하고 전부 0이면 실선 |
-| `stroke-dashoffset` | 제한 지원 | 0만 허용 |
-| 인라인 presentation attribute와 style | 제한 지원 | 지원 목록에 있는 속성만 허용 |
-| CSS 스타일시트·선택자·class | 미지원 | 외부 스타일과 cascade를 추측하지 않음 |
-| 한 줄 `<text>` | 제한 지원 | 명시적 폰트 매핑, 한 개의 폰트 패밀리, alphabetic baseline |
-| 폰트 파일 | 제한 지원 | 정적 TTF/OTF face; 가변 폰트와 폰트 컬렉션은 미지원 |
-| 텍스트 굵기/스타일 | 제한 지원 | normal/400, bold/700; normal 또는 italic; 해당 폰트 파일 필요 |
-| `text-anchor` | 지원 | `start`, `middle`, `end` |
-| 텍스트 transform | 제한 지원 | 평행 이동과 양수의 균일 배율; 회전·기울이기·반사는 미지원 |
-| 여러 줄·`tspan`·`textPath` | 미지원 | 한 줄마다 별도 `<text>` 생성; 원본 text 내용 안의 개행 문자도 거부 |
-| 텍스트 공백 | 제한 지원 | 탭은 공백으로 변환; 기본은 연속 공백 축약·양끝 제거, `xml:space="preserve"`는 유지 |
-| 커닝·합자·언어별 shaping | 제한 | fontkit으로 측정; PowerPoint의 실제 텍스트 배치와 같다고 보장하지 않음 |
-| 렌더러별 텍스트 보정 | 선택 지원 | 폰트 해시·프로필 ID가 필요한 기준선/advance grid/수동 자간 설정; 기본 비활성화, 원본 SVG에는 적용하지 않음 |
-| RTL·양방향 텍스트 | 미지원 | 아랍어·히브리어 등의 우측 진행 레이아웃과 bidi 제어 문자 거부 |
-| 없는 글리프·미등록 폰트 | 거부 | 운영체제의 대체 폰트나 합성 굵기·기울임을 사용하지 않음 |
-| `marker-start`, `marker-end` | 제한 지원 | `line`, `polyline`, 열린 `path`에 같은 SVG의 `url(#id)` 참조; 각 화살촉을 별도 편집 경로로 출력 |
-| marker 좌표·크기·방향 | 제한 지원 | `markerUnits="strokeWidth"`/`"userSpaceOnUse"`, 숫자 `refX/refY`, `markerWidth/Height`, `viewBox`, `preserveAspectRatio`, `orient="auto"`/`"auto-start-reverse"`/각도 |
-| marker 내부 콘텐츠 | 제한 지원 | 기본 도형·경로·그룹과 단색; `context-fill`/`context-stroke`로 참조 도형의 색상 사용 가능; 텍스트·중첩 marker는 거부 |
-| marker 클리핑 | 제한 지원 | 기본 hidden overflow에서는 채움·선 전체가 viewport 안에 있음을 증명할 수 있어야 함; 아니면 거부. `overflow="visible"`은 허용 |
-| `marker-mid`, 닫힌 경로 marker | 미지원 | 중간·닫힌 꼭짓점의 방향 처리는 별도 구현 필요; 명시적 도형 사용 |
-| `vector-effect` | 미지원 | `non-scaling-stroke` 등 거부 |
-| 그라데이션·패턴 | 미지원 | 단색 또는 생성 단계에서 분할한 도형 사용 |
-| 필터·마스크·`clipPath` | 미지원 | 지원하지 않는 합성 효과 거부 |
-| 그룹 투명도 | 미지원 | 개별 도형의 투명도로 치환하지 않음 |
-| `fill-rule="evenodd"` | 미지원 | nonzero winding으로 표현 가능한 경로를 생성 |
-| `<image>`, `<use>`, 외부 참조 | 미지원 | 이미지를 넣거나 참조를 임의로 해석하지 않음 |
-| script, `foreignObject`, DOCTYPE/entity | 거부 | 실행 또는 외부 자원 로드 없음 |
-| 제목·설명·일부 비시각 메타데이터 | 허용 | 슬라이드 시각 요소로 출력하지 않음 |
+| `rect`, Rounded corners `rect` | Support | Print using individual freeform paths |
+| `circle`, `ellipse` | Support | Export to an editable path; Curve approximation warning triggered; ellipse is  `rx`Wa `ry` All must be specified |
+| `line`, `polyline`, `polygon`, `path` | Support | Normalise to absolute coordinate path; Arcs are approximated by curves, and a warning is issued. |
+| `<g>`and drawing order | Support | Apply properties and transformations to each node; PPT Preservation of group structure is not guaranteed |
+| `viewBox`, `preserveAspectRatio` | Support | Normalise to output canvas coordinates |
+| `width`Wa `height` | Support | Both are explicitly recommended; Neither and valid `viewBox`If present, determine the size and issue a warning |
+| Absolute length unit | Support | No unit, `px`, `pt`, `pc`, `mm`, `cm`, `in`; SVGof CSS Convert to pixels |
+| `%`, `em`, `rem` Back relative length | Not supported | Do not make assumptions based on the viewport or font |
+| Geometric affine transform | Limited support | Apply to route coordinates; Non-uniform scaling of shapes with lines is not allowed. |
+| Solid fill and line | Support | hex, `rgb()`/`rgba()`, `currentColor`, Limited name colours; hex Recommended |
+| `none` Color | Limited support | `fill="none"`, `stroke="none"`is allowed; `color="none"`Reject |
+| `fill-opacity`, `stroke-opacity` | Support | Fill individually·Line transparency |
+| Component `opacity` | Limited support | Allowed for elements that draw only one of either a fill or a line; Drawing the two together 1 Reject if less than |
+| Line Ends/Combination | Support | `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit` |
+| `stroke-dasharray` | Limited support | Positive number array; Repeat odd lengths; Only some ingredients 0If so, reject it, and all of it. 0Solid line on the back |
+| `stroke-dashoffset` | Limited support | 0Allow only |
+| Inline Display presentation attributeWa style | Limited support | Only properties in the supported list are allowed |
+| CSS Stylesheet·< selector >·class | Not supported | External style and cascadeDo not guess |
+| Single-line `<text>` | Limited support | Explicit font mapping, one font family, alphabetic baseline |
+| Font file | Limited support | Silence TTF/OTF face; Variable fonts and font collections are not supported |
+| Text weight/Display Settings | Limited support | normal/400, bold/700; normal or italic; The corresponding font file is required. |
+| `text-anchor` | Support | `start`, `middle`, `end` |
+| Text transform | Limited support | Translation and uniform scaling by a positive number; Rotate·Skew·Reflection is not supported |
+| Multiline·`tspan`·`textPath` | Not supported | Separate for each line `<text>` Create; 원본 text Line breaks within the content are also rejected |
+| Text spacing | Limited support | Convert tabs to spaces; The default is to collapse consecutive spaces.·Remove both ends, `xml:space="preserve"`Maintain |
+| Kerning·Limited partnership·By language shaping | Submission Restriction | fontkitMeasured in; PowerPointNo guarantee that it is the same as the actual text layout of |
+| Text correction by renderer | Selection support | Font hash·Author： IDBaseline required/advance grid/Manual letter spacing; Default disabled, original SVGNot applicable to |
+| RTL·complex script | Not supported | ARABIC ·With right-to-left layouts such as Hebrew, bidi Reject control characters |
+| Missing glyph·Unregistered font | repulsed | Alternative fonts or synthetic weights of the operating system·Do not use italics |
+| `marker-start`, `marker-end` | Limited support | `line`, `polyline`, Open `path`Same as in SVGof `url(#id)` References; Output each arrowhead as a separate edit path |
+| marker Coordinate system·size·Direction | Limited support | `markerUnits="strokeWidth"`/`"userSpaceOnUse"`, Number `refX/refY`, `markerWidth/Height`, `viewBox`, `preserveAspectRatio`, `orient="auto"`/`"auto-start-reverse"`/Angles |
+| marker Internal content | Limited support | Basic Shapes·Route·Groups and Monochrome; `context-fill`/`context-stroke`Can use the colour of the reference shape; Text·1010-4 markerReject |
+| marker Clipping | Limited support | Basic hidden overflowFilled in·The entire line viewport You must be able to prove that you are inside.; Or decline. `overflow="visible"`is allowed |
+| `marker-mid`, Closed path marker | Not supported | Medium·Separate implementation is required for the direction processing of closed vertices.; Use explicit shapes |
+| `vector-effect` | Not supported | `non-scaling-stroke` Rejection of registration |
+| Gradient·Pattern | Not supported | Use monochrome or shapes divided during the creation process |
+| filter·Mask·`clipPath` | Not supported | Reject unsupported composite effects |
+| Group Transparency | Not supported | Do not replace with the transparency of individual shapes |
+| `fill-rule="evenodd"` | Not supported | nonzero windingCreate a route that can be expressed as |
+| `<image>`, `<use>`, External reference | Not supported | Do not insert images or interpret references arbitrarily |
+| script, `foreignObject`, DOCTYPE/entity | repulsed | No execution or external resource loading |
+| Subject·COMMENT·Some non-visual metadata | Allow | Do not output as slide visual elements |
 
-정확한 경계 사례는 lint 결과를 우선 확인하세요. 이름이 지원되는 요소라도 미지원 속성을 함께 쓰면 변환이 거부될 수 있습니다. 글자가 없는 SVG는 폰트 매핑이 필요하지 않지만, 텍스트가 있으면 해당 family/weight/style 파일을 제공해야 합니다.
+Examples of precise boundaries are lint First, check the results. Even if the name is a supported element, the conversion may be rejected if unsupported attributes are used together. SVGFont mapping is not required, but if there is text, it applies. family/weight/style You need to provide a file.
 
-moveto만 있는 경로나 단일점 polyline의 marker 자동 방향은 렌더러 차이 때문에 거부합니다. 명시적인 숫자 방향 또는 실제 선분을 사용하세요. 확장 결과는 최대 20,000개 노드, 200,000개 경로 명령, 1,000,000개 경로 숫자 좌표로 제한하며, 초과하면 `INPUT_LIMIT`으로 중단합니다.
+movetoSingle-point or single-path polylineof marker Automatic orientation is rejected due to differences in renderers. Use an explicit numerical direction or an actual line segment. The extension result is up to 20,000Nodes, 200,000Dog path command, 1,000,000Limit the number of path points to  coordinates. If exceeded, `INPUT_LIMIT`Stop with.
 
-호, 원·타원, 둥근 모서리는 cubic curve로 근사하므로 `ARC_APPROXIMATION` 경고가 발생할 수 있습니다. 변환은 가능하지만 화면 비교에서 해당 경계를 확인해야 합니다.
+House number, Apartment number·Oval, rounded corners cubic curveBecause it's similar to `ARC_APPROXIMATION` A warning may occur. Conversion is possible, but the corresponding boundary must be checked in the screen comparison..
 
-## PowerPoint 결과의 편집성
+## PowerPoint Editability of results
 
-각 도형은 DrawingML 자유형 경로, 각 텍스트 줄은 PowerPoint 텍스트 상자입니다. 도형 위치와 크기·채우기·선 및 글자 내용을 편집할 수 있습니다. 문자를 경로로 바꾸지 않습니다. marker의 구성 도형도 참조마다 별도 경로로 확장하며, 선과 화살촉을 각각 편집할 수 있습니다. 선을 옮겼을 때 화살촉이 자동 추적하는 연결 관계는 생성하지 않습니다.
+Each shape DrawingML Freeform path, each line of text is PowerPoint This is a text box. Shape position and size·Fill·You can edit the lines and text. Do not convert text to path. markerThe component shapes are also expanded into separate paths for each reference, and the lines and arrowheads can be edited individually. When the line is moved, a connection relationship in which the arrowhead automatically follows is not created.
 
-편집 가능한 자유형 경로는 PowerPoint의 원래 사각형·원·연결선·차트 객체와 같지 않습니다. 사각형의 전용 모서리 조절 핸들, 원의 전용 동작, 연결선 끝점 추적, 차트 데이터 편집, 도식 의미 구조는 보장하지 않습니다. SVG DOM의 그룹 구조도 그대로 옮기지 않습니다.
+Editable freeform paths PowerPointOriginal rectangle of·won·Connection Lines·It is not the same as a chart object. Dedicated corner control handles for rectangles, dedicated behaviours for circles, tracking of connector endpoints, editing of chart data, and schematic semantic structures are not guaranteed.. SVG DOMThe group structure of  is also not copied as is.
 
-텍스트 상자는 SVG 기준선과 측정한 폭으로 배치하고, 내부 여백·자동 줄바꿈·자동 맞춤을 명시적으로 제어합니다. 긴 텍스트로 수정하면 기존 도형과 겹칠 수 있으며 자동 레이아웃을 수행하지 않습니다.
+Text boxes SVG Positioned according to the baseline and the measured width, with internal margins·Optimal wrap·Explicitly control auto-fit. Editing with long text may cause it to overlap with existing shapes, and auto layout will not be performed.
 
-슬라이드 높이는 원본 종횡비에 따라 결정됩니다. 가로나 세로가 PowerPoint 제한인 56인치를 넘는 설정은 오류입니다. 최종 글자 크기는 1–4000pt 범위이며 0.01pt 단위로 기록합니다. 폰트는 PPTX에 포함되지 않습니다.
+The height of the slide is determined by the original aspect ratio. If the width or height is PowerPoint Person subject to restrictions 56Settings exceeding one inch are invalid. The final font size is 1–4000pt It is the scope, and 0.01pt Record in units. The font is PPTXNot included in.
