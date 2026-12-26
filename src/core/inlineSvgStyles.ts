@@ -278,6 +278,7 @@ export function inlineSvgStyles(
     }
   }
 
+
   // 3.6. <g> とルート <svg> のグループ opacity を配下のリーフ要素へ分配して除去
   const groupContainers = [root, ...Array.from(root.querySelectorAll('g'))];
   for (const container of groupContainers) {
@@ -300,6 +301,48 @@ export function inlineSvgStyles(
       }
     }
   }
+
+  // 3.7. キャンバス全体サイズの背景用 <rect> を自動除去（余白クリック時の誤選択防止）
+  const vbParts = (root.getAttribute('viewBox') ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const canvasW = parseFloat(root.getAttribute('width') ?? '') || vbParts[2] || 0;
+  const canvasH = parseFloat(root.getAttribute('height') ?? '') || vbParts[3] || 0;
+  const canvasX = vbParts.length === 4 ? vbParts[0] : 0;
+  const canvasY = vbParts.length === 4 ? vbParts[1] : 0;
+
+  if (canvasW > 0 && canvasH > 0) {
+    // 描画要素の先頭（最背面）にある <rect> をチェック
+    const firstVisual = Array.from(
+      root.querySelectorAll('rect, path, circle, ellipse, line, polyline, polygon, text')
+    ).find((el) => !el.closest('defs, marker'));
+
+    if (firstVisual && firstVisual.localName === 'rect') {
+      const rx = parseFloat(firstVisual.getAttribute('x') ?? String(canvasX)) || 0;
+      const ry = parseFloat(firstVisual.getAttribute('y') ?? String(canvasY)) || 0;
+      const rwRaw = (firstVisual.getAttribute('width') ?? '').trim();
+      const rhRaw = (firstVisual.getAttribute('height') ?? '').trim();
+      const rw = rwRaw === '100%' ? canvasW : parseFloat(rwRaw) || 0;
+      const rh = rhRaw === '100%' ? canvasH : parseFloat(rhRaw) || 0;
+      const stroke = (firstVisual.getAttribute('stroke') ?? 'none').trim().toLowerCase();
+      const strokeWidth = parseFloat(firstVisual.getAttribute('stroke-width') ?? '0') || 0;
+      const hasStroke = stroke !== '' && stroke !== 'none' && strokeWidth > 0;
+
+      const isFullCanvas =
+        Math.abs(rx - canvasX) <= 1 &&
+        Math.abs(ry - canvasY) <= 1 &&
+        Math.abs(rw - canvasW) <= 1 &&
+        Math.abs(rh - canvasH) <= 1;
+
+      // 最背面にあり、キャンバス全体サイズで枠線がない（または背景専用の）矩形なら除去
+      if (isFullCanvas && !hasStroke) {
+        firstVisual.remove();
+      }
+    }
+  }
+
+
 
   // 4. <mask> / <clipPath> / <pattern> / <linearGradient> / <radialGradient> 要素と参照属性を除去
   for (const unsupportedEl of Array.from(

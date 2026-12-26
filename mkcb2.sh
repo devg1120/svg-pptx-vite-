@@ -23,8 +23,9 @@ EXCLUDE_DIRS=(
   "coverage"
   "assets"
   "public"
-  "docs"
+  "docs*"
   "src_*"
+  "examples"
 )
 
 # 2. 除外したいファイルパターンの配列（ワイルドカード * 指定可）
@@ -38,12 +39,15 @@ EXCLUDE_FILES=(
   "*.old*"
   "tree.sh"
   "mkcb*"
+  "_translation_cache*"
 )
 
 # 3. ソースコード出力の対象とする拡張子の配列（ドットなし）
 INCLUDE_EXTS=(
   "ts"
   "tsx"
+  "js"
+  "jsx"
   "json"
   "css"
 )

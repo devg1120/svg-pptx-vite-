@@ -401,6 +401,42 @@ export function createEditorStore() {
 
     setBusy(true);
     try {
+      const processedSvg = inlineSvgStyles(item.svg, (txt, ff, w) =>
+        pickCompatibleFont(txt, ff, w),
+      );
+      const candidate = await createEditorDocument(
+        processedSvg,
+        conversionOptions(),
+      );
+      const current = doc();
+      const next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate;
+
+      const fileName = item.id.split("/").pop() || item.id;
+      await syncExportAndSave(next, fileName);
+      setActiveExample(item.id);
+
+      notify(`サンプルを読み込みました: ${item.label}`);
+    } catch (e: any) {
+      notify(e.message || "サンプルの読み込みに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+/*
+  const loadExample = async (exampleId: string) => {
+    if (!exampleId || busy()) return;
+    const item = EXAMPLE_LIST.find((ex) => ex.id === exampleId);
+    if (!item) return;
+
+    setBusy(true);
+    try {
       const candidate = await createEditorDocument(
         item.svg,
         conversionOptions(),
@@ -427,6 +463,7 @@ export function createEditorStore() {
       setBusy(false);
     }
   };
+*/
 
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return;
