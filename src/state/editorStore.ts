@@ -257,14 +257,17 @@ export function createEditorStore() {
     }
   };
 
-  // 登録済みフォントの中から、指定テキストの全文字を描画できるフォントを自動選択する
-  const pickCompatibleFont = (text: string, requestedFamily: string): string => {
+  // 登録済みフォントの中から、指定テキストの全文字・ウェイトを描画できるフォントを自動選択する
+  const pickCompatibleFont = (
+    text: string,
+    requestedFamily: string,
+    weight: 400 | 700 = 400
+  ): string => {
     const registered = fonts();
     if (!registered.length) return requestedFamily || 'NanumGothic';
 
     const cleanRequested = requestedFamily.trim().replace(/^(['"])(.*)\1$/, '$2');
 
-    // fontkit で各登録フォントのグリフ対応状況をチェック
     const parsedEntries = registered.map(spec => {
       try {
         return { spec, font: create(Buffer.from(spec.bytes)) };
@@ -284,17 +287,25 @@ export function createEditorStore() {
       return true;
     };
 
-    // 1. 元の指定フォントが登録済みかつ全文字対応ならそのまま使う
+    // 1. 元の指定フォント＋指定ウェイトが登録済みかつ全文字対応ならそのまま使う
     const exactMatch = parsedEntries.find(
-      e => e.spec.family.toLowerCase() === cleanRequested.toLowerCase() && hasAllGlyphs(e.font)
+      e =>
+        e.spec.family.toLowerCase() === cleanRequested.toLowerCase() &&
+        e.spec.weight === weight &&
+        hasAllGlyphs(e.font)
     );
     if (exactMatch) return exactMatch.spec.family;
 
-    // 2. 全文字（日本語含む）に対応している登録済みフォントを優先選択
+    // 2. 指定ウェイト＋全文字（日本語含む）に対応している登録済みフォントを優先選択
+    const capableWithWeight = parsedEntries.find(
+      e => e.spec.weight === weight && hasAllGlyphs(e.font)
+    );
+    if (capableWithWeight) return capableWithWeight.spec.family;
+
+    // 3. ウェイト問わず全文字に対応しているフォントをフォールバック選択
     const capable = parsedEntries.find(e => hasAllGlyphs(e.font));
     if (capable) return capable.spec.family;
 
-    // 3. 見つからない場合は登録済みの先頭フォントを返す（後続の検証で不足文字コードが通知される）
     return registered[0].family;
   };
 
@@ -317,9 +328,11 @@ export function createEditorStore() {
 */
       const rawText = await file.text();
       const isProject = /\.json$/i.test(file.name);
+
       const text = isProject
         ? rawText
-        : inlineSvgStyles(rawText, (txt, ff) => pickCompatibleFont(txt, ff));
+        : inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w));
+
 
       const candidate = isProject
         ? await validateEditorDocument(JSON.parse(text), conversionOptions())

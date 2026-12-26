@@ -36,9 +36,14 @@ function applyCssDeclarations(el: Element, declarations: string, overwrite = fal
  * D2 や Figma/Draw.io 等の SVG を svg-pptx-kit が受け入れられる正規化形式へ前処理する
  */
 //export function inlineSvgStyles(rawSvg: string, fallbackFontFamily = 'NanumGothic'): string {
+
 export function inlineSvgStyles(
   rawSvg: string,
-  resolveFontFamily: (text: string, currentFamily: string) => string = (_t, ff) => ff || 'NanumGothic'
+  resolveFontFamily: (
+    text: string,
+    currentFamily: string,
+    weight: 400 | 700
+  ) => string = (_t, ff) => ff || 'NanumGothic'
 ): string {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
@@ -117,18 +122,22 @@ export function inlineSvgStyles(
   }
 
   // 6. <text> 要素のフォント名・太字の正規化（テキスト内容に応じて登録済みフォントを自動選択）
+   // 6. <text> 要素のフォント名・太字の正規化（テキスト内容と太さに応じて登録済みフォントを自動選択）
   for (const textEl of Array.from(root.querySelectorAll('text'))) {
     const cls = textEl.getAttribute('class') ?? '';
     const ff = textEl.getAttribute('font-family') ?? '';
     const textContent = textEl.textContent ?? '';
 
-    const resolved = resolveFontFamily(textContent, ff);
-    textEl.setAttribute('font-family', resolved);
-
     if (cls.includes('bold') && !textEl.hasAttribute('font-weight')) {
       textEl.setAttribute('font-weight', '700');
     }
+    const weight: 400 | 700 =
+      textEl.getAttribute('font-weight') === '700' ? 700 : 400;
+
+    const resolved = resolveFontFamily(textContent, ff, weight);
+    textEl.setAttribute('font-family', resolved);
   }
+
 
   // 7. class 属性と data-* 属性をクリーンアップ
   for (const el of Array.from(root.querySelectorAll('[class]'))) {
