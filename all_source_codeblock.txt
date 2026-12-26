@@ -4,6 +4,21 @@
 
 .
 |--- _translation_cache.json
+|--- _translation_cache_en_ja.json
+|--- docs_jp
+|  |--- adoption-guide.ko.md
+|  |--- changelog.md
+|  |--- editor-guide.ko.md
+|  |--- editor-validation-v0.3.0.md
+|  |--- evaluation-results-2026-09-21.md
+|  |--- evaluation-test-set.ko.md
+|  |--- semiconductor-packaging-results-2026-09-21.md
+|  |--- semiconductor-packaging-test-set.ko.md
+|  |--- support-matrix.md
+|  |--- svg-authoring-contract.ko.md
+|  |--- validation.md
+|  |--- validation-results.md
+|  |--- validation-v0.1.0.md
 |--- examples
 |  |--- build.mjs
 |  |--- evaluation
@@ -71,6 +86,7 @@
 |  |--- state
 |  |  |--- editorStore.ts
 |  |--- styles.css
+|--- translate_en_to_jp.py
 |--- translate_ko_to_en.py
 |--- tsconfig.json
 |--- vite.config.ts
@@ -807,6 +823,280 @@
   "나 폰트 설치를 포함하지 않습니다. 보조": "Does not include font installation. Support",
   "는 대상 머신에서 별도 실행 검증이 필요하며, 현재 저장소의 자동 테스트는 모든": "requires separate execution verification on the target machine, and the current automated tests in the repository cover all",
   "버전에서의 시각 검증을 뜻하지 않습니다": "It does not mean visual verification in the version."
+}
+```
+
+
+##############################################
+### ./_translation_cache_en_ja.json 
+##############################################
+
+```json:./_translation_cache_en_ja.json
+
+{
+  "For multiple projects SDK Introduction\n\nThe goal is to reduce the need to assemble a new converter for each project. Not only the conversion code, but also SVG Manage creation rules, fonts and versions, and validation criteria in a single contract": "複数のプロジェクト向けSDKの概要\n\n目標は、プロジェクトごとに新しいコンバーターを組み立てる必要性を減らすことです。変換コードだけでなく、SVGの作成ルール、フォント、バージョン、検証基準も1つの契約で管理します。",
+  "Determining the input contract for the project": "プロジェクトのインプット契約の決定",
+  "Application Form": "応募フォーム",
+  "The SVG Use as the generator's output rule. LLMThe text to be passed directly to the generator of this or another project is": "SVGをジェネレーターの出力ルールとして使用します。LLMこのプロジェクトまたは別のプロジェクトのジェネレーターに直接渡されるテキストは次のとおりです。",
+  "Copyable SVG Drafting a contract": "コピー可能なSVG契約書の作成",
+  "svg-authoring-contract.ko.md": "svg-authoring-contract.ja.md",
+  "It is located in . Simply fill in the list of registered fonts and the canvas size according to the project, and enter the prompt and SDK Manage versions together.\n\n- Canvas size and": "これはにあります。登録されているフォントのリストとプロジェクトに応じたキャンバスサイズを入力し、プロンプトとSDK Manageのバージョンをまとめて入力するだけです。\n\n- キャンバスサイズと",
+  "viewBox": "ビューボックス",
+  "Specify  and confirm the coordinates with numbers..\n- CSS Supported instead of classes and external stylesheets presentation attribute Or inline styleis used.\n- Font family": "座標を数値で指定し、確認してください。\n- クラスと外部スタイルシートのプレゼンテーション属性の代わりにCSSがサポートされているか、インラインスタイルが使用されています。\n- フォントファミリー",
+  "size": "サイズ",
+  "Font weight": "フォントの太さ",
+  "Specify the style. For each line": "スタイルを指定します。各行について",
+  "is created separately, and the line break position is determined by the generator.\n- Create the arrowhead separately": "は個別に作成され、改行位置はジェネレーターによって決定されます。\n- 矢印の先端を別々に作成する",
+  "path": "パス",
+  "polygon": "多角形",
+  "Or, the scope of support": "または、サポートの範囲",
+  "marker-start": "マーカー開始",
+  "marker-end": "マーカー終了",
+  "Fixing the distribution unit\n\nSDK Only versions that have passed testing in the responsible repository": "ディストリビューションユニットの修正\n\nSDKのみのバージョンで、責任のあるリポジトリでのテストに合格したもの",
+  "Package as . The consumption project includes tarballInstall  as a file dependency and": "としてパッケージ化します。消費プロジェクトには、ファイル依存関係としてtarballInstall  が含まれ、",
+  "Commit": "ã³ããã",
+  "text\nconsumer-project": "テキスト\nconsumer-project",
+  "vendor": "ベンダー",
+  "fonts": "フォント",
+  "diagrams": "ダイアグラム",
+  "svg-pptx.config.json\n  package.json\n  package-lock.json\n  fidelity": "svg-pptx.config.json\n  package.json\n  package-lock.json\n  忠実度",
+  "inputs": "Remove@@",
+  "references": "参考資料",
+  "powerpoint": "PowerPoint",
+  "Internal npm registryIf there is one, you can change the method to distributing verified packages by version. In this repository, registry Deployment will not be performed. The same version of tarballDo not overwrite it with other content.\n\nOf the project CIPin the following together in the development environment with": "内部npmレジストリが存在する場合、検証済みパッケージをバージョン別に配布する方法を変更できます。このリポジトリでは、レジストリのデプロイは実行されません。同じバージョンのtarballを他のコンテンツで上書きしないでください。\n\nプロジェクトのCIについて、開発環境で以下を一緒に",
+  "Item": "商品名",
+  "Fixing method": "固定方法",
+  "SDK and transitive dependencies": "SDKと推移的依存関係",
+  "SDK Version, tarball, Consumption Project lockfile": "SDKバージョン、tarball、コンシューマプロジェクトのロックファイル",
+  "CI Specify the exact version in the image or runtime settings": "CI イメージまたはランタイム設定で正確なバージョンを指定する",
+  "Font": "フォント",
+  "The file itself and SHA": "ファイル自体とSHA",
+  "family": "家族",
+  "weight": "重量",
+  "style Mapping": "スタイルのマッピング",
+  "Slide": "スライド",
+  "Width, original aspect ratio, title settings": "幅、元の縦横比、タイトル設定",
+  "renderer": "レンダラー",
+  "PowerPoint Version": "PowerPointのバージョン",
+  "Operating system": "オペレーティング システム ",
+  "Export To": "エクスポート先",
+  "PNG Record size": "PNGレコードサイズ",
+  "Compare": "比較する",
+  "Reference image, tolerance, criteria for identifying critical parts": "基準画像、許容誤差、重要部品の識別基準",
+  "SDKFor fixing transitive dependencies in": "SDKで以下における推移的依存関係を修正する",
+  "This includes": "これも",
+  "To recreate the installation of the entire consumption project": "消費プロジェクト全体のインストールを再現するには",
+  "of consumer projects": "コンシューマープロジェクトの",
+  "Manage together": "一緒に管理する",
+  "and": "および",
+  "You must use": "使用する必要があるもの",
+  "Manage font packages\n\nSDKForward to": "フォントパッケージを管理\n\nSDK転送先",
+  "is an explicit file mapping. Static TTF": "は明示的なファイルマッピングです。静的TTF",
+  "OTF faceis used, and variable fonts and font collections are not supported. If you use both a regular font and a bold font, register each file. The actual weight of the file": "OTFフォントが使用されており、可変フォントとフォントコレクションはサポートされていません。標準フォントと太字フォントの両方を使用する場合は、各ファイルを登録してください。ファイルの実際の太さ",
+  "Match the style and registered values, and do not assume arbitrary synthetic weight or substitute fonts": "スタイルと登録値を一致させ、恣意的な合成ウェイトや代替フォントを想定しないこと",
+  "Noto Sans KR\",\n      \"path": "Noto Sans KR\",\n      \"パス",
+  "assets": "アセット",
+  "NotoSansKR-Regular.ttf\",\n      \"weight": "NotoSansKR-Regular.ttf」、\n      \"太さ",
+  "style": "スタイル",
+  "normal": "正常",
+  "NotoSansKR-Bold.ttf\",\n      \"weight": "NotoSansKR-Bold.ttf\",\n      \"太さ",
+  "The file path and font name are examples": "ファイルパスとフォント名は例です",
+  "must match the actual font file. CLIThe relative font path is based on the configuration file directory., JavaScript APIis based on the current working directory. In the common call module, pass the absolute path to reduce differences based on the execution location.\n\nSelect a font that includes the required characters and store it in accordance with the redistribution permissions. SHA": "実際のフォントファイルと一致する必要があります。CLI相対フォントパスは、構成ファイルディレクトリに基づいています。、JavaScript APIは現在の作業ディレクトリに基づいています。共通コールモジュールでは、実行場所による差異を減らすために絶対パスを渡します。\n\n必要な文字を含むフォントを選択し、再配布権限に従って保存します。SHA",
+  "to each item": "各アイテムに",
+  "sha": "SHA",
+  "Adding it to  allows you to detect incorrect file replacements": "に追加すると、誤ったファイルの置き換えを検出できます",
+  "The hash of the font used is also recorded.\n\nThe font file is used to calculate the font size, and PPTX Not automatically included in. PowerPoint Install the same font on both the verification machine and the final editing machine. Even if the font files are the same, fontkitLesson": "使用されているフォントのハッシュも記録されます。\n\nフォントファイルはフォントサイズの計算に使用され、PPTXには自動的に含まれません。PowerPointでは、検証マシンと最終編集マシンの両方に同じフォントをインストールします。フォントファイルが同じであっても、fontkitLesson",
+  "PowerPointof shaping": "シェイピングのPowerPoint",
+  "Letter-spacing": "文字間隔",
+  "Differences in hinting may remain": "ヒントの付け方に違いが残る可能性があります",
+  "Share the verified text baseline correction\n\nSpecific PowerPoint Optional field in the font item if the vertical position of characters repeatedly misaligns in the environment": "検証済みのテキストベースライン補正を共有する\n\n特定のPowerPoint環境で文字の垂直位置が繰り返しずれる場合、フォントアイテムのオプションフィールド",
+  "on them. PPTX You can adjust the text box. The default value is": "テキストボックスを調整できます。デフォルト値は",
+  "and is not automatically estimated. The range is": "自動的に推定されるものではありません。範囲は",
+  "and positive numbers are below": "正の数値は以下です。",
+  "Negative numbers move upwards. The amount of movement is determined by the": "負の数値は上方向に移動します。移動量は、次によって決まります。",
+  "baselineShiftEm": "ベースラインシフトEm",
+  "This is the original and normalised version. SVGThe text coordinates of  will remain unchanged": "これはオリジナルで正規化されたバージョンです。SVGのテキスト座標は変更されません",
+  "To use a different value, enter the exact value in the same font field": "別の値を使用するには、同じフォントフィールドに正確な値を入力します。",
+  "and correction profile identifier": "および補正プロファイル識別子",
+  "must be specified. Target PowerPoint": "を指定する必要があります。ターゲットPowerPoint",
+  "Korean text in various font sizes with the version fixed": "バージョンが修正された、さまざまなフォントサイズの韓国語テキスト",
+  "English": "英語",
+  "After verifying the numbers, save the approved values and identifiers in the common settings. The correction values and profiles used are": "数値を検証した後、承認された値と識別子を共通設定に保存します。使用される補正値とプロファイルは次のとおりです。",
+  "Will be recorded in": "記録される",
+  "is a fixed-point unit shift that is added here. The default value is": "これは、ここで追加される固定小数点ユニットシフトです。デフォルト値は",
+  "The scope is": "範囲は",
+  "and the SVG It is not multiplied by the zoom level or font size. This value is also the correct hash when enabled": "およびSVG。ズームレベルやフォントサイズで乗算されません。この値は、有効になっている場合も正しいハッシュです",
+  "Author": "著者",
+  "IDis required. The actual movement is": "IDが必要です。実際の移動は",
+  "To the value converted to slide points": "スライドポイントに変換された値へ",
+  "It is the sum of . Due to the integer pixel boundaries of the image export, it is possible to correct environments where slight coordinate differences appear as a one-pixel shift.\n\nOther renderers": "これはの合計です。画像エクスポートの整数ピクセル境界のため、わずかな座標のずれが1ピクセルのずれとして現れる環境を修正することが可能です。\n\nその他のレンダラー",
+  "Font file": "フォント ファイル",
+  "When migrating to a new version, the same values are not reused but are re-validated.. LibreOfficeThe value obtained from PowerPointCannot be approved for adjustment. For detailed procedures": "新しいバージョンに移行する際、同じ値は再利用されず、再検証されます。LibreOfficePowerPointから取得した値は調整のために承認できません。詳細な手順については、",
+  "Baseline adjustment in the Verification Guide": "検証ガイドにおけるベースラインの調整",
+  "Text-Baseline-Correction-Verification": "テキスト-ベースライン-補正-検証",
+  "Please refer to": "問題を解決するには",
+  "Correction of cumulative error in character width": "文字幅の累積誤差の補正",
+  "is an optional field": "はオプションのフィールドです",
+  "Specific font": "特定のフォント",
+  "Approximate correction profile validated by the renderer": "レンダラーによって検証された近似補正プロファイル",
+  "This is the default value": "これはデフォルト値です",
+  "is disabled, and the acceptable range is": "が無効になっており、許容範囲は",
+  "This is the exact font for values that are not disabled": "これは、無効になっていない値の正確なフォントです",
+  "Lesson": "レッスン",
+  "is required": "が必要です",
+  "Default value of": "デフォルト値",
+  "signed": "符号あり",
+  "is a positive number": "は正の数です",
+  "Apply all negative number corrections": "すべての負の数値の修正を適用する",
+  "expand-only": "展開のみ",
+  "The calculated negative letter spacing": "計算された負の文字間隔",
+  "and is an option for profiles that avoid downward adjustments due to uncertain estimates. If this field is specified": "また、不確実な見積もりによる下方調整を回避するプロファイルで選択できます。このフィールドが指定されている場合",
+  "This must also be enabled": "これも有効にする必要があります",
+  "examples": "実施例",
+  "The final combination of": "最終的な組み合わせは、",
+  "Yes. We applied the same settings to all four regression cases. The attached NanumGothicand specified LibreOffice It is an example of an environment, and PowerPoint Do not copy as a setting. The actual character baseline and the position of the exported pixels may differ. PDF Checking the coordinates and PNG We performed the examination together.\n\nThe manual profile includes": "はい。4つの回帰ケースすべてに同じ設定を適用しました。添付のNanumGothicと指定のLibreOfficeは環境の一例であり、PowerPointの設定としてコピーしないでください。実際の文字ベースラインとエクスポートされたピクセルの位置が異なる場合があります。PDFの座標確認とPNGの確認を併せて実施しました。\n\n手動プロファイルには以下が含まれます。",
+  "can also be used. This value is multiplied by the font size to apply a certain character spacing ratio, and the range is": "も使用できます。この値はフォントサイズに乗算され、特定の文字間隔比率が適用されます。範囲は",
+  "The default value is": "標準値は 0 です。",
+  "venky": "私の名前はvenkyです",
+  "cannot be activated at the same time as . Uniform letter spacing can actually increase errors at certain sizes, so it is not used in the enclosed final profile.\n\nThe value used is": "と同時に有効にすることはできません。均一な文字間隔は、特定のサイズではエラーを増やす可能性があるため、添付の最終プロファイルでは使用されていません。\n\n使用されている値は",
+  "remains. Some characters or areas may deteriorate, so check the overall proportions and important labels together.. PowerPointThe function to edit text in  will be retained, but the correction value of the edited text PowerPointwill not recalculate. If the same conversion accuracy is required after modification, SVGRenew SDKRegenerate as": "が残ります。一部の文字や領域が劣化する可能性があるため、全体の比率と重要なラベルをまとめて確認してください。PowerPointのテキスト編集機能は保持されますが、編集されたテキストの補正値はPowerPointで再計算されません。変更後も同じ変換精度が必要な場合は、SVGを更新SDKとして再生成します。",
+  "Deploy from pilot": "パイロットから展開",
+  "Select a representative chart from an existing project. Korean": "既存のプロジェクトから代表的なチャートを選択してください。韓国語",
+  "Examples containing English text, arrows, thin lines, long labels, and converted shapes are useful": "英語のテキスト、矢印、細い線、長いラベル、変換された図形を含む例が役立ちます",
+  "lint": "糸くず",
+  "Run . The error is SVG Make corrections during the creation stage, and review the reasons for allowing warnings": "を実行します。エラーはSVGです。作成段階で修正を行い、警告を許可する理由を確認します。",
+  "Retain the converted output and the original. Do not use only the normalisation preview as a reference, but also the actual original. SVG Leave the render as the reference image": "変換後の出力と元の画像を保持します。正規化プレビューのみを基準として使用せず、実際のオリジナルも基準として使用してください。SVG レンダリングをリファレンス画像として残す",
+  "Destination PowerPointOpen and edit individual shapes from": "PowerPointの宛先PowerPointから個々の図形を開いて編集する",
+  "Check the text editing. PNGExport  and compare it with the original to determine the acceptance criteria": "テキスト編集を確認してください。PNGExport  を行い、オリジナルと比較して承認基準を決定します。",
+  "Register the relevant case as regression data and then expand it to other projects.\n\nAll existing from the beginning SVGIf it is difficult to align with the input contract, introduce them sequentially by chart type. Hiding features that are rejected for conversion or bypassing them with local patches will cause reproducibility issues again": "該当するケースを回帰データとして登録し、その後他のプロジェクトに展開します。\n\n最初から存在するすべてのSVGが、入力契約と整合させることが難しい場合は、チャートタイプごとに順次導入します。変換のために拒否された機能を非表示にしたり、ローカルパッチで回避したりすると、再現性の問題が再び発生します。",
+  "Direction of Expansion\n\nCommon in the long term scene graphfrom SVGWa PPTXWe recommend a generator structure that outputs each of the following": "拡張の方向\n\nSVGやPPTXの長期的なシーングラフでは一般的です。以下の各要素を出力するジェネレータ構造を推奨します。",
+  "You can calculate and share line breaks, connection relationships, arrow shapes, and coordinates all at once. Currently, scene graphis an internal agreement and a stable public APIAs it is not , do not directly import and use the internal module in the consumer project. Create it directly. APIand meaningful connections": "改行、接続関係、矢印の形状、座標をすべて一度に計算して共有できます。現在、シーングラフは内部的な規約であり、安定した公開APIではありません。そのため、コンシューマープロジェクトで内部モジュールを直接インポートして使用しないでください。直接作成します。APIと有意義な接続",
+  "Chart output is an extended feature that requires separate design and version control": "チャート出力は拡張機能であり、個別の設計とバージョン管理が必要です",
+  "Full Changelog": "すべての変更履歴",
+  "SVGWa PPTXWe have added editable documents that can be shared and our own web slide editor. Objects IDMove while maintaining": "SVGおよびPPTX共有可能な編集可能なドキュメントと、独自のウェブスライドエディターを追加しました。オブジェクトID維持しながら移動",
+  "Proportional resizing": "比率を保ったサイズ変更",
+  "Text": "テキスト",
+  "Color": "色",
+  "Line modification": "明細の変更",
+  "Front-to-back order": "前から後ろの順序",
+  "Deleted, undo": "削除済み、元に戻す",
+  "redois supported. If you change the text and font size, the width and baseline adjustments will be recalculated using the registered font. For the preview image, PPTXIt is not included in the .\n\nIn the modification request, baseRevisionWe have ensured that  does not overwrite changes made to other screens or systems. Saving revisionSTARS SVG": "やり直しがサポートされています。テキストとフォントサイズを変更すると、登録されたフォントを使用して幅とベースラインの調整が再計算されます。プレビュー画像の場合、PPTXはに含まれていません。\n\n変更リクエストでは、baseRevisionが他の画面やシステムに加えられた変更を上書きしないようにしました。revisionSTARS SVGを保存しています",
+  "PPTX": "pptx",
+  "Project JSON": "プロジェクトJSON",
+  "After creating a conversion report HEADwill be replaced, and if you run it again with the same settings, it will be restored. Project importAlso new revisionYou can record and undo. Edit APIand server API, Installable": "変換レポートを作成すると、HEADが置き換えられます。同じ設定で再度実行すると、復元されます。プロジェクトのインポートも、新しいリビジョンを記録して元に戻すことができます。APIとサーバーAPIの編集、インストール可能",
+  "It provides execution commands.\n\nThe browser provides the common data's SVG On-screen and in real life PowerPoint Not a renderer. Random PPTX Re-import, Office Editor insertion, multi-user real-time cursors": "実行コマンドを提供します。\n\nブラウザは、共通データのSVGを画面上と実際のPowerPointで提供します。レンダラーではありません。ランダムなPPTXの再インポート、Office Editorの挿入、マルチユーザーのリアルタイムカーソル",
+  "Permission": "許可 / アクセス許可 / 権限",
+  "Operational services are not included. Existing": "運用サービスは含まれません。既存",
+  "The visual verification figure for  was then fixed as the input": "次に、の目視確認図を入力として固定しました。",
+  "SETTINGS": "設定",
+  "This is a record for the renderer and will not be reused for accuracy verification of new editing results. For detailed instructions on how to use it": "これはレンダラー用の記録であり、新しい編集結果の正確性検証のために再利用されることはありません。使用方法に関する詳細な手順については、こちらをご覧ください。",
+  "Collaborative Editing Guide": "共同編集ガイド",
+  "More information can be found at": "より詳しい情報は",
+  "Success Line": "成功ライン",
+  "polyline": "多折線",
+  "The beginning of an open path": "開かれた道の始まり",
+  "End. SVG markerEditable separately PowerPoint Export to path. Arrowhead direction, reference point, viewBox, The size based on the line thickness, the colour inherited from the definition, and context paintProcesses . Inputs that require actual clipping or have uncertain automatic orientation are stopped with an error.\n\nLinked to font hash and renderer profile": "終了。SVGマーカーは個別に編集可能。PowerPointからパスにエクスポート。矢印の方向、基準点、viewBox、線の太さに基づくサイズ、定義から継承された色、およびコンテキストのpaintProcesses。実際のクリッピングを必要とする、または自動方向が不確かな入力は、エラーで停止されます。\n\nフォントハッシュとレンダラープロファイルにリンクされています",
+  "With the correction model": "修正モデルを使用する場合",
+  "Fixed baseline shift has been added. The rounding error of the measured glyph width is calculated in actual point units. native Apply to letter spacing": "固定ベースラインシフトが追加されました。測定されたグリフ幅の丸め誤差は、実際のポイント単位で計算されます。ネイティブ文字間隔に適用",
+  "You can limit negative adjustments to . Original SVGKeep the reference image and text content. Optional manual settings": "マイナスの調整をに制限できます。元のSVG参照画像とテキストコンテンツを保持します。オプションの手動設定",
+  "is also provided, and the two character spacing models cannot be activated together. Of the existing output without correction golden The hash is retained.\n\nOriginal renders of several cases": "も用意されており、2つの文字間隔モデルを同時に有効にすることはできません。修正なしの既存の出力では、ゴールデンハッシュが保持されます。\n\nいくつかのケースの元のレンダリング",
+  "Conversion": "換算",
+  "LibreOffice Render": "LibreOfficeレンダリング",
+  "Performing a comparison": "比較の実行",
+  "scripts": "スクリプト",
+  "has been added. Enter": "が追加されました。入力してください",
+  "Hash of the renderer binary and the fixed font file": "レンダラーバイナリと固定フォントファイルのハッシュ",
+  "Record the version, results, and causes of failure.. glyph advance Rounding boundary, marker Regression tests for expansion limit, editability, and error handling have been added.\n\nThe measurement results of this version and the actual PowerPoint The unverified scope is": "バージョン、結果、および失敗の原因を記録します。グリフの前進、丸めの境界、マーカー。拡張制限、編集可能性、およびエラー処理に関する回帰テストが追加されました。\n\nこのバージョンの測定結果と実際のPowerPoint 未検証のスコープは",
+  "Verification record": "認証記録",
+  "validation-results.md": "バリデーション-結果.md",
+  "More information can be found at.. SVG For full support or arbitrary environments": "詳細については、以下をご覧ください。SVG完全なサポートまたは任意の環境の場合",
+  "This is not a release that guarantees the maximum error limit": "これは最大誤差限度を保証するリリースではありません",
+  "Explicit SVG Input contract, static font mapping, editable DrawingML Shapes": "明示的なSVG入力コントラクト、静的フォントマッピング、編集可能なDrawingMLシェイプ",
+  "Text, decisive ZIP, PNG Compare API": "テキスト、決定的なZIP、PNG比較API",
+  "CLI, Project Implementation Guide and Optional Original": "CLI、プロジェクト実施ガイド、およびオプションのオリジナル",
+  "PowerPoint Render adapterThis is the first local package to offer": "PowerPointレンダリングアダプターこれは、以下を提供する最初のローカルパッケージです。",
+  "Verification records at the time": "当時の検証記録",
+  "Preserve": "保持",
+  "Glyph UIWith people from SVG": "SVGの人物を含むグリフUI",
+  "PPTXEdit  together": "PPTX共同編集",
+  "is generated by the system SVGis imported as a shared editable document, where it is adjusted by a person, and from the edited document, SVGWa PPTXRegenerate  together. To reflect changes and edits, LLMis not required": "システムによって生成されます。SVGは共有の編集可能なドキュメントとしてインポートされ、そこで担当者が調整を行い、編集されたドキュメントからSVGとPPTXが一緒に再生成されます。変更や編集を反映するために、LLMは必要ありません。",
+  "Generated by the system SVG": "システムSVGによって生成",
+  "Collaboratively edited document": "共同編集されたドキュメント",
+  "object ID": "オブジェクトID",
+  "revision": "（空欄）",
+  "Edit your own slides UI": "独自のプレゼンテーションスライドのUIを編集する",
+  "Human modification instruction": "人による修正の指示",
+  "System modification command": "システム変更コマンド",
+  "Check version": "バージョンを確認",
+  "Input validation": "入力値の検証",
+  "Remeasure font": "フォントを再測定",
+  "Edited SVG": "編集済みのSVG",
+  "Individually editable PPTX": "個別に編集可能なPPTX",
+  "Modification history": "変更履歴",
+  "Editing Scope\n\nOf the common document": "編集範囲\n\n共通文書の",
+  "This is the original data of shapes and text": "これは図形とテキストの元のデータです",
+  "is an object identifier, and the order of the array is from front to back. The browser SVGShow as PPTX The writer uses the same data native DrawingML Create an object. On the screen PowerPointSimilarly, you can select and adjust objects, but Microsoft PowerPoint The renderer has not been inserted": "はオブジェクト識別子であり、配列の順序は前から後ろです。ブラウザSVGShow as PPTXライターは、同じデータネイティブDrawingMLを使用してオブジェクトを作成します。画面上のPowerPointと同様に、オブジェクトを選択して調整できますが、Microsoft PowerPointのレンダラーは挿入されていません。",
+  "Actions": "アクション",
+  "Process": "手順",
+  "Optional": "オプション",
+  "Shift Multiple Select": "Shiftキーによる複数選択",
+  "identical IDSelect objects of": "の同一のIDSelectオブジェクト",
+  "DRAG": "ドラッグ",
+  "Enter Coordinates": "座標を入力してください",
+  "rudder": "舵",
+  "SVG Move by coordinate units": "座標単位でSVGを移動",
+  "The arrow keys": "矢印キー",
+  "Unit": "単位",
+  "Corner handle": "コーナーハンドル",
+  "Enlarge the selected objects by the same ratio": "選択したオブジェクトを同じ比率で拡大する",
+  "Collapse": "閉じる",
+  "Proportional font size and line thickness": "比例フォントサイズと線の太さ",
+  "Word Message": "Wordメッセージ",
+  "Font Size": "フォントサイズ",
+  "Change font": "フォント変更",
+  "Width in registered font": "登録されたフォントの幅",
+  "ascent": "登り",
+  "descent": "降下",
+  "Recalculate the correction value": "補正値を再計算する",
+  "Fill": "記入",
+  "native Change the colour and shape outline of an object": "ネイティブオブジェクトの色の変更と輪郭の形状の変更",
+  "Forward": "早送り",
+  "BACK": "戻る",
+  "Deleted": "削除日",
+  "Change the order of an array or a list of objects": "配列またはオブジェクトのリストの順序を変更する",
+  "Revert": "取り消し",
+  "redo": "引き直す",
+  "The content is the same as before": "内容は以前と同じです",
+  "To the subsequent status, revisionis always increasing": "次のステータスでは、改訂番号は常に増加します",
+  "Open File": "ファイルを開く",
+  "SVG or SDKof project.json": "project.jsonのSVGまたはSDK",
+  "Importing can also be undone": "インポートも元に戻すことができます",
+  "Export": "エクスポート",
+  "Same revisionof SVG, PPTX, Project JSON, Bundle ZIP": "SVG、PPTX、Project JSON、Bundle ZIPの同じリビジョン",
+  "Resizing only supports uniform scaling. Text is limited to one line": "サイズ変更は均一なスケーリングのみをサポートしています。テキストは1行に制限されています",
+  "multiple lines require separate text objects. Edit waypoints, rotate, create new objects, automatic connectors, group relationships, comments": "複数の行には、個別のテキストオブジェクトが必要です。ウェイポイントの編集、回転、新しいオブジェクトの作成、自動コネクタ、グループ関係、コメント",
+  "Real-time collaborative cursors are not included in this release.. markerAs it will be expanded into individual paths when imported, please select the arrowhead when moving the line": "リアルタイムの共同編集カーソルはこのリリースには含まれていません。マーカーインポート時に個々のパスに展開されるため、線の移動時に矢印を選択してください。",
+  "Launch\n\nSDK From source": "起動\n\nソースからのSDK",
+  "After": "■",
+  "Run . In the consumer project where the package is installed, run as follows": "を実行します。パッケージがインストールされているコンシューマープロジェクトで、次のように実行します。",
+  "out": "アウト",
+  "artifacts": "アーチファクト",
+  "diagram-editor --port": "ダイアグラムエディター --port",
+  "The relative path of the font is interpreted based on the location of the configuration file. To use the included example": "フォントの相対パスは、構成ファイルの場所に基づいて解釈されます。含まれているサンプルを使用するには",
+  "config": "コンフィグ",
+  "Omit": "省略",
+  "project": "プロジェクト",
+  "You can also open a project saved as": "次のように保存されたプロジェクトを開くこともできます。",
+  "cannot be used together.\n\nSVG The original text is up to": "一緒に使用することはできません。\n\nSVG 元のテキストは最大",
+  "Bytes, project data is JSON Maximum excluding format spaces": "バイト、プロジェクトデータはJSON形式（スペースを除く）最大値",
+  "Bytes. UIIn the project file itself, to avoid reading unnecessarily large files": "バイト。UIプロジェクトファイル自体で、不必要に大きなファイルを読み込むのを避けるため",
+  "Applies a byte limit. Other input limits, such as the number of objects and history, are also checked.\n\nSame": "バイト制限を適用します。オブジェクト数や履歴など、その他の入力制限もチェックされます。\n\n同じ",
+  "If there is a save record, restore that record first. For a new task, specify a new output folder or UIImport files from . The server is": "保存レコードがある場合は、最初にそのレコードを復元します。新しいタスクの場合は、新しい出力フォルダーを指定するか、からUIImportファイルを指定します。サーバーはです。",
+  "It is only binding on Ctrl": "Ctrlにのみバインドされます",
+  "Cto prevent other servers from using the same folder": "C他のサーバーが同じフォルダーを使用できないようにするため",
+  "SDK Manage": "SDKの管理",
+  "LLM": "LLM（法学修士）",
+  "consumer-project": "コンシューマープロジェクト"
 }
 ```
 
@@ -1990,6 +2280,25 @@ export default function Toolbar(props: { store: EditorStore }) {
           </select>
 
         <div class="file-actions">
+
+          <button
+            type="button"
+            class="button button-outline theme-toggle-button"
+            title={
+              props.store.theme() === "dark"
+                ? "ライトモードに切り替え"
+                : "ダークモードに切り替え"
+            }
+            aria-label={
+              props.store.theme() === "dark"
+                ? "ライトモードに切り替え"
+                : "ダークモードに切り替え"
+            }
+            onClick={props.store.toggleTheme}
+          >
+            {props.store.theme() === "dark" ? "☀️ Light" : "🌙 Dark"}
+          </button>
+
           <button
             type="button"
             class="button button-outline"
@@ -2009,7 +2318,7 @@ export default function Toolbar(props: { store: EditorStore }) {
           </button>
 
           <details ref={exportDetails} class="export-menu">
-            <summary class="button button-primary">エクスポート ▾</summary>
+	    <summary class="button button-outline">エクスポート ▾</summary>
             <div class="dropdown">
               <button
                 type="button"
@@ -2142,7 +2451,7 @@ export default function Toolbar(props: { store: EditorStore }) {
 
 ```ts:./src/core/inlineSvgStyles.ts
 
-const SVG_NS = 'http://w3.org';
+const SVG_NS = "http://www.w3.org/2000/svg" ;
 
 const PRESENTATION_PROPS = [
   'fill',
@@ -2162,10 +2471,49 @@ const PRESENTATION_PROPS = [
   'text-anchor',
 ];
 
+// コアエンジンが各要素で許可する属性のホワイトリスト
+const ALLOWED_ATTRS = new Set([
+  'id',
+  'xmlns',
+  'viewBox',
+  'width',
+  'height',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'd',
+  'points',
+  'transform',
+  'marker-start',
+  'marker-end',
+  'markerWidth',
+  'markerHeight',
+  'refX',
+  'refY',
+  'orient',
+  'markerUnits',
+  'xml:space',
+  ...PRESENTATION_PROPS,
+]);
+
 // 任意の CSS 色名（brown, teal, coral 等）を #RRGGBB に正規化
 let colorCtx: CanvasRenderingContext2D | null = null;
 function normalizeColorValue(val: string): string {
   const trimmed = val.trim();
+  if (!trimmed || trimmed === 'none' || trimmed.startsWith('#') || trimmed.startsWith('rgb') || trimmed.startsWith('url(')) {
+    return trimmed;
+  }
+  if (trimmed.toLowerCase() === 'transparent') {
+    return 'none';
+  }
   if (
     !trimmed ||
     trimmed === 'none' ||
@@ -2191,6 +2539,35 @@ function normalizeColorValue(val: string): string {
     }
   }
   return trimmed;
+}
+
+// url(#patternId) や url(#gradientId) から代表色を抽出して単色 HEX に変換
+function resolvePaintUrl(root: Element, paintVal: string, fallback = '#F8FAFC'): string {
+  const match = paintVal.match(/^url\(\s*['"]?#([^'")]+)['"]?\s*\)$/i);
+  if (!match) return paintVal;
+  const targetId = match[1];
+  const refEl = Array.from(root.querySelectorAll('[id]')).find(
+    el => el.getAttribute('id') === targetId
+  );
+  if (!refEl) return fallback;
+
+  // グラデーションなら最初の stop-color を採用
+  const stop = refEl.querySelector('stop[stop-color]');
+  if (stop) {
+    const sc = normalizeColorValue(stop.getAttribute('stop-color') ?? '');
+    if (sc && sc !== 'none' && !sc.startsWith('url(')) return sc;
+  }
+
+  // パターンなら最初の塗りつぶし図形（背景 rect など）の色を採用
+  const filledChild = Array.from(refEl.querySelectorAll('[fill]')).find(el => {
+    const f = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+    return f && f !== 'none' && f !== 'transparent' && !f.startsWith('url(');
+  });
+  if (filledChild) {
+    return normalizeColorValue(filledChild.getAttribute('fill') ?? fallback);
+  }
+
+  return fallback;
 }
 
 function applyCssDeclarations(el: Element, declarations: string, overwrite = false) {
@@ -2224,20 +2601,82 @@ export function inlineSvgStyles(
   const root = doc.documentElement;
   if (!root || root.localName !== 'svg') return rawSvg;
 
-  // 1. ネストされた内側 <svg> をルートへ統合（D2 出力対策）
-  const innerSvg = root.querySelector('svg');
-  if (innerSvg) {
-    const innerViewBox = innerSvg.getAttribute('viewBox');
-    const innerWidth = innerSvg.getAttribute('width');
-    const innerHeight = innerSvg.getAttribute('height');
+  // 1. D2 の外側ラッパー <svg> と内側メイン <svg> の統合
+  const directInnerSvg = Array.from(root.children).find(el => el.localName === 'svg');
+  if (directInnerSvg) {
+    const innerViewBox = directInnerSvg.getAttribute('viewBox');
+    const innerWidth = directInnerSvg.getAttribute('width');
+    const innerHeight = directInnerSvg.getAttribute('height');
     if (innerViewBox) root.setAttribute('viewBox', innerViewBox);
     if (innerWidth) root.setAttribute('width', innerWidth);
     if (innerHeight) root.setAttribute('height', innerHeight);
 
-    const children = Array.from(innerSvg.childNodes);
-    innerSvg.replaceWith(...children);
+    const children = Array.from(directInnerSvg.childNodes);
+    directInnerSvg.replaceWith(...children);
   }
 
+  // 1.5. アイコン等でさらにネストされた内側 <svg> をすべて <g transform="..."> に変換して展開
+  let nestedSvgs = Array.from(root.querySelectorAll('svg'));
+  while (nestedSvgs.length > 0) {
+    for (const inner of nestedSvgs) {
+      const x = parseFloat(inner.getAttribute('x') ?? '0') || 0;
+      const y = parseFloat(inner.getAttribute('y') ?? '0') || 0;
+      const w = parseFloat(inner.getAttribute('width') ?? '0') || 0;
+      const h = parseFloat(inner.getAttribute('height') ?? '0') || 0;
+      const vbRaw = inner.getAttribute('viewBox');
+
+      const transforms: string[] = [];
+      if (x !== 0 || y !== 0) {
+        transforms.push(`translate(${x} ${y})`);
+      }
+
+      if (vbRaw) {
+        const parts = vbRaw
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        if (parts.length === 4 && parts.every(Number.isFinite)) {
+          const [vbX, vbY, vbW, vbH] = parts;
+          if (w > 0 && h > 0 && vbW > 0 && vbH > 0) {
+            const scale = Math.min(w / vbW, h / vbH);
+            const offsetX = (w - vbW * scale) / 2;
+            const offsetY = (h - vbH * scale) / 2;
+            if (offsetX !== 0 || offsetY !== 0) {
+              transforms.push(`translate(${offsetX} ${offsetY})`);
+            }
+            if (scale !== 1) {
+              transforms.push(`scale(${scale})`);
+            }
+          }
+          if (vbX !== 0 || vbY !== 0) {
+            transforms.push(`translate(${-vbX} ${-vbY})`);
+          }
+        }
+      }
+
+      const g = doc.createElementNS(SVG_NS, 'g');
+      if (transforms.length) {
+        g.setAttribute('transform', transforms.join(' '));
+      }
+      for (const prop of PRESENTATION_PROPS) {
+        if (inner.hasAttribute(prop)) {
+          g.setAttribute(prop, inner.getAttribute(prop)!);
+        }
+      }
+      if (inner.hasAttribute('style')) {
+        g.setAttribute('style', inner.getAttribute('style')!);
+      }
+
+      g.append(...Array.from(inner.childNodes));
+      inner.replaceWith(g);
+    }
+    nestedSvgs = Array.from(root.querySelectorAll('svg'));
+  }
+
+  // 1.8. D2 のパターン装飾専用オーバーレイ（.dots-overlay）は単色化すると背景を覆い隠すため除去
+  for (const overlay of Array.from(root.querySelectorAll('.dots-overlay'))) {
+    overlay.remove();
+  }
   // 2. <style> ブロックのルールを各要素のプレゼンテーション属性へ展開
   const styleElements = Array.from(root.querySelectorAll('style'));
   if (styleElements.length) {
@@ -2274,19 +2713,52 @@ export function inlineSvgStyles(
     el.removeAttribute('style');
   }
 
-  // 3.5. 属性として直接指定された fill / stroke のカラーネーム（brown 等）を HEX へ正規化
+  // 3.5. fill / stroke のカラーネーム正規化 ＆ url(#pattern/gradient) の単色置換
   for (const el of Array.from(root.querySelectorAll('[fill], [stroke]'))) {
     if (el.hasAttribute('fill')) {
-      el.setAttribute('fill', normalizeColorValue(el.getAttribute('fill') ?? ''));
+      let fillVal = normalizeColorValue(el.getAttribute('fill') ?? '');
+      if (fillVal.startsWith('url(')) {
+        fillVal = resolvePaintUrl(root, fillVal, '#F8FAFC');
+      }
+      el.setAttribute('fill', fillVal);
     }
     if (el.hasAttribute('stroke')) {
-      el.setAttribute('stroke', normalizeColorValue(el.getAttribute('stroke') ?? ''));
+      let strokeVal = normalizeColorValue(el.getAttribute('stroke') ?? '');
+      if (strokeVal.startsWith('url(')) {
+        strokeVal = resolvePaintUrl(root, strokeVal, '#64748B');
+      }
+      el.setAttribute('stroke', strokeVal);
     }
   }
 
-  // 4. <mask> / <clipPath> 要素と参照属性を除去（非対応要素対策）
-  for (const maskEl of Array.from(root.querySelectorAll('mask, clipPath'))) {
-    maskEl.remove();
+  // 3.6. <g> とルート <svg> のグループ opacity を配下のリーフ要素へ分配して除去
+  const groupContainers = [root, ...Array.from(root.querySelectorAll('g'))];
+  for (const container of groupContainers) {
+    if (!container.hasAttribute('opacity')) continue;
+    const rawOp = parseFloat(container.getAttribute('opacity') ?? '1');
+    container.removeAttribute('opacity');
+    if (!Number.isFinite(rawOp) || rawOp >= 1) continue;
+    const clampedOp = Math.max(0, rawOp);
+
+    for (const leaf of Array.from(
+      container.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon, text')
+    )) {
+      const curFillOp = parseFloat(leaf.getAttribute('fill-opacity') ?? '1');
+      const curStrokeOp = parseFloat(leaf.getAttribute('stroke-opacity') ?? '1');
+      if (Number.isFinite(curFillOp)) {
+        leaf.setAttribute('fill-opacity', String(Number((curFillOp * clampedOp).toFixed(4))));
+      }
+      if (Number.isFinite(curStrokeOp)) {
+        leaf.setAttribute('stroke-opacity', String(Number((curStrokeOp * clampedOp).toFixed(4))));
+      }
+    }
+  }
+
+  // 4. <mask> / <clipPath> / <pattern> / <linearGradient> / <radialGradient> 要素と参照属性を除去
+  for (const unsupportedEl of Array.from(
+    root.querySelectorAll('mask, clipPath, pattern, linearGradient, radialGradient')
+  )) {
+    unsupportedEl.remove();
   }
   for (const maskedEl of Array.from(root.querySelectorAll('[mask], [clip-path]'))) {
     maskedEl.removeAttribute('mask');
@@ -2312,7 +2784,6 @@ export function inlineSvgStyles(
 
     const tspans = Array.from(textEl.querySelectorAll('tspan'));
     if (!tspans.length) {
-      // tspan 以外の子要素はプレーンテキスト化
       textEl.textContent = textEl.textContent ?? '';
       continue;
     }
@@ -2349,7 +2820,6 @@ export function inlineSvgStyles(
       clone.setAttribute('y', String(curY));
       clone.textContent = content;
 
-      // tspan 固有のスタイル属性があれば引き継ぐ
       for (const prop of PRESENTATION_PROPS) {
         if (tspan.hasAttribute(prop)) {
           clone.setAttribute(prop, tspan.getAttribute(prop)!);
@@ -2386,9 +2856,13 @@ export function inlineSvgStyles(
     textEl.setAttribute('font-family', resolved);
   }
 
-  // 7. class 属性をクリーンアップ
-  for (const el of Array.from(root.querySelectorAll('[class]'))) {
-    el.removeAttribute('class');
+  // 7. ホワイトリスト外の非対応属性（class, pointer-events, shape-rendering, data-* 等）を一括削除
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    for (const attr of Array.from(el.attributes)) {
+      if (!ALLOWED_ATTRS.has(attr.name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
   }
 
   return new XMLSerializer().serializeToString(root);
@@ -2424,7 +2898,8 @@ render(() => <App />, root);
 
 ```ts:./src/state/editorStore.ts
 
-import { createSignal, createMemo } from "solid-js";
+import { createSignal, createMemo, createEffect } from "solid-js";
+
 import JSZip from "jszip";
 import { create } from "fontkit";
 import {
@@ -2453,6 +2928,8 @@ export interface LoadedFontSpec {
   style: "normal" | "italic";
 }
 
+
+
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
   <rect id="accent-bar" x="60" y="60" width="12" height="420" fill="#2563EB"/>
@@ -2460,6 +2937,7 @@ const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height=
 </svg>`;
 
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
+const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 
 export function createEditorStore() {
   const [doc, setDoc] = createSignal<any>(null);
@@ -2474,6 +2952,34 @@ export function createEditorStore() {
   } | null>(null);
   const [zoom, setZoom] = createSignal<string>("fit");
   const [activeExample, setActiveExample] = createSignal<string | null>(null);
+
+
+  const getInitialTheme = (): "light" | "dark" => {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  };
+
+  const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
+
+  // Solid 2.0 の createEffect(compute, effect) で DOM 属性と localStorage を同期
+  createEffect(
+    () => theme(),
+    (current) => {
+      document.documentElement.dataset.theme = current;
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, current);
+      } catch {
+        // ignore
+      }
+    }
+  );
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
   const preloadBundledFonts = async () => {
     //const urls = [nanumGothicUrl, abelRegularUrl, notoSansJpUrl];
@@ -2938,6 +3444,8 @@ export function createEditorStore() {
     svgPreview,
     docName,
     activeExample,
+    theme,
+    toggleTheme,
     fonts,
     selectedIds,
     selectedNodes,
@@ -3002,7 +3510,9 @@ export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
   src: local("Apple SD Gothic Neo");
   font-display: swap;
 }
+
 :root {
+  color-scheme: light;
   font-family:
     Inter,
     StudioFallback,
@@ -3011,17 +3521,57 @@ export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #272c32;
-  background: #f6f6f4;
+  /* Lightモード：黄色み・緑みを抑えたニュートラルなグレー基調 */
+  --bg: #e4e7eb;
+  --panel: #eef0f3;
+  --panel-sub: #e6e9ed;
+  --input-bg: #f8f9fb;
+  --input-readonly: #dfe3e8;
+  --workspace-bg: #d9dde2;
+  --workspace-dot: #8d95a066;
+  --hover-bg: #dfe3e8;
+  --text: #1e232a;
+  --text-sub: #474f59;
+  --muted: #69727d;
+  --line: #cfd4dc;
+  --line-strong: #bfc6d0;
+  --accent: #e76f51;
+  --accent-light: #fae6de;
+  --accent-border: #ecc3b2;
+  --accent-text: #a8442a;
+  --shadow: 0 12px 32px #1e263014;
+  --dropdown-shadow: 0 12px 32px #1e263028;
+
+  color: var(--text);
+  background: var(--bg);
   font-synthesis: none;
   font-size: 13px;
-  --accent: #e76f51;
-  --accent-light: #fff1eb;
-  --line: #e8e9e5;
-  --muted: #838990;
-  --panel: #fff;
-  --shadow: 0 12px 32px #25302e0b;
 }
+
+:root[data-theme="dark"] {
+ color-scheme: dark;
+  --bg: #141619;
+  --panel: #1c1f24;
+  --panel-sub: #23272e;
+  --input-bg: #252931;
+  --input-readonly: #1f2329;
+  --workspace-bg: #121417;
+  --workspace-dot: #ffffff14;
+  --hover-bg: #2a2f38;
+  --text: #e6e8ec;
+  --text-sub: #b0b6c0;
+  --muted: #878e99;
+  --line: #2d323b;
+  --line-strong: #383e49;
+  --accent: #e76f51;
+  --accent-light: #e76f5124;
+  --accent-border: #e76f5155;
+  --accent-text: #ff9b82;
+  --shadow: 0 12px 32px #00000045;
+  --dropdown-shadow: 0 12px 32px #00000066;
+}
+
+
 * {
   box-sizing: border-box;
 }
@@ -4146,6 +4696,123 @@ button:active:not(:disabled) {
 .header-sample-select:hover:not(:disabled) {
   background: #f5f5f2;
 }
+
+
+/* Theme-aware overrides */
+button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+.app-header,
+.editor-toolbar,
+.panel,
+.zoom-select {
+  background: var(--panel);
+  color: var(--text);
+}
+.button-outline,
+.header-sample-select {
+  background: var(--panel);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+summary.button-outline:hover {
+  background: var(--hover-bg);
+}
+
+.header-sample-select:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+.dropdown {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: var(--dropdown-shadow);
+}
+.layer-row[aria-pressed="true"] {
+  background: var(--accent-light) !important;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.workspace {
+  background: var(--workspace-bg);
+}
+.workspace:before {
+  background-image: radial-gradient(var(--workspace-dot) 0.7px, transparent 0.7px);
+}
+.toolbar-title,
+.zoom-select {
+  color: var(--text-sub);
+}
+.icon-button {
+  color: var(--text-sub);
+}
+.property-section h3 {
+  color: var(--text-sub);
+}
+.field > span {
+  color: var(--muted);
+}
+.field input:not([type="color"]):not([type="checkbox"]),
+.field select {
+  background: var(--input-bg);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.field input[readonly] {
+  background: var(--input-readonly) !important;
+  color: var(--muted) !important;
+}
+.delete-button {
+  background: var(--accent-light);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.delete-button:hover:not(:disabled) {
+  background: #e76f5138 !important;
+}
+.theme-toggle-button {
+  gap: 5px;
+  padding: 0 10px;
+}
+
+/* Scrollbar theme support */
+.layer-list,
+.properties-content,
+.canvas-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.layer-list::-webkit-scrollbar,
+.properties-content::-webkit-scrollbar,
+.canvas-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.layer-list::-webkit-scrollbar-track,
+.properties-content::-webkit-scrollbar-track,
+.canvas-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.layer-list::-webkit-scrollbar-thumb,
+.properties-content::-webkit-scrollbar-thumb,
+.canvas-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.layer-list::-webkit-scrollbar-thumb:hover,
+.properties-content::-webkit-scrollbar-thumb:hover,
+.canvas-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
 
 ```
 

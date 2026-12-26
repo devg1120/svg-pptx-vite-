@@ -81,6 +81,25 @@ export default function Toolbar(props: { store: EditorStore }) {
           </select>
 
         <div class="file-actions">
+
+          <button
+            type="button"
+            class="button button-outline theme-toggle-button"
+            title={
+              props.store.theme() === "dark"
+                ? "ライトモードに切り替え"
+                : "ダークモードに切り替え"
+            }
+            aria-label={
+              props.store.theme() === "dark"
+                ? "ライトモードに切り替え"
+                : "ダークモードに切り替え"
+            }
+            onClick={props.store.toggleTheme}
+          >
+            {props.store.theme() === "dark" ? "☀️ Light" : "🌙 Dark"}
+          </button>
+
           <button
             type="button"
             class="button button-outline"
@@ -100,7 +119,7 @@ export default function Toolbar(props: { store: EditorStore }) {
           </button>
 
           <details ref={exportDetails} class="export-menu">
-            <summary class="button button-primary">エクスポート ▾</summary>
+	    <summary class="button button-outline">エクスポート ▾</summary>
             <div class="dropdown">
               <button
                 type="button"

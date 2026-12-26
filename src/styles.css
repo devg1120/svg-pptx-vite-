@@ -3,7 +3,9 @@
   src: local("Apple SD Gothic Neo");
   font-display: swap;
 }
+
 :root {
+  color-scheme: light;
   font-family:
     Inter,
     StudioFallback,
@@ -12,17 +14,57 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #272c32;
-  background: #f6f6f4;
+  /* Lightモード：黄色み・緑みを抑えたニュートラルなグレー基調 */
+  --bg: #e4e7eb;
+  --panel: #eef0f3;
+  --panel-sub: #e6e9ed;
+  --input-bg: #f8f9fb;
+  --input-readonly: #dfe3e8;
+  --workspace-bg: #d9dde2;
+  --workspace-dot: #8d95a066;
+  --hover-bg: #dfe3e8;
+  --text: #1e232a;
+  --text-sub: #474f59;
+  --muted: #69727d;
+  --line: #cfd4dc;
+  --line-strong: #bfc6d0;
+  --accent: #e76f51;
+  --accent-light: #fae6de;
+  --accent-border: #ecc3b2;
+  --accent-text: #a8442a;
+  --shadow: 0 12px 32px #1e263014;
+  --dropdown-shadow: 0 12px 32px #1e263028;
+
+  color: var(--text);
+  background: var(--bg);
   font-synthesis: none;
   font-size: 13px;
-  --accent: #e76f51;
-  --accent-light: #fff1eb;
-  --line: #e8e9e5;
-  --muted: #838990;
-  --panel: #fff;
-  --shadow: 0 12px 32px #25302e0b;
 }
+
+:root[data-theme="dark"] {
+ color-scheme: dark;
+  --bg: #141619;
+  --panel: #1c1f24;
+  --panel-sub: #23272e;
+  --input-bg: #252931;
+  --input-readonly: #1f2329;
+  --workspace-bg: #121417;
+  --workspace-dot: #ffffff14;
+  --hover-bg: #2a2f38;
+  --text: #e6e8ec;
+  --text-sub: #b0b6c0;
+  --muted: #878e99;
+  --line: #2d323b;
+  --line-strong: #383e49;
+  --accent: #e76f51;
+  --accent-light: #e76f5124;
+  --accent-border: #e76f5155;
+  --accent-text: #ff9b82;
+  --shadow: 0 12px 32px #00000045;
+  --dropdown-shadow: 0 12px 32px #00000066;
+}
+
+
 * {
   box-sizing: border-box;
 }
@@ -1147,3 +1189,120 @@ button:active:not(:disabled) {
 .header-sample-select:hover:not(:disabled) {
   background: #f5f5f2;
 }
+
+
+/* Theme-aware overrides */
+button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+.app-header,
+.editor-toolbar,
+.panel,
+.zoom-select {
+  background: var(--panel);
+  color: var(--text);
+}
+.button-outline,
+.header-sample-select {
+  background: var(--panel);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+summary.button-outline:hover {
+  background: var(--hover-bg);
+}
+
+.header-sample-select:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+.dropdown {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: var(--dropdown-shadow);
+}
+.layer-row[aria-pressed="true"] {
+  background: var(--accent-light) !important;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.workspace {
+  background: var(--workspace-bg);
+}
+.workspace:before {
+  background-image: radial-gradient(var(--workspace-dot) 0.7px, transparent 0.7px);
+}
+.toolbar-title,
+.zoom-select {
+  color: var(--text-sub);
+}
+.icon-button {
+  color: var(--text-sub);
+}
+.property-section h3 {
+  color: var(--text-sub);
+}
+.field > span {
+  color: var(--muted);
+}
+.field input:not([type="color"]):not([type="checkbox"]),
+.field select {
+  background: var(--input-bg);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.field input[readonly] {
+  background: var(--input-readonly) !important;
+  color: var(--muted) !important;
+}
+.delete-button {
+  background: var(--accent-light);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.delete-button:hover:not(:disabled) {
+  background: #e76f5138 !important;
+}
+.theme-toggle-button {
+  gap: 5px;
+  padding: 0 10px;
+}
+
+/* Scrollbar theme support */
+.layer-list,
+.properties-content,
+.canvas-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.layer-list::-webkit-scrollbar,
+.properties-content::-webkit-scrollbar,
+.canvas-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.layer-list::-webkit-scrollbar-track,
+.properties-content::-webkit-scrollbar-track,
+.canvas-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.layer-list::-webkit-scrollbar-thumb,
+.properties-content::-webkit-scrollbar-thumb,
+.canvas-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.layer-list::-webkit-scrollbar-thumb:hover,
+.properties-content::-webkit-scrollbar-thumb:hover,
+.canvas-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+

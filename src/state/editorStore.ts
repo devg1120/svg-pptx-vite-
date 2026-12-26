@@ -1,4 +1,5 @@
-import { createSignal, createMemo } from "solid-js";
+import { createSignal, createMemo, createEffect } from "solid-js";
+
 import JSZip from "jszip";
 import { create } from "fontkit";
 import {
@@ -27,6 +28,8 @@ export interface LoadedFontSpec {
   style: "normal" | "italic";
 }
 
+
+
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
   <rect id="accent-bar" x="60" y="60" width="12" height="420" fill="#2563EB"/>
@@ -34,6 +37,7 @@ const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height=
 </svg>`;
 
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
+const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 
 export function createEditorStore() {
   const [doc, setDoc] = createSignal<any>(null);
@@ -48,6 +52,34 @@ export function createEditorStore() {
   } | null>(null);
   const [zoom, setZoom] = createSignal<string>("fit");
   const [activeExample, setActiveExample] = createSignal<string | null>(null);
+
+
+  const getInitialTheme = (): "light" | "dark" => {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  };
+
+  const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
+
+  // Solid 2.0 の createEffect(compute, effect) で DOM 属性と localStorage を同期
+  createEffect(
+    () => theme(),
+    (current) => {
+      document.documentElement.dataset.theme = current;
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, current);
+      } catch {
+        // ignore
+      }
+    }
+  );
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
   const preloadBundledFonts = async () => {
     //const urls = [nanumGothicUrl, abelRegularUrl, notoSansJpUrl];
@@ -512,6 +544,8 @@ export function createEditorStore() {
     svgPreview,
     docName,
     activeExample,
+    theme,
+    toggleTheme,
     fonts,
     selectedIds,
     selectedNodes,
