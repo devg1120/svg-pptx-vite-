@@ -186,6 +186,9 @@ export default function Canvas(props: { store: EditorStore }) {
       svgRoot.setAttribute("height", "100%");
       svgRoot.setAttribute("class", "scene-projection");
 
+      const defs = document.createElementNS(SVG_NS, "defs");
+      svgRoot.append(defs);
+
       elementMap.clear();
 
       for (const node of scene.nodes) {
@@ -216,8 +219,37 @@ export default function Canvas(props: { store: EditorStore }) {
               path.setAttribute("stroke-dasharray", node.stroke.dash.join(" "));
             }
           }
+
+          if (node.shadow) {
+            const filterId = `shadow-${node.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+            const filter = document.createElementNS(SVG_NS, "filter");
+            filter.setAttribute("id", filterId);
+            filter.setAttribute("x", "-30%");
+            filter.setAttribute("y", "-30%");
+            filter.setAttribute("width", "160%");
+            filter.setAttribute("height", "160%");
+
+            const rad = ((node.shadow.angle ?? 45) * Math.PI) / 180;
+            const dx = Math.cos(rad) * node.shadow.distance;
+            const dy = Math.sin(rad) * node.shadow.distance;
+
+            const feDrop = document.createElementNS(SVG_NS, "feDropShadow");
+            feDrop.setAttribute("dx", String(Number(dx.toFixed(2))));
+            feDrop.setAttribute("dy", String(Number(dy.toFixed(2))));
+            feDrop.setAttribute("stdDeviation", String(Number((node.shadow.blur / 2).toFixed(2))));
+            feDrop.setAttribute("flood-color", `#${node.shadow.color}`);
+            feDrop.setAttribute("flood-opacity", String(node.shadow.opacity));
+
+            filter.append(feDrop);
+            defs.append(filter);
+            path.setAttribute("filter", `url(#${filterId})`);
+          }
+
           svgRoot.append(path);
           elementMap.set(node.id, path);
+
+
+
         } else if (node.kind === "text") {
           const text = document.createElementNS(SVG_NS, "text");
           text.setAttribute("data-object-id", node.id);

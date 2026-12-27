@@ -336,6 +336,17 @@ function transform(bounds, scale) {
 function nonvisual(node, id, text = false) {
   return `<p:nvSpPr><p:cNvPr id="${id}" name="${escape(node.id)}"/><p:cNvSpPr${text ? ' txBox="1"' : ""}/><p:nvPr/></p:nvSpPr>`;
 }
+
+function shadowEffect(shadow, scale) {
+  if (!shadow) return "";
+  const blurRad = rounded(shadow.blur * scale);
+  const dist = rounded(shadow.distance * scale);
+  // DrawingML の角度は 1度 = 60,000 単位（右が 0°、下が 90°）
+  const dir = Math.round(((shadow.angle ?? 45) % 360) * 60000);
+  const alphaVal = Math.round(shadow.opacity * 100000);
+  return `<a:effectLst><a:outerShdw blurRad="${blurRad}" dist="${dist}" dir="${dir}" algn="tl" rotWithShape="0"><a:srgbClr val="${shadow.color.toUpperCase()}"><a:alpha val="${alphaVal}"/></a:srgbClr></a:outerShdw></a:effectLst>`;
+}
+
 function pathShape(node, id, scale) {
   const bounds = pathBounds(node.commands),
     box = transform(bounds, scale);
@@ -352,7 +363,10 @@ function pathShape(node, id, scale) {
       return `<a:${tag}>${points}</a:${tag}>`;
     })
     .join("");
-  return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}</p:spPr></p:sp>`;
+  //return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}</p:spPr></p:sp>`;
+
+  return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}${shadowEffect(node.shadow, scale)}</p:spPr></p:sp>`;
+
 }
 function textShape(node, id, scale, physicalScale = scale) {
   const shift =

@@ -23,6 +23,7 @@ const METRICS = [
 ];
 const PAINT = ["color", "opacity"];
 const STROKE = [...PAINT, "width", "linecap", "linejoin", "miterlimit", "dash"];
+const SHADOW = [...PAINT, "blur", "distance", "angle"];
 const TEXT_CHANGES = [
   "text",
   "fontSize",
@@ -32,6 +33,8 @@ const TEXT_CHANGES = [
   "anchor",
 ];
 const SNAPSHOT = ["sourceSvg", "sourceSha256", "scene"];
+
+
 
 const encoder = new TextEncoder();
 const byteLength = (str) => encoder.encode(str).byteLength;
@@ -259,6 +262,17 @@ function paint(value, name, stroke = false) {
   }
 }
 
+function shadow(value, name) {
+  if (value === null || value === undefined) return;
+  object(value, name, SHADOW);
+  if (typeof value.color !== "string" || !/^[0-9a-fA-F]{6}$/.test(value.color))
+    fail(`${name}.color must contain six hexadecimal digits.`);
+  number(value.opacity, `${name}.opacity`, 0, 1);
+  number(value.blur, `${name}.blur`, 0, 100);
+  number(value.distance, `${name}.distance`, 0, 200);
+  number(value.angle, `${name}.angle`, 0, 360);
+}
+
 function textFields(value, partial = false) {
   const has = (key) => !partial || Object.hasOwn(value, key);
   if (has("text")) {
@@ -326,6 +340,7 @@ function sceneCheck(scene, registry, options, refresh = false) {
     coordinates = 0;
   for (const node of scene.nodes) {
     const text = node?.kind === "text";
+/*
     const required = text
       ? [
           "kind",
@@ -348,6 +363,30 @@ function sceneCheck(scene, registry, options, refresh = false) {
         : required,
       required,
     );
+*/
+    const baseFields = text
+      ? [
+          "kind",
+          "id",
+          ...TEXT_CHANGES,
+          "x",
+          "y",
+          "width",
+          "ascent",
+          "descent",
+          "fontId",
+          "fill",
+        ]
+      : ["kind", "id", "commands", "fill", "stroke"];
+    object(
+      node,
+      "node",
+      text
+        ? [...baseFields, ...METRICS.filter((key) => !baseFields.includes(key))]
+        : [...baseFields, "shadow"],
+      baseFields,
+    );
+
     enumValue(node.kind, ["path", "text"], "node.kind");
     string(node.id, "node.id", 1024);
     if (/\s/u.test(node.id))
@@ -378,6 +417,10 @@ function sceneCheck(scene, registry, options, refresh = false) {
           "INVALID_DOCUMENT",
           `${node.id}: path commands must begin with M.`,
         );
+      if (Object.hasOwn(node, "shadow")) {
+        shadow(node.shadow, `${node.id}.shadow`);
+      }
+
       for (const command of node.commands) {
         if (
           !Array.isArray(command) ||
@@ -590,7 +633,7 @@ function operationsCheck(operations) {
       object(
         operation.changes,
         "changes",
-        [...TEXT_CHANGES, "fill", "stroke"],
+       [...TEXT_CHANGES, "fill", "stroke", "shadow"],
         [],
       );
       if (!Object.keys(operation.changes).length)
@@ -603,6 +646,8 @@ function operationsCheck(operations) {
         paint(operation.changes.fill, "changes.fill");
       if (Object.hasOwn(operation.changes, "stroke"))
         paint(operation.changes.stroke, "changes.stroke", true);
+      if (Object.hasOwn(operation.changes, "shadow"))
+        shadow(operation.changes.shadow, "changes.shadow");
     }
   }
 }
@@ -849,8 +894,13 @@ export async function applyEditorEdits(value, request, options = {}) {
             "UNSUPPORTED_TEXT_STROKE",
             "Native editable text does not support stroke changes.",
           );
+        if (node.kind === "text" && Object.hasOwn(operation.changes, "shadow"))
+          fail(
+            "UNSUPPORTED_TEXT_SHADOW",
+            "Native editable text does not support shape shadow changes.",
+          );
         Object.assign(node, cloneJson(operation.changes));
-        for (const key of ["fill", "stroke"])
+        for (const key of ["fill", "stroke", "shadow"])
           if (node[key]) node[key].color = node[key].color.toUpperCase();
         if (node.stroke?.dash?.length % 2)
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];

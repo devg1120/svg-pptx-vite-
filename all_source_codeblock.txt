@@ -438,6 +438,9 @@ export default function Canvas(props: { store: EditorStore }) {
       svgRoot.setAttribute("height", "100%");
       svgRoot.setAttribute("class", "scene-projection");
 
+      const defs = document.createElementNS(SVG_NS, "defs");
+      svgRoot.append(defs);
+
       elementMap.clear();
 
       for (const node of scene.nodes) {
@@ -468,8 +471,37 @@ export default function Canvas(props: { store: EditorStore }) {
               path.setAttribute("stroke-dasharray", node.stroke.dash.join(" "));
             }
           }
+
+          if (node.shadow) {
+            const filterId = `shadow-${node.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+            const filter = document.createElementNS(SVG_NS, "filter");
+            filter.setAttribute("id", filterId);
+            filter.setAttribute("x", "-30%");
+            filter.setAttribute("y", "-30%");
+            filter.setAttribute("width", "160%");
+            filter.setAttribute("height", "160%");
+
+            const rad = ((node.shadow.angle ?? 45) * Math.PI) / 180;
+            const dx = Math.cos(rad) * node.shadow.distance;
+            const dy = Math.sin(rad) * node.shadow.distance;
+
+            const feDrop = document.createElementNS(SVG_NS, "feDropShadow");
+            feDrop.setAttribute("dx", String(Number(dx.toFixed(2))));
+            feDrop.setAttribute("dy", String(Number(dy.toFixed(2))));
+            feDrop.setAttribute("stdDeviation", String(Number((node.shadow.blur / 2).toFixed(2))));
+            feDrop.setAttribute("flood-color", `#${node.shadow.color}`);
+            feDrop.setAttribute("flood-opacity", String(node.shadow.opacity));
+
+            filter.append(feDrop);
+            defs.append(filter);
+            path.setAttribute("filter", `url(#${filterId})`);
+          }
+
           svgRoot.append(path);
           elementMap.set(node.id, path);
+
+
+
         } else if (node.kind === "text") {
           const text = document.createElementNS(SVG_NS, "text");
           text.setAttribute("data-object-id", node.id);
@@ -829,6 +861,37 @@ export default function LayerPanel(props: { store: EditorStore }) {
 import { Show, For, createMemo } from "solid-js";
 import type { EditorStore } from "../state/editorStore";
 
+type DashPreset = "solid" | "dash" | "dot" | "dash-dot";
+
+function detectDashPreset(dash?: number[]): DashPreset {
+  if (!dash || dash.length === 0) return "solid";
+  if (dash.length >= 4) return "dash-dot";
+  if (dash[0] <= 2.5) return "dot";
+  return "dash";
+}
+
+function buildDashArray(
+  preset: DashPreset,
+  strokeWidth: number,
+): number[] | undefined {
+  const w = Math.max(1, strokeWidth);
+  switch (preset) {
+    case "solid":
+      return undefined;
+    case "dash":
+      return [Number((w * 4).toFixed(1)), Number((w * 3).toFixed(1))];
+    case "dot":
+      return [Number(w.toFixed(1)), Number((w * 2).toFixed(1))];
+    case "dash-dot":
+      return [
+        Number((w * 4).toFixed(1)),
+        Number((w * 2).toFixed(1)),
+        Number(w.toFixed(1)),
+        Number((w * 2).toFixed(1)),
+      ];
+  }
+}
+
 export default function PropertyPanel(props: { store: EditorStore }) {
   const selected = () => props.store.selectedNodes();
   const singleNode = createMemo(() =>
@@ -867,9 +930,10 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                       <input
                         type="text"
                         value={node().text}
-                        onChange={(e) =>
-                          updateSingle({ text: e.currentTarget.value })
-                        }
+                        onChange={(e) => {
+                          const val = e.currentTarget.value;
+                          if (val.trim()) updateSingle({ text: val });
+                        }}
                       />
                     </label>
                     <label class="field field-full">
@@ -900,11 +964,10 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                           step="any"
                           min="0.1"
                           value={node().fontSize}
-                          onChange={(e) =>
-                            updateSingle({
-                              fontSize: Number(e.currentTarget.value),
-                            })
-                          }
+                          onChange={(e) => {
+                            const v = Number(e.currentTarget.value);
+                            if (v > 0) updateSingle({ fontSize: v });
+                          }}
                         />
                       </label>
                       <label class="field">
@@ -925,12 +988,31 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 </Show>
 
                 <section class="property-section">
-                  <h3>塗り (Fill)</h3>
+                  <div class="paint-heading">
+                    <h3>塗り (Fill)</h3>
+                    <Show when={node().kind === "path"}>
+                      <label class="toggle-label">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(node().fill)}
+                          onChange={(e) =>
+                            updateSingle({
+                              fill: e.currentTarget.checked
+                                ? { color: "EFF6FF", opacity: 1 }
+                                : null,
+                            })
+                          }
+                        />
+                        <span>有効</span>
+                      </label>
+                    </Show>
+                  </div>
                   <Show when={node().fill}>
                     {(fill) => (
                       <div class="paint-row">
                         <input
                           type="color"
+                          class="paint-swatch"
                           value={`#${fill().color}`}
                           onChange={(e) =>
                             updateSingle({
@@ -948,54 +1030,289 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                           min="0"
                           max="100"
                           value={Math.round(fill().opacity * 100)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const op = Math.max(
+                              0,
+                              Math.min(100, Number(e.currentTarget.value) || 0),
+                            );
                             updateSingle({
-                              fill: {
-                                ...fill(),
-                                opacity: Number(e.currentTarget.value) / 100,
-                              },
-                            })
-                          }
+                              fill: { ...fill(), opacity: op / 100 },
+                            });
+                          }}
                         />
                         <span>%</span>
                       </div>
                     )}
                   </Show>
                 </section>
+                <Show when={node().kind === "path"}>
+                  <section class="property-section">
+                    <div class="paint-heading">
+                      <h3>枠線 (Stroke)</h3>
+                      <label class="toggle-label">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(node().stroke)}
+                          onChange={(e) =>
+                            updateSingle({
+                              stroke: e.currentTarget.checked
+                                ? {
+                                    color: "2563EB",
+                                    opacity: 1,
+                                    width: 2,
+                                    linecap: "round",
+                                    linejoin: "round",
+                                    miterlimit: 4,
+                                  }
+                                : null,
+                            })
+                          }
+                        />
+                        <span>有効</span>
+                      </label>
+                    </div>
+                    <Show when={node().stroke}>
+                      {(stroke) => (
+                        <>
+                          <div class="paint-row">
+                            <input
+                              type="color"
+                              class="paint-swatch"
+                              value={`#${stroke().color}`}
+                              onChange={(e) =>
+                                updateSingle({
+                                  stroke: {
+                                    ...stroke(),
+                                    color: e.currentTarget.value
+                                      .slice(1)
+                                      .toUpperCase(),
+                                  },
+                                })
+                              }
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={Math.round(stroke().opacity * 100)}
+                              onChange={(e) => {
+                                const op = Math.max(
+                                  0,
+                                  Math.min(
+                                    100,
+                                    Number(e.currentTarget.value) || 0,
+                                  ),
+                                );
+                                updateSingle({
+                                  stroke: { ...stroke(), opacity: op / 100 },
+                                });
+                              }}
+                            />
+                            <span>%</span>
+                          </div>
+                          <div class="property-grid">
+                            <label class="field">
+                              <span>太さ (px)</span>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                max="100"
+                                value={stroke().width}
+                                onChange={(e) => {
+                                  const w = Math.max(
+                                    0.5,
+                                    Number(e.currentTarget.value) || 1,
+                                  );
+                                  const preset = detectDashPreset(stroke().dash);
+                                  const nextStroke: any = {
+                                    ...stroke(),
+                                    width: w,
+                                  };
+                                  const dash = buildDashArray(preset, w);
+                                  if (dash) nextStroke.dash = dash;
+                                  else delete nextStroke.dash;
+                                  updateSingle({ stroke: nextStroke });
+                                }}
+                              />
+                            </label>
+                            <label class="field">
+                              <span>線種</span>
+                              <select
+                                value={detectDashPreset(stroke().dash)}
+                                onChange={(e) => {
+                                  const preset = e.currentTarget
+                                    .value as DashPreset;
+                                  const nextStroke: any = { ...stroke() };
+                                  const dash = buildDashArray(
+                                    preset,
+                                    stroke().width,
+                                  );
+                                  if (dash) nextStroke.dash = dash;
+                                  else delete nextStroke.dash;
+                                  updateSingle({ stroke: nextStroke });
+                                }}
+                              >
+                                <option value="solid">実線</option>
+                                <option value="dash">破線</option>
+                                <option value="dot">点線</option>
+                                <option value="dash-dot">一点鎖線</option>
+                              </select>
+                            </label>
+                          </div>
+                        </>
+                      )}
+                    </Show>
+                  </section>
+
+                  <section class="property-section">
+                    <div class="paint-heading">
+                      <h3>影 (Drop Shadow)</h3>
+                      <label class="toggle-label">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(node().shadow)}
+                          onChange={(e) =>
+                            updateSingle({
+                              shadow: e.currentTarget.checked
+                                ? {
+                                    color: "0F172A",
+                                    opacity: 0.22,
+                                    blur: 8,
+                                    distance: 4,
+                                    angle: 45,
+                                  }
+                                : null,
+                            })
+                          }
+                        />
+                        <span>有効</span>
+                      </label>
+                    </div>
+                    <Show when={node().shadow}>
+                      {(shadow) => (
+                        <>
+                          <div class="paint-row">
+                            <input
+                              type="color"
+                              class="paint-swatch"
+                              value={`#${shadow().color}`}
+                              onChange={(e) =>
+                                updateSingle({
+                                  shadow: {
+                                    ...shadow(),
+                                    color: e.currentTarget.value
+                                      .slice(1)
+                                      .toUpperCase(),
+                                  },
+                                })
+                              }
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={Math.round(shadow().opacity * 100)}
+                              onChange={(e) => {
+                                const op = Math.max(
+                                  0,
+                                  Math.min(
+                                    100,
+                                    Number(e.currentTarget.value) || 0,
+                                  ),
+                                );
+                                updateSingle({
+                                  shadow: { ...shadow(), opacity: op / 100 },
+                                });
+                              }}
+                            />
+                            <span>%</span>
+                          </div>
+                          <div class="property-grid">
+                            <label class="field">
+                              <span>ぼかし (px)</span>
+                              <input
+                                type="number"
+                                step="1"
+                                min="0"
+                                max="100"
+                                value={shadow().blur}
+                                onChange={(e) =>
+                                  updateSingle({
+                                    shadow: {
+                                      ...shadow(),
+                                      blur: Math.max(
+                                        0,
+                                        Number(e.currentTarget.value) || 0,
+                                      ),
+                                    },
+                                  })
+                                }
+                              />
+                            </label>
+                            <label class="field">
+                              <span>距離 (px)</span>
+                              <input
+                                type="number"
+                                step="1"
+                                min="0"
+                                max="200"
+                                value={shadow().distance}
+                                onChange={(e) =>
+                                  updateSingle({
+                                    shadow: {
+                                      ...shadow(),
+                                      distance: Math.max(
+                                        0,
+                                        Number(e.currentTarget.value) || 0,
+                                      ),
+                                    },
+                                  })
+                                }
+                              />
+                            </label>
+                          </div>
+                        </>
+                      )}
+                    </Show>
+                  </section>
+                </Show>
               </>
             )}
           </Show>
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
-            <div class="property-actions">
+            <div class="property-grid" style={{ "margin-bottom": "8px" }}>
               <button
                 type="button"
-                class="button"
-                onClick={() =>
-                  props.store.edit([
-                    {
-                      type: "reorder",
-                      ids: [...props.store.selectedIds()],
-                      placement: "front",
-                    },
-                  ])
-                }
+                class="button button-outline"
+                title="一番手前に移動"
+                onClick={() => props.store.moveLayerOrder("front")}
               >
                 最前面へ
               </button>
               <button
                 type="button"
-                class="button"
-                onClick={() =>
-                  props.store.edit([
-                    {
-                      type: "reorder",
-                      ids: [...props.store.selectedIds()],
-                      placement: "back",
-                    },
-                  ])
-                }
+                class="button button-outline"
+                title="1つ手前に移動"
+                onClick={() => props.store.moveLayerOrder("forward")}
+              >
+                1つ前面へ
+              </button>
+              <button
+                type="button"
+                class="button button-outline"
+                title="1つ奥に移動"
+                onClick={() => props.store.moveLayerOrder("backward")}
+              >
+                1つ背面へ
+              </button>
+              <button
+                type="button"
+                class="button button-outline"
+                title="一番奥に移動"
+                onClick={() => props.store.moveLayerOrder("back")}
               >
                 最背面へ
               </button>
@@ -1563,6 +1880,7 @@ const METRICS = [
 ];
 const PAINT = ["color", "opacity"];
 const STROKE = [...PAINT, "width", "linecap", "linejoin", "miterlimit", "dash"];
+const SHADOW = [...PAINT, "blur", "distance", "angle"];
 const TEXT_CHANGES = [
   "text",
   "fontSize",
@@ -1572,6 +1890,8 @@ const TEXT_CHANGES = [
   "anchor",
 ];
 const SNAPSHOT = ["sourceSvg", "sourceSha256", "scene"];
+
+
 
 const encoder = new TextEncoder();
 const byteLength = (str) => encoder.encode(str).byteLength;
@@ -1799,6 +2119,17 @@ function paint(value, name, stroke = false) {
   }
 }
 
+function shadow(value, name) {
+  if (value === null || value === undefined) return;
+  object(value, name, SHADOW);
+  if (typeof value.color !== "string" || !/^[0-9a-fA-F]{6}$/.test(value.color))
+    fail(`${name}.color must contain six hexadecimal digits.`);
+  number(value.opacity, `${name}.opacity`, 0, 1);
+  number(value.blur, `${name}.blur`, 0, 100);
+  number(value.distance, `${name}.distance`, 0, 200);
+  number(value.angle, `${name}.angle`, 0, 360);
+}
+
 function textFields(value, partial = false) {
   const has = (key) => !partial || Object.hasOwn(value, key);
   if (has("text")) {
@@ -1866,6 +2197,7 @@ function sceneCheck(scene, registry, options, refresh = false) {
     coordinates = 0;
   for (const node of scene.nodes) {
     const text = node?.kind === "text";
+/*
     const required = text
       ? [
           "kind",
@@ -1888,6 +2220,30 @@ function sceneCheck(scene, registry, options, refresh = false) {
         : required,
       required,
     );
+*/
+    const baseFields = text
+      ? [
+          "kind",
+          "id",
+          ...TEXT_CHANGES,
+          "x",
+          "y",
+          "width",
+          "ascent",
+          "descent",
+          "fontId",
+          "fill",
+        ]
+      : ["kind", "id", "commands", "fill", "stroke"];
+    object(
+      node,
+      "node",
+      text
+        ? [...baseFields, ...METRICS.filter((key) => !baseFields.includes(key))]
+        : [...baseFields, "shadow"],
+      baseFields,
+    );
+
     enumValue(node.kind, ["path", "text"], "node.kind");
     string(node.id, "node.id", 1024);
     if (/\s/u.test(node.id))
@@ -1918,6 +2274,10 @@ function sceneCheck(scene, registry, options, refresh = false) {
           "INVALID_DOCUMENT",
           `${node.id}: path commands must begin with M.`,
         );
+      if (Object.hasOwn(node, "shadow")) {
+        shadow(node.shadow, `${node.id}.shadow`);
+      }
+
       for (const command of node.commands) {
         if (
           !Array.isArray(command) ||
@@ -2143,6 +2503,8 @@ function operationsCheck(operations) {
         paint(operation.changes.fill, "changes.fill");
       if (Object.hasOwn(operation.changes, "stroke"))
         paint(operation.changes.stroke, "changes.stroke", true);
+      if (Object.hasOwn(operation.changes, "shadow"))
+        shadow(operation.changes.shadow, "changes.shadow");
     }
   }
 }
@@ -2389,8 +2751,13 @@ export async function applyEditorEdits(value, request, options = {}) {
             "UNSUPPORTED_TEXT_STROKE",
             "Native editable text does not support stroke changes.",
           );
+        if (node.kind === "text" && Object.hasOwn(operation.changes, "shadow"))
+          fail(
+            "UNSUPPORTED_TEXT_SHADOW",
+            "Native editable text does not support shape shadow changes.",
+          );
         Object.assign(node, cloneJson(operation.changes));
-        for (const key of ["fill", "stroke"])
+        for (const key of ["fill", "stroke", "shadow"])
           if (node[key]) node[key].color = node[key].color.toUpperCase();
         if (node.stroke?.dash?.length % 2)
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];
@@ -5666,6 +6033,17 @@ function transform(bounds, scale) {
 function nonvisual(node, id, text = false) {
   return `<p:nvSpPr><p:cNvPr id="${id}" name="${escape(node.id)}"/><p:cNvSpPr${text ? ' txBox="1"' : ""}/><p:nvPr/></p:nvSpPr>`;
 }
+
+function shadowEffect(shadow, scale) {
+  if (!shadow) return "";
+  const blurRad = rounded(shadow.blur * scale);
+  const dist = rounded(shadow.distance * scale);
+  // DrawingML の角度は 1度 = 60,000 単位（右が 0°、下が 90°）
+  const dir = Math.round(((shadow.angle ?? 45) % 360) * 60000);
+  const alphaVal = Math.round(shadow.opacity * 100000);
+  return `<a:effectLst><a:outerShdw blurRad="${blurRad}" dist="${dist}" dir="${dir}" algn="tl" rotWithShape="0"><a:srgbClr val="${shadow.color.toUpperCase()}"><a:alpha val="${alphaVal}"/></a:srgbClr></a:outerShdw></a:effectLst>`;
+}
+
 function pathShape(node, id, scale) {
   const bounds = pathBounds(node.commands),
     box = transform(bounds, scale);
@@ -5682,7 +6060,10 @@ function pathShape(node, id, scale) {
       return `<a:${tag}>${points}</a:${tag}>`;
     })
     .join("");
-  return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}</p:spPr></p:sp>`;
+  //return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}</p:spPr></p:sp>`;
+
+  return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}${shadowEffect(node.shadow, scale)}</p:spPr></p:sp>`;
+
 }
 function textShape(node, id, scale, physicalScale = scale) {
   const shift =
@@ -6798,6 +7179,51 @@ export function createEditorStore() {
     }
   };
 
+  // 図形の重なり順序を変更する（最前面 / 1つ前面 / 1つ背面 / 最背面）
+  const moveLayerOrder = async (
+    direction: "front" | "forward" | "backward" | "back",
+    targetIds?: string[],
+  ) => {
+    const ids = targetIds ?? [...selectedIds()];
+    if (!ids.length || busy()) return;
+
+    if (direction === "front" || direction === "back") {
+      await edit([{ type: "reorder", ids, placement: direction }]);
+      return;
+    }
+
+    const currentNodes = nodes();
+    const idSet = new Set(ids);
+    const nextOrder = [...currentNodes];
+
+    if (direction === "forward") {
+      // 配列の後ろ側（画面の前面側）へ 1 つずつ移動
+      for (let i = nextOrder.length - 2; i >= 0; i--) {
+        if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i + 1].id)) {
+          [nextOrder[i], nextOrder[i + 1]] = [nextOrder[i + 1], nextOrder[i]];
+        }
+      }
+    } else if (direction === "backward") {
+      // 配列の前側（画面の背面側）へ 1 つずつ移動
+      for (let i = 1; i < nextOrder.length; i++) {
+        if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i - 1].id)) {
+          [nextOrder[i], nextOrder[i - 1]] = [nextOrder[i - 1], nextOrder[i]];
+        }
+      }
+    }
+
+    // すでに最前面/最背面で順序が変わらない場合はスキップ
+    if (nextOrder.every((n, idx) => n.id === currentNodes[idx].id)) return;
+
+    // 変更後の並び順を前から順に reorder("front") で確定（1回の Undo 履歴にまとめる）
+    const operations = nextOrder.map((n) => ({
+      type: "reorder",
+      ids: [n.id],
+      placement: "front",
+    }));
+    await edit(operations);
+  };
+
 
   return {
     doc,
@@ -6827,6 +7253,7 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    moveLayerOrder,
     addFontFile,
     exportArtifact,
     selectObject,
