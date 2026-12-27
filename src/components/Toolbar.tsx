@@ -447,6 +447,138 @@ export default function Toolbar(props: { store: EditorStore }) {
                     </svg>
                   ),
                 },
+                {
+                  kind: "ellipse",
+                  title: "楕円を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <ellipse
+                        cx="8"
+                        cy="8"
+                        rx="6"
+                        ry="4"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "triangle",
+                  title: "三角形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2.5 14,13 2,13"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "parallelogram",
+                  title: "平行四辺形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="4.5,3.5 14,3.5 11.5,12.5 2,12.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "hexagon",
+                  title: "六角形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="5,2.5 11,2.5 14,8 11,13.5 5,13.5 2,8"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "cylinder",
+                  title: "円柱（データベース）を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <ellipse
+                        cx="8"
+                        cy="4"
+                        rx="4.8"
+                        ry="1.8"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        fill="none"
+                      />
+                      <path
+                        d="M3.2 4v8c0 1 2.1 1.8 4.8 1.8s4.8-.8 4.8-1.8V4"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "star",
+                  title: "星形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2 9.8,5.8 14,6.3 10.9,9.2 11.7,13.4 8,11.4 4.3,13.4 5.1,9.2 2,6.3 6.2,5.8"
+                        stroke="currentColor"
+                        stroke-width="1.3"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "brace",
+                  title: "ブレース括弧を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M6.5 2.5C8 2.5 8 3.8 8 5.2v1.6C8 7.6 8.8 8 9.8 8 8.8 8 8 8.4 8 9.2v1.6c0 1.4 0 2.7-1.5 2.7"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "elbow-arrow",
+                  title: "カギ線矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 4.5H8v7h5.2M10.5 9l3 2.5-3 2.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+
               ] as { kind: AddShapeKind; title: string; svg: any }[]
             ).map((item) => (
               <button

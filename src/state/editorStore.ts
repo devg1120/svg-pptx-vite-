@@ -97,12 +97,19 @@ export type AddShapeKind =
   | "rect"
   | "round-rect"
   | "circle"
-  | "diamond"
+  | "ellipse"
+  | "triangle"
+  | "parallelogram"
+  | "hexagon"
+  | "cylinder"
+  | "star"
   | "callout"
+  | "brace"
   | "line"
   | "arrow"
   | "double-arrow"
-  | "dashed-arrow";
+  | "dashed-arrow"
+  | "elbow-arrow";
 
 
 export function createEditorStore() {
@@ -795,6 +802,39 @@ export function createEditorStore() {
           label: "破線矢印",
           svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
+        ellipse: {
+          label: "楕円",
+          svg: `<ellipse id="${uid}" cx="${cx}" cy="${cy}" rx="85" ry="48" fill="#FDF2F8" fill-opacity="1" stroke="#DB2777" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        triangle: {
+          label: "三角形",
+          svg: `<polygon id="${uid}" points="${cx},${cy - 52} ${cx + 68},${cy + 48} ${cx - 68},${cy + 48}" fill="#F0FDF4" fill-opacity="1" stroke="#16A34A" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        parallelogram: {
+          label: "平行四辺形（入出力）",
+          svg: `<polygon id="${uid}" points="${cx - 65},${cy - 45} ${cx + 90},${cy - 45} ${cx + 65},${cy + 45} ${cx - 90},${cy + 45}" fill="#EEF2FF" fill-opacity="1" stroke="#4F46E5" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        hexagon: {
+          label: "六角形（準備・プロセス）",
+          svg: `<polygon id="${uid}" points="${cx - 58},${cy - 46} ${cx + 58},${cy - 46} ${cx + 88},${cy} ${cx + 58},${cy + 46} ${cx - 58},${cy + 46} ${cx - 88},${cy}" fill="#F5F3FF" fill-opacity="1" stroke="#7C3AED" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        cylinder: {
+          label: "円柱（データベース）",
+          svg: `<path id="${uid}" d="M ${cx - 52} ${cy - 42} A 52 16 0 0 1 ${cx + 52} ${cy - 42} V ${cy + 42} A 52 16 0 0 1 ${cx - 52} ${cy + 42} Z M ${cx - 52} ${cy - 42} A 52 16 0 0 0 ${cx + 52} ${cy - 42}" fill="#ECFEFF" fill-opacity="1" stroke="#0891B2" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        star: {
+          label: "星形",
+          svg: `<polygon id="${uid}" points="${cx},${cy - 54} ${cx + 16},${cy - 18} ${cx + 54},${cy - 14} ${cx + 25},${cy + 12} ${cx + 34},${cy + 50} ${cx},${cy + 30} ${cx - 34},${cy + 50} ${cx - 25},${cy + 12} ${cx - 54},${cy - 14} ${cx - 16},${cy - 18}" fill="#FEFCE8" fill-opacity="1" stroke="#EAB308" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        brace: {
+          label: "ブレース括弧（グループ化）",
+          svg: `<path id="${uid}" d="M ${cx - 12} ${cy - 65} C ${cx + 4} ${cy - 65} ${cx + 4} ${cy - 50} ${cx + 4} ${cy - 32} L ${cx + 4} ${cy - 12} C ${cx + 4} ${cy - 4} ${cx + 10} ${cy} ${cx + 18} ${cy} C ${cx + 10} ${cy} ${cx + 4} ${cy + 4} ${cx + 4} ${cy + 12} L ${cx + 4} ${cy + 32} C ${cx + 4} ${cy + 50} ${cx + 4} ${cy + 65} ${cx - 12} ${cy + 65}" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round"/>`,
+        },
+        "elbow-arrow": {
+          label: "カギ線矢印（クランク）",
+          svg: `<path id="${uid}" d="M ${cx - 80} ${cy - 35} H ${cx} V ${cy + 35} H ${cx + 68} M ${cx + 68} ${cy + 28} L ${cx + 80} ${cy + 35} L ${cx + 68} ${cy + 42} Z" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        },
+
       };
 
       const chosen = shapes[kind];

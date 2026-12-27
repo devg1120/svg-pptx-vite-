@@ -284,6 +284,7 @@ button:active:not(:disabled) {
   font-size: 10px;
   color: var(--muted);
 }
+/*
 .editor-toolbar {
   height: 33px;
   display: flex;
@@ -293,6 +294,20 @@ button:active:not(:disabled) {
   padding: 0 24px;
   flex-shrink: 0;
   background: #fff;
+}
+*/
+.editor-toolbar {
+  min-height: 33px;
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 24px;
+  gap: 6px;
+  flex-shrink: 0;
+  background: var(--panel);
 }
 .toolbar-group {
   display: flex;
@@ -1333,13 +1348,19 @@ summary.button-outline:hover {
   border-top-right-radius: 7px;
   border-bottom-right-radius: 7px;
 }
-
+/*
 .shape-icon-group {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-
+*/
+.shape-icon-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
 .shape-icon-button {
   width: 26px;
   height: 24px;
