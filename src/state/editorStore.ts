@@ -92,6 +92,19 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 
+export type AddShapeKind =
+  | "text"
+  | "rect"
+  | "round-rect"
+  | "circle"
+  | "diamond"
+  | "callout"
+  | "line"
+  | "arrow"
+  | "double-arrow"
+  | "dashed-arrow";
+
+
 export function createEditorStore() {
   const [doc, setDoc] = createSignal<any>(null);
   const [svgPreview, setSvgPreview] = createSignal<string>("");
