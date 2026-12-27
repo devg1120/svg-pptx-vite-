@@ -503,7 +503,7 @@ function authoredSvg(scene) {
       return `<text id="${escape(node.id)}" x="${node.x}" y="${node.y}" font-family="${escape(node.fontFamily)}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escape(node.text)}</text>`;
     })
     .join("\n");
-  return `<svg xmlns="http://w3.org" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}">\n${body}\n</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}">\n${body}\n</svg>\n`;
 }
 
 async function snapshot(scene) {

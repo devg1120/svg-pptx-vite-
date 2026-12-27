@@ -700,6 +700,63 @@ export function createEditorStore() {
     }
   };
 
+  // キャンバス中央に新規図形・テキストを追加する
+  const addObject = async (kind: "text" | "rect" | "arrow") => {
+    const current = doc();
+    if (!current || busy()) return;
+    setBusy(true);
+    try {
+      const w = current.scene?.width ?? 960;
+      const h = current.scene?.height ?? 540;
+      const cx = Math.round(w / 2);
+      const cy = Math.round(h / 2);
+      const uid = `${kind}-${Date.now().toString(36)}`;
+
+      let fragment = "";
+      if (kind === "text") {
+        const fontFamily = pickCompatibleFont("新規テキスト", "Noto Sans JP", 700);
+        fragment = `<text id="${uid}" x="${cx}" y="${cy}" font-family="${fontFamily}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`;
+      } else if (kind === "rect") {
+        const rw = 180;
+        const rh = 90;
+        const rx = cx - rw / 2;
+        const ry = cy - rh / 2;
+        fragment = `<rect id="${uid}" x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="10" fill="#EFF6FF" fill-opacity="1" stroke="#2563EB" stroke-opacity="1" stroke-width="2"/>`;
+      } else if (kind === "arrow") {
+        // 矢印（シャフト＋矢頭を1つの編集可能なパスとして生成）
+        const x1 = cx - 80;
+        const x2 = cx + 80;
+        const head = 12;
+        const d = `M ${x1} ${cy} L ${x2 - head} ${cy} M ${x2 - head} ${cy - 7} L ${x2} ${cy} L ${x2 - head} ${cy + 7} Z`;
+        fragment = `<path id="${uid}" d="${d}" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+
+      // 現在の正規化済み sourceSvg の閉じタグ </svg> の直前に挿入
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${fragment}\n</svg>\n`);
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions());
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      await syncExportAndSave(next);
+      setSelectedIds(new Set([uid]));
+      notify(
+        kind === "text"
+          ? "テキストを追加しました"
+          : kind === "rect"
+            ? "矩形を追加しました"
+            : "矢印を追加しました",
+      );
+    } catch (e: any) {
+      notify(e.message || "オブジェクトの追加に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return {
     doc,
     svgPreview,
@@ -726,6 +783,7 @@ export function createEditorStore() {
     loadExample,
     stepExample,
     resetSession,
+    addObject,
     addFontFile,
     exportArtifact,
     selectObject,

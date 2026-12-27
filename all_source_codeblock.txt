@@ -1084,11 +1084,30 @@ export default function Toolbar(props: { store: EditorStore }) {
           <button
             type="button"
             class="button button-outline"
+            title="保存済みセッションを消去して初期スライドに戻す"
+            disabled={props.store.busy()}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？",
+                )
+              ) {
+                props.store.resetSession();
+              }
+            }}
+          >
+            リセット
+          </button>
+
+          <button
+            type="button"
+            class="button button-outline"
             disabled={props.store.busy()}
             onClick={() => fontInput.click()}
           >
             フォント追加 ({props.store.fonts().length})
           </button>
+
 
           <details ref={exportDetails} class="export-menu">
             <summary class="button button-outline">エクスポート ▾</summary>
@@ -1190,7 +1209,41 @@ export default function Toolbar(props: { store: EditorStore }) {
           >
             ↷
           </button>
+
+
+          <span class="toolbar-divider" />
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="テキストを追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("text")}
+          >
+            ＋ テキスト
+          </button>
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="矩形（ボックス）を追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("rect")}
+          >
+            ＋ 矩形
+          </button>
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="矢印を追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("arrow")}
+          >
+            ＋ 矢印
+          </button>
+
         </div>
+
+
+
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
@@ -1198,20 +1251,6 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span class="toolbar-divider" />
           </Show>
 
-          {/*
-          <select
-            class="zoom-select"
-            aria-label="表示倍率"
-            value={props.store.zoom()}
-            onChange={(e) => props.store.setZoom(e.currentTarget.value)}
-          >
-            <option value="fit">画面に合わせる</option>
-            <option value="0.5">50%</option>
-            <option value="1">100%</option>
-            <option value="1.5">150%</option>
-            <option value="2">200%</option>
-          </select>
-*/}
           <select
             class="zoom-select"
             aria-label="表示倍率"
@@ -1753,7 +1792,7 @@ function authoredSvg(scene) {
       return `<text id="${escape(node.id)}" x="${node.x}" y="${node.y}" font-family="${escape(node.fontFamily)}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escape(node.text)}</text>`;
     })
     .join("\n");
-  return `<svg xmlns="http://w3.org" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}">\n${body}\n</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}">\n${body}\n</svg>\n`;
 }
 
 async function snapshot(scene) {
@@ -5711,12 +5750,65 @@ export interface LoadedFontSpec {
   weight: 400 | 700;
   style: "normal" | "italic";
 }
-
+/*
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
   <rect id="accent-bar" x="60" y="60" width="12" height="420" fill="#2563EB"/>
   <circle id="badge" cx="820" cy="140" r="36" fill="#DBEAFE" stroke="#2563EB" stroke-width="3"/>
 </svg>`;
+*/
+const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <!-- ヘッダーアクセント＆タイトル -->
+  <rect id="header-pill" x="64" y="48" width="136" height="26" rx="13" fill="#DBEAFE"/>
+  <text id="header-badge-text" x="132" y="65" font-family="Noto Sans JP" font-size="11" font-weight="700" text-anchor="middle" fill="#1D4ED8">SVG TO PPTX STUDIO</text>
+  <text id="slide-title" x="64" y="114" font-family="Noto Sans JP" font-size="28" font-weight="700" text-anchor="start" fill="#0F172A">ブラウザ完結の図解・スライド編集</text>
+  <text id="slide-subtitle" x="64" y="144" font-family="Noto Sans JP" font-size="14" font-weight="400" text-anchor="start" fill="#64748B">SVG図形とテキストをそのままPowerPointの編集可能なネイティブ要素へ変換します</text>
+
+  <!-- ステップ 1 カード -->
+  <rect id="card-1" x="64" y="186" width="252" height="270" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect id="card-1-top" x="64" y="186" width="252" height="6" rx="3" fill="#2563EB"/>
+  <circle id="step-1-circle" cx="106" cy="234" r="20" fill="#DBEAFE"/>
+  <text id="step-1-num" x="106" y="240" font-family="Noto Sans JP" font-size="15" font-weight="700" text-anchor="middle" fill="#1D4ED8">01</text>
+  <text id="step-1-title" x="86" y="286" font-family="Noto Sans JP" font-size="17" font-weight="700" text-anchor="start" fill="#1E293B">SVGを読み込む</text>
+  <text id="step-1-desc-1" x="86" y="316" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">D2・Figma・Draw.io等の</text>
+  <text id="step-1-desc-2" x="86" y="336" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">SVGファイルをドラッグ＆ドロップ</text>
+  <rect id="step-1-tag" x="86" y="404" width="96" height="26" rx="6" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text id="step-1-tag-text" x="134" y="421" font-family="Noto Sans JP" font-size="11" font-weight="700" text-anchor="middle" fill="#2563EB">自動スタイル展開</text>
+
+  <!-- 矢印 1 -> 2 -->
+  <line id="arrow-1-2" x1="326" y1="321" x2="346" y2="321" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+  <polygon id="arrow-1-2-head" points="344,315 353,321 344,327" fill="#94A3B8"/>
+
+  <!-- ステップ 2 カード -->
+  <rect id="card-2" x="354" y="186" width="252" height="270" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect id="card-2-top" x="354" y="186" width="252" height="6" rx="3" fill="#0D9488"/>
+  <circle id="step-2-circle" cx="396" cy="234" r="20" fill="#CCFBF1"/>
+  <text id="step-2-num" x="396" y="240" font-family="Noto Sans JP" font-size="15" font-weight="700" text-anchor="middle" fill="#0F766E">02</text>
+  <text id="step-2-title" x="376" y="286" font-family="Noto Sans JP" font-size="17" font-weight="700" text-anchor="start" fill="#1E293B">キャンバスで微調整</text>
+  <text id="step-2-desc-1" x="376" y="316" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">要素の移動・リサイズや</text>
+  <text id="step-2-desc-2" x="376" y="336" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">文言・配色の変更を即時反映</text>
+  <rect id="step-2-tag" x="376" y="404" width="96" height="26" rx="6" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
+  <text id="step-2-tag-text" x="424" y="421" font-family="Noto Sans JP" font-size="11" font-weight="700" text-anchor="middle" fill="#0D9488">Undo / Redo対応</text>
+
+  <!-- 矢印 2 -> 3 -->
+  <line id="arrow-2-3" x1="616" y1="321" x2="636" y2="321" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+  <polygon id="arrow-2-3-head" points="634,315 643,321 634,327" fill="#94A3B8"/>
+
+  <!-- ステップ 3 カード -->
+  <rect id="card-3" x="644" y="186" width="252" height="270" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect id="card-3-top" x="644" y="186" width="252" height="6" rx="3" fill="#EA580C"/>
+  <circle id="step-3-circle" cx="686" cy="234" r="20" fill="#FFEDD5"/>
+  <text id="step-3-num" x="686" y="240" font-family="Noto Sans JP" font-size="15" font-weight="700" text-anchor="middle" fill="#C2410C">03</text>
+  <text id="step-3-title" x="666" y="286" font-family="Noto Sans JP" font-size="17" font-weight="700" text-anchor="start" fill="#1E293B">PPTXへ書き出し</text>
+  <text id="step-3-desc-1" x="666" y="316" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">画像化せずベクター図形と</text>
+  <text id="step-3-desc-2" x="666" y="336" font-family="Noto Sans JP" font-size="12" font-weight="400" text-anchor="start" fill="#475569">テキストボックスのまま出力</text>
+  <rect id="step-3-tag" x="666" y="404" width="108" height="26" rx="6" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
+  <text id="step-3-tag-text" x="720" y="421" font-family="Noto Sans JP" font-size="11" font-weight="700" text-anchor="middle" fill="#EA580C">PowerPoint互換</text>
+
+  <!-- フッターノート -->
+  <text id="footer-note" x="64" y="498" font-family="Noto Sans JP" font-size="11" font-weight="400" text-anchor="start" fill="#94A3B8">任意のテキストや図形をクリックして編集をお試しください</text>
+</svg>`;
+
 
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
@@ -6310,6 +6402,85 @@ export function createEditorStore() {
     });
   };
 
+  // 既存セッションをリセットして初期スライドに戻す
+  const resetSession = async () => {
+    if (busy()) return;
+    setBusy(true);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      setSelectedIds(new Set<string>());
+      setActiveExample(null);
+      setZoom("fit");
+      const initial = await createEditorDocument(
+        DEFAULT_SVG,
+        conversionOptions(),
+      );
+      await syncExportAndSave(initial, "Sample.svg");
+      notify("セッションをリセットして初期スライドに戻しました");
+    } catch (e: any) {
+      notify(e.message || "リセットに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // キャンバス中央に新規図形・テキストを追加する
+  const addObject = async (kind: "text" | "rect" | "arrow") => {
+    const current = doc();
+    if (!current || busy()) return;
+    setBusy(true);
+    try {
+      const w = current.scene?.width ?? 960;
+      const h = current.scene?.height ?? 540;
+      const cx = Math.round(w / 2);
+      const cy = Math.round(h / 2);
+      const uid = `${kind}-${Date.now().toString(36)}`;
+
+      let fragment = "";
+      if (kind === "text") {
+        const fontFamily = pickCompatibleFont("新規テキスト", "Noto Sans JP", 700);
+        fragment = `<text id="${uid}" x="${cx}" y="${cy}" font-family="${fontFamily}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`;
+      } else if (kind === "rect") {
+        const rw = 180;
+        const rh = 90;
+        const rx = cx - rw / 2;
+        const ry = cy - rh / 2;
+        fragment = `<rect id="${uid}" x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="10" fill="#EFF6FF" fill-opacity="1" stroke="#2563EB" stroke-opacity="1" stroke-width="2"/>`;
+      } else if (kind === "arrow") {
+        // 矢印（シャフト＋矢頭を1つの編集可能なパスとして生成）
+        const x1 = cx - 80;
+        const x2 = cx + 80;
+        const head = 12;
+        const d = `M ${x1} ${cy} L ${x2 - head} ${cy} M ${x2 - head} ${cy - 7} L ${x2} ${cy} L ${x2 - head} ${cy + 7} Z`;
+        fragment = `<path id="${uid}" d="${d}" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+
+      // 現在の正規化済み sourceSvg の閉じタグ </svg> の直前に挿入
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${fragment}\n</svg>\n`);
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions());
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      await syncExportAndSave(next);
+      setSelectedIds(new Set([uid]));
+      notify(
+        kind === "text"
+          ? "テキストを追加しました"
+          : kind === "rect"
+            ? "矩形を追加しました"
+            : "矢印を追加しました",
+      );
+    } catch (e: any) {
+      notify(e.message || "オブジェクトの追加に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return {
     doc,
     svgPreview,
@@ -6335,6 +6506,8 @@ export function createEditorStore() {
     importFile,
     loadExample,
     stepExample,
+    resetSession,
+    addObject,
     addFontFile,
     exportArtifact,
     selectObject,
@@ -7712,6 +7885,14 @@ summary.button-outline:hover {
   border-top-right-radius: 7px;
   border-bottom-right-radius: 7px;
 }
+
+.toolbar-add-button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+
 
 ```
 

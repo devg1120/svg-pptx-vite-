@@ -260,7 +260,41 @@ export default function Toolbar(props: { store: EditorStore }) {
           >
             ↷
           </button>
+
+
+          <span class="toolbar-divider" />
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="テキストを追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("text")}
+          >
+            ＋ テキスト
+          </button>
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="矩形（ボックス）を追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("rect")}
+          >
+            ＋ 矩形
+          </button>
+          <button
+            type="button"
+            class="button button-outline toolbar-add-button"
+            title="矢印を追加"
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.addObject("arrow")}
+          >
+            ＋ 矢印
+          </button>
+
         </div>
+
+
+
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
