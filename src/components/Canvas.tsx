@@ -3,6 +3,19 @@ import type { EditorStore } from "../state/editorStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+type HandleDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+const HANDLE_CURSORS: Record<HandleDir, string> = {
+  nw: "nwse-resize",
+  n: "ns-resize",
+  ne: "nesw-resize",
+  e: "ew-resize",
+  se: "nwse-resize",
+  s: "ns-resize",
+  sw: "nesw-resize",
+  w: "ew-resize",
+};
+
 export default function Canvas(props: { store: EditorStore }) {
   let scrollContainer!: HTMLDivElement;
   let slideSurface!: HTMLDivElement;
@@ -24,6 +37,7 @@ export default function Canvas(props: { store: EditorStore }) {
 
   let gesture: {
     mode: "translate" | "scale" | "marquee";
+    handleDir?: HandleDir;
     pointerId: number;
     start: DOMPoint;
     current: DOMPoint;
@@ -34,7 +48,11 @@ export default function Canvas(props: { store: EditorStore }) {
     initialSelected: Set<string>;
     dx: number;
     dy: number;
-    scale: number;
+    originX: number;
+    originY: number;
+    scaleX: number;
+    scaleY: number;
+    uniform: boolean;
     moved: boolean;
   } | null = null;
 
@@ -69,10 +87,10 @@ export default function Canvas(props: { store: EditorStore }) {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
     }
     return {
-      x: gesture.bounds.x + (box.x - gesture.bounds.x) * gesture.scale,
-      y: gesture.bounds.y + (box.y - gesture.bounds.y) * gesture.scale,
-      width: box.width * gesture.scale,
-      height: box.height * gesture.scale,
+      x: gesture.originX + (box.x - gesture.originX) * gesture.scaleX,
+      y: gesture.originY + (box.y - gesture.originY) * gesture.scaleY,
+      width: box.width * gesture.scaleX,
+      height: box.height * gesture.scaleY,
     };
   };
 
@@ -91,21 +109,37 @@ export default function Canvas(props: { store: EditorStore }) {
     rect.setAttribute("class", "selection-outline");
     overlayGroup.append(rect);
 
-    const handleSize = 8 / currentZoom;
-    const handle = document.createElementNS(SVG_NS, "rect");
-    handle.setAttribute(
-      "x",
-      String(current.x + current.width - handleSize / 2),
-    );
-    handle.setAttribute(
-      "y",
-      String(current.y + current.height - handleSize / 2),
-    );
-    handle.setAttribute("width", String(handleSize));
-    handle.setAttribute("height", String(handleSize));
-    handle.setAttribute("class", "selection-handle");
-    handle.setAttribute("data-resize-handle", "true");
-    overlayGroup.append(handle);
+    const hs = 8 / currentZoom;
+    const half = hs / 2;
+    const x0 = current.x;
+    const xMid = current.x + current.width / 2;
+    const x1 = current.x + current.width;
+    const y0 = current.y;
+    const yMid = current.y + current.height / 2;
+    const y1 = current.y + current.height;
+
+    const handles: { dir: HandleDir; cx: number; cy: number }[] = [
+      { dir: "nw", cx: x0, cy: y0 },
+      { dir: "n", cx: xMid, cy: y0 },
+      { dir: "ne", cx: x1, cy: y0 },
+      { dir: "e", cx: x1, cy: yMid },
+      { dir: "se", cx: x1, cy: y1 },
+      { dir: "s", cx: xMid, cy: y1 },
+      { dir: "sw", cx: x0, cy: y1 },
+      { dir: "w", cx: x0, cy: yMid },
+    ];
+
+    for (const h of handles) {
+      const handle = document.createElementNS(SVG_NS, "rect");
+      handle.setAttribute("x", String(h.cx - half));
+      handle.setAttribute("y", String(h.cy - half));
+      handle.setAttribute("width", String(hs));
+      handle.setAttribute("height", String(hs));
+      handle.setAttribute("class", "selection-handle");
+      handle.setAttribute("data-resize-handle", h.dir);
+      handle.style.cursor = HANDLE_CURSORS[h.dir];
+      overlayGroup.append(handle);
+    }
   };
 
   const drawMarquee = () => {
@@ -236,7 +270,10 @@ export default function Canvas(props: { store: EditorStore }) {
             const feDrop = document.createElementNS(SVG_NS, "feDropShadow");
             feDrop.setAttribute("dx", String(Number(dx.toFixed(2))));
             feDrop.setAttribute("dy", String(Number(dy.toFixed(2))));
-            feDrop.setAttribute("stdDeviation", String(Number((node.shadow.blur / 2).toFixed(2))));
+            feDrop.setAttribute(
+              "stdDeviation",
+              String(Number((node.shadow.blur / 2).toFixed(2))),
+            );
             feDrop.setAttribute("flood-color", `#${node.shadow.color}`);
             feDrop.setAttribute("flood-opacity", String(node.shadow.opacity));
 
@@ -247,9 +284,6 @@ export default function Canvas(props: { store: EditorStore }) {
 
           svgRoot.append(path);
           elementMap.set(node.id, path);
-
-
-
         } else if (node.kind === "text") {
           const text = document.createElementNS(SVG_NS, "text");
           text.setAttribute("data-object-id", node.id);
@@ -346,9 +380,9 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!pt) return;
 
     const target = e.target as Element;
-    const isResize = target.getAttribute("data-resize-handle") === "true";
+    const handleAttr = target.getAttribute("data-resize-handle") as HandleDir | null;
 
-    if (!isResize) {
+    if (!handleAttr) {
       const hit =
         target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
         null;
@@ -371,7 +405,11 @@ export default function Canvas(props: { store: EditorStore }) {
           initialSelected: base,
           dx: 0,
           dy: 0,
-          scale: 1,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          uniform: false,
           moved: false,
         };
         return;
@@ -386,10 +424,19 @@ export default function Canvas(props: { store: EditorStore }) {
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
 
+    // ドラッグ方向に応じた固定点（反対側の角・辺）を計算
+    let originX = bounds.x;
+    let originY = bounds.y;
+    if (handleAttr) {
+      if (handleAttr.includes("w")) originX = bounds.x + bounds.width;
+      if (handleAttr.includes("n")) originY = bounds.y + bounds.height;
+    }
+
     e.preventDefault();
     scrollContainer.setPointerCapture(e.pointerId);
     gesture = {
-      mode: isResize ? "scale" : "translate",
+      mode: handleAttr ? "scale" : "translate",
+      handleDir: handleAttr ?? undefined,
       pointerId: e.pointerId,
       start: pt,
       current: pt,
@@ -400,7 +447,11 @@ export default function Canvas(props: { store: EditorStore }) {
       initialSelected: new Set(latestState.selectedIds),
       dx: 0,
       dy: 0,
-      scale: 1,
+      originX,
+      originY,
+      scaleX: 1,
+      scaleY: 1,
+      uniform: false,
       moved: false,
     };
   };
@@ -425,20 +476,47 @@ export default function Canvas(props: { store: EditorStore }) {
     gesture.dx = pt.x - gesture.start.x;
     gesture.dy = pt.y - gesture.start.y;
 
-    if (gesture.mode === "scale") {
+    if (gesture.mode === "scale" && gesture.handleDir) {
+      const dir = gesture.handleDir;
       const { width, height } = gesture.bounds;
-      const denom = width * width + height * height;
-      if (!denom) return;
-      gesture.scale = Math.max(
-        0.02,
-        Math.min(100, 1 + (gesture.dx * width + gesture.dy * height) / denom),
-      );
+      const minSize = 4;
+
+      let sx = 1;
+      let sy = 1;
+
+      if (dir.includes("e") && width > 0) {
+        sx = Math.max(minSize / width, Math.min(100, (width + gesture.dx) / width));
+      } else if (dir.includes("w") && width > 0) {
+        sx = Math.max(minSize / width, Math.min(100, (width - gesture.dx) / width));
+      }
+
+      if (dir.includes("s") && height > 0) {
+        sy = Math.max(minSize / height, Math.min(100, (height + gesture.dy) / height));
+      } else if (dir.includes("n") && height > 0) {
+        sy = Math.max(minSize / height, Math.min(100, (height - gesture.dy) / height));
+      }
+
+      const isCorner =
+        (dir.includes("n") || dir.includes("s")) &&
+        (dir.includes("e") || dir.includes("w"));
+
+      if (isCorner && e.shiftKey) {
+        const s = Math.max(sx, sy);
+        sx = s;
+        sy = s;
+        gesture.uniform = true;
+      } else {
+        gesture.uniform = isCorner && Math.abs(sx - sy) < 1e-4;
+      }
+
+      gesture.scaleX = sx;
+      gesture.scaleY = sy;
     }
 
     const transform =
       gesture.mode === "translate"
         ? `translate(${gesture.dx} ${gesture.dy})`
-        : `translate(${gesture.bounds.x} ${gesture.bounds.y}) scale(${gesture.scale}) translate(${-gesture.bounds.x} ${-gesture.bounds.y})`;
+        : `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`;
 
     for (const id of gesture.ids) {
       elementMap.get(id)?.setAttribute("transform", transform);
@@ -499,14 +577,25 @@ export default function Canvas(props: { store: EditorStore }) {
           dy: completed.dy,
         },
       ]);
-    } else {
+    } else if (completed.uniform) {
       props.store.edit([
         {
           type: "scale",
           ids: completed.ids,
-          originX: completed.bounds.x,
-          originY: completed.bounds.y,
-          scale: completed.scale,
+          originX: completed.originX,
+          originY: completed.originY,
+          scale: completed.scaleX,
+        },
+      ]);
+    } else {
+      props.store.edit([
+        {
+          type: "scaleXY",
+          ids: completed.ids,
+          originX: completed.originX,
+          originY: completed.originY,
+          scaleX: completed.scaleX,
+          scaleY: completed.scaleY,
         },
       ]);
     }

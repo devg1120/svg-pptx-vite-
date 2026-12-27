@@ -602,10 +602,12 @@ function operationsCheck(operations) {
   const keys = {
     translate: ["type", "ids", "dx", "dy"],
     scale: ["type", "ids", "originX", "originY", "scale"],
+    scaleXY: ["type", "ids", "originX", "originY", "scaleX", "scaleY"],
     update: ["type", "id", "changes"],
     reorder: ["type", "ids", "placement"],
     delete: ["type", "ids"],
   };
+
   for (const operation of operations) {
     if (
       typeof operation?.type !== "string" ||
@@ -626,6 +628,13 @@ function operationsCheck(operations) {
       number(operation.originY, "originY");
       positive(operation.scale, "scale");
     }
+    if (operation.type === "scaleXY") {
+      number(operation.originX, "originX");
+      number(operation.originY, "originY");
+      positive(operation.scaleX, "scaleX");
+      positive(operation.scaleY, "scaleY");
+    }
+
     if (operation.type === "reorder")
       enumValue(operation.placement, ["front", "back"], "placement");
     if (operation.type === "update") {
@@ -906,19 +915,35 @@ export async function applyEditorEdits(value, request, options = {}) {
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];
         continue;
       }
-      const scaling = operation.type === "scale";
+      //const scaling = operation.type === "scale";
+      const isUniformScale = operation.type === "scale";
+      const isNonUniformScale = operation.type === "scaleXY";
+      const scaling = isUniformScale || isNonUniformScale;
+      const sx = isUniformScale
+        ? operation.scale
+        : isNonUniformScale
+          ? operation.scaleX
+          : 1;
+      const sy = isUniformScale
+        ? operation.scale
+        : isNonUniformScale
+          ? operation.scaleY
+          : 1;
+
       const transform = (coordinate, axis) =>
         scaling
           ? operation[`origin${axis}`] +
-            (coordinate - operation[`origin${axis}`]) * operation.scale
+            (coordinate - operation[`origin${axis}`]) *
+              (axis === "X" ? sx : sy)
           : coordinate + operation[axis === "X" ? "dx" : "dy"];
+
       if (node.kind === "path") {
         node.commands = node.commands.map((command) =>
           command.map((val, i) =>
             i ? transform(val, i % 2 ? "X" : "Y") : val,
           ),
         );
-        if (scaling && node.stroke) {
+        if (isUniformScale && node.stroke) {
           node.stroke.width *= operation.scale;
           if (node.stroke.dash)
             node.stroke.dash = node.stroke.dash.map(
@@ -928,8 +953,12 @@ export async function applyEditorEdits(value, request, options = {}) {
       } else {
         node.x = transform(node.x, "X");
         node.y = transform(node.y, "Y");
-        if (scaling) node.fontSize *= operation.scale;
+        if (scaling) {
+          const avgScale = isUniformScale ? operation.scale : (sx + sy) / 2;
+          node.fontSize *= avgScale;
+        }
       }
+
     }
     sceneCheck(scene, registry, options, true);
   }
