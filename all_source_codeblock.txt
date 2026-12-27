@@ -948,8 +948,12 @@ export default function PropertyPanel(props: { store: EditorStore }) {
 ```tsx:./src/components/Toolbar.tsx
 
 import { For, Show } from "solid-js";
-//import type { EditorStore } from '../state/editorStore';
-import { EXAMPLE_LIST, type EditorStore } from "../state/editorStore";
+import {
+  EXAMPLE_LIST,
+  type AddShapeKind,
+  type EditorStore,
+} from "../state/editorStore";
+
 
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement;
@@ -1228,36 +1232,184 @@ export default function Toolbar(props: { store: EditorStore }) {
             ↷
           </button>
 
-
           <span class="toolbar-divider" />
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="テキストを追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("text")}
-          >
-            ＋ テキスト
-          </button>
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="矩形（ボックス）を追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("rect")}
-          >
-            ＋ 矩形
-          </button>
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="矢印を追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("arrow")}
-          >
-            ＋ 矢印
-          </button>
-
+          <div class="shape-icon-group" role="group" aria-label="図形とテキストを追加">
+            {(
+              [
+                {
+                  kind: "text",
+                  title: "テキストを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M3 4h10M8 4v9M5.5 13h5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "rect",
+                  title: "矩形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <rect
+                        x="2.5"
+                        y="3.5"
+                        width="11"
+                        height="9"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "round-rect",
+                  title: "角丸ボックスを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <rect
+                        x="2.5"
+                        y="3.5"
+                        width="11"
+                        height="9"
+                        rx="2.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "circle",
+                  title: "円を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <circle
+                        cx="8"
+                        cy="8"
+                        r="5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "diamond",
+                  title: "ひし形（分岐）を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2.2 13.8,8 8,13.8 2.2,8"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "callout",
+                  title: "吹き出しを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 3h11v7.5H8.5L6 13v-2.5H2.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "line",
+                  title: "直線を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <line
+                        x1="2.5"
+                        y1="13.5"
+                        x2="13.5"
+                        y2="2.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "arrow",
+                  title: "矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 8h10.5M9.5 4.5L13.2 8l-3.7 3.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "double-arrow",
+                  title: "双方向矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M3 8h10M5.8 5L2.8 8l3 3M10.2 5l3 3-3 3"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "dashed-arrow",
+                  title: "破線矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 8h2M6.5 8h2M10.5 8h2.5M9.8 4.8L13.2 8l-3.4 3.2"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+              ] as { kind: AddShapeKind; title: string; svg: any }[]
+            ).map((item) => (
+              <button
+                type="button"
+                class="button button-outline shape-icon-button"
+                title={item.title}
+                aria-label={item.title}
+                disabled={props.store.busy() || !props.store.doc()}
+                onClick={() => props.store.addObject(item.kind)}
+              >
+                {item.svg}
+              </button>
+            ))}
+          </div>
         </div>
 
 
@@ -5834,6 +5986,19 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 
+export type AddShapeKind =
+  | "text"
+  | "rect"
+  | "round-rect"
+  | "circle"
+  | "diamond"
+  | "callout"
+  | "line"
+  | "arrow"
+  | "double-arrow"
+  | "dashed-arrow";
+
+
 export function createEditorStore() {
   const [doc, setDoc] = createSignal<any>(null);
   const [svgPreview, setSvgPreview] = createSignal<string>("");
@@ -6467,40 +6632,74 @@ export function createEditorStore() {
     }
   };
 
+
+  let addCount = 0;
+
   // キャンバス中央に新規図形・テキストを追加する
-  const addObject = async (kind: "text" | "rect" | "arrow") => {
+  const addObject = async (kind: AddShapeKind) => {
     const current = doc();
     if (!current || busy()) return;
     setBusy(true);
     try {
       const w = current.scene?.width ?? 960;
       const h = current.scene?.height ?? 540;
-      const cx = Math.round(w / 2);
-      const cy = Math.round(h / 2);
+      const offset = (addCount++ % 6) * 18;
+      const cx = Math.round(w / 2) + offset;
+      const cy = Math.round(h / 2) + offset;
       const uid = `${kind}-${Date.now().toString(36)}`;
 
-      let fragment = "";
-      if (kind === "text") {
-        const fontFamily = pickCompatibleFont("新規テキスト", "Noto Sans JP", 700);
-        fragment = `<text id="${uid}" x="${cx}" y="${cy}" font-family="${fontFamily}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`;
-      } else if (kind === "rect") {
-        const rw = 180;
-        const rh = 90;
-        const rx = cx - rw / 2;
-        const ry = cy - rh / 2;
-        fragment = `<rect id="${uid}" x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="10" fill="#EFF6FF" fill-opacity="1" stroke="#2563EB" stroke-opacity="1" stroke-width="2"/>`;
-      } else if (kind === "arrow") {
-        // 矢印（シャフト＋矢頭を1つの編集可能なパスとして生成）
-        const x1 = cx - 80;
-        const x2 = cx + 80;
-        const head = 12;
-        const d = `M ${x1} ${cy} L ${x2 - head} ${cy} M ${x2 - head} ${cy - 7} L ${x2} ${cy} L ${x2 - head} ${cy + 7} Z`;
-        fragment = `<path id="${uid}" d="${d}" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-      }
+      const shapes: Record<AddShapeKind, { svg: string; label: string }> = {
+        text: {
+          label: "テキスト",
+          svg: `<text id="${uid}" x="${cx}" y="${cy}" font-family="${pickCompatibleFont("新規テキスト", "Noto Sans JP", 700)}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`,
+        },
+        rect: {
+          label: "矩形",
+          svg: `<rect id="${uid}" x="${cx - 90}" y="${cy - 45}" width="180" height="90" fill="#EFF6FF" fill-opacity="1" stroke="#2563EB" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        "round-rect": {
+          label: "角丸ボックス",
+          svg: `<rect id="${uid}" x="${cx - 90}" y="${cy - 45}" width="180" height="90" rx="14" fill="#F0FDFA" fill-opacity="1" stroke="#0D9488" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        circle: {
+          label: "円",
+          svg: `<circle id="${uid}" cx="${cx}" cy="${cy}" r="48" fill="#FFF7ED" fill-opacity="1" stroke="#EA580C" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        diamond: {
+          label: "ひし形（分岐）",
+          svg: `<polygon id="${uid}" points="${cx},${cy - 50} ${cx + 75},${cy} ${cx},${cy + 50} ${cx - 75},${cy}" fill="#FEFCE8" fill-opacity="1" stroke="#CA8A04" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        callout: {
+          label: "吹き出し",
+          svg: `<path id="${uid}" d="M ${cx - 85} ${cy - 42} H ${cx + 85} V ${cy + 24} H ${cx + 12} L ${cx - 8} ${cy + 44} L ${cx - 8} ${cy + 24} H ${cx - 85} Z" fill="#F8FAFC" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        line: {
+          label: "直線",
+          svg: `<line id="${uid}" x1="${cx - 80}" y1="${cy}" x2="${cx + 80}" y2="${cy}" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round"/>`,
+        },
+        arrow: {
+          label: "矢印",
+          svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        },
+        "double-arrow": {
+          label: "双方向矢印",
+          svg: `<path id="${uid}" d="M ${cx - 68} ${cy} L ${cx + 68} ${cy} M ${cx - 68} ${cy - 7} L ${cx - 80} ${cy} L ${cx - 68} ${cy + 7} Z M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        },
+        "dashed-arrow": {
+          label: "破線矢印",
+          svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>`,
+        },
+      };
 
-      // 現在の正規化済み sourceSvg の閉じタグ </svg> の直前に挿入
-      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${fragment}\n</svg>\n`);
-      const candidate = await createEditorDocument(updatedSvg, conversionOptions());
+      const chosen = shapes[kind];
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${chosen.svg}\n</svg>\n`,
+      );
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
       const next = await replaceEditorDocument(
         current,
         candidate,
@@ -6510,19 +6709,14 @@ export function createEditorStore() {
 
       await syncExportAndSave(next);
       setSelectedIds(new Set([uid]));
-      notify(
-        kind === "text"
-          ? "テキストを追加しました"
-          : kind === "rect"
-            ? "矩形を追加しました"
-            : "矢印を追加しました",
-      );
+      notify(`${chosen.label}を追加しました`);
     } catch (e: any) {
       notify(e.message || "オブジェクトの追加に失敗しました", true);
     } finally {
       setBusy(false);
     }
   };
+
 
   return {
     doc,
@@ -7930,12 +8124,26 @@ summary.button-outline:hover {
   border-bottom-right-radius: 7px;
 }
 
-.toolbar-add-button {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
-  border-radius: 5px;
+.shape-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
+
+.shape-icon-button {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--text-sub);
+}
+
+.shape-icon-button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-light);
+}
+
 
 
 ```

@@ -1,6 +1,10 @@
 import { For, Show } from "solid-js";
-//import type { EditorStore } from '../state/editorStore';
-import { EXAMPLE_LIST, type EditorStore } from "../state/editorStore";
+import {
+  EXAMPLE_LIST,
+  type AddShapeKind,
+  type EditorStore,
+} from "../state/editorStore";
+
 
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement;
@@ -279,36 +283,184 @@ export default function Toolbar(props: { store: EditorStore }) {
             ↷
           </button>
 
-
           <span class="toolbar-divider" />
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="テキストを追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("text")}
-          >
-            ＋ テキスト
-          </button>
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="矩形（ボックス）を追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("rect")}
-          >
-            ＋ 矩形
-          </button>
-          <button
-            type="button"
-            class="button button-outline toolbar-add-button"
-            title="矢印を追加"
-            disabled={props.store.busy() || !props.store.doc()}
-            onClick={() => props.store.addObject("arrow")}
-          >
-            ＋ 矢印
-          </button>
-
+          <div class="shape-icon-group" role="group" aria-label="図形とテキストを追加">
+            {(
+              [
+                {
+                  kind: "text",
+                  title: "テキストを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M3 4h10M8 4v9M5.5 13h5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "rect",
+                  title: "矩形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <rect
+                        x="2.5"
+                        y="3.5"
+                        width="11"
+                        height="9"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "round-rect",
+                  title: "角丸ボックスを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <rect
+                        x="2.5"
+                        y="3.5"
+                        width="11"
+                        height="9"
+                        rx="2.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "circle",
+                  title: "円を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <circle
+                        cx="8"
+                        cy="8"
+                        r="5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "diamond",
+                  title: "ひし形（分岐）を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2.2 13.8,8 8,13.8 2.2,8"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "callout",
+                  title: "吹き出しを追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 3h11v7.5H8.5L6 13v-2.5H2.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "line",
+                  title: "直線を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <line
+                        x1="2.5"
+                        y1="13.5"
+                        x2="13.5"
+                        y2="2.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "arrow",
+                  title: "矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 8h10.5M9.5 4.5L13.2 8l-3.7 3.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "double-arrow",
+                  title: "双方向矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M3 8h10M5.8 5L2.8 8l3 3M10.2 5l3 3-3 3"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "dashed-arrow",
+                  title: "破線矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 8h2M6.5 8h2M10.5 8h2.5M9.8 4.8L13.2 8l-3.4 3.2"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+              ] as { kind: AddShapeKind; title: string; svg: any }[]
+            ).map((item) => (
+              <button
+                type="button"
+                class="button button-outline shape-icon-button"
+                title={item.title}
+                aria-label={item.title}
+                disabled={props.store.busy() || !props.store.doc()}
+                onClick={() => props.store.addObject(item.kind)}
+              >
+                {item.svg}
+              </button>
+            ))}
+          </div>
         </div>
 
 

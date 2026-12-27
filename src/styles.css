@@ -1334,10 +1334,24 @@ summary.button-outline:hover {
   border-bottom-right-radius: 7px;
 }
 
-.toolbar-add-button {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
-  border-radius: 5px;
+.shape-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
+
+.shape-icon-button {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--text-sub);
+}
+
+.shape-icon-button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-light);
+}
+
 
