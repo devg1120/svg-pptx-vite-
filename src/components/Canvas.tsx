@@ -23,13 +23,15 @@ export default function Canvas(props: { store: EditorStore }) {
   };
 
   let gesture: {
-    mode: "translate" | "scale";
+    mode: "translate" | "scale" | "marquee";
     pointerId: number;
     start: DOMPoint;
+    current: DOMPoint;
     clientX: number;
     clientY: number;
     bounds: { x: number; y: number; width: number; height: number };
     ids: string[];
+    initialSelected: Set<string>;
     dx: number;
     dy: number;
     scale: number;
@@ -62,7 +64,7 @@ export default function Canvas(props: { store: EditorStore }) {
     width: number;
     height: number;
   }) => {
-    if (!gesture?.moved) return box;
+    if (!gesture?.moved || gesture.mode === "marquee") return box;
     if (gesture.mode === "translate") {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
     }
@@ -73,6 +75,7 @@ export default function Canvas(props: { store: EditorStore }) {
       height: box.height * gesture.scale,
     };
   };
+
   const drawSelection = (selectedIds: Set<string>, currentZoom: number) => {
     if (!overlayGroup) return;
     overlayGroup.replaceChildren();
@@ -105,6 +108,22 @@ export default function Canvas(props: { store: EditorStore }) {
     overlayGroup.append(handle);
   };
 
+  const drawMarquee = () => {
+    if (!overlayGroup || !gesture || gesture.mode !== "marquee") return;
+    overlayGroup.replaceChildren();
+    const x = Math.min(gesture.start.x, gesture.current.x);
+    const y = Math.min(gesture.start.y, gesture.current.y);
+    const width = Math.abs(gesture.current.x - gesture.start.x);
+    const height = Math.abs(gesture.current.y - gesture.start.y);
+
+    const rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("x", String(x));
+    rect.setAttribute("y", String(y));
+    rect.setAttribute("width", String(width));
+    rect.setAttribute("height", String(height));
+    rect.setAttribute("class", "marquee-selection");
+    overlayGroup.append(rect);
+  };
   const resizeCanvas = (
     scene: any,
     mode: string,
@@ -153,6 +172,7 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
   };
+
   // シーンデータ更新時に正しい SVG 名前空間で DOM を直接構築
   createEffect(
     () => props.store.doc()?.scene,
@@ -235,7 +255,6 @@ export default function Canvas(props: { store: EditorStore }) {
       });
     },
   );
-
   // シーン・選択状態・ズーム倍率の更新に応じてサイズと選択枠を再描画
   createEffect(
     () => ({
@@ -267,7 +286,10 @@ export default function Canvas(props: { store: EditorStore }) {
 
       const current = zoomScale();
       const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      const next = Math.max(0.1, Math.min(4, Number((current * factor).toFixed(2))));
+      const next = Math.max(
+        0.1,
+        Math.min(4, Number((current * factor).toFixed(2))),
+      );
 
       props.store.setZoom(String(next));
     };
@@ -279,6 +301,7 @@ export default function Canvas(props: { store: EditorStore }) {
       scrollContainer.removeEventListener("wheel", onWheel);
     };
   });
+
   const pointFromEvent = (e: PointerEvent) => {
     const matrix = svgRoot?.getScreenCTM();
     if (!matrix) return null;
@@ -298,7 +321,27 @@ export default function Canvas(props: { store: EditorStore }) {
         target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
         null;
       if (!hit) {
+        const base = e.shiftKey
+          ? new Set(latestState.selectedIds)
+          : new Set<string>();
         if (!e.shiftKey) props.store.selectObject(null);
+        e.preventDefault();
+        scrollContainer.setPointerCapture(e.pointerId);
+        gesture = {
+          mode: "marquee",
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [],
+          initialSelected: base,
+          dx: 0,
+          dy: 0,
+          scale: 1,
+          moved: false,
+        };
         return;
       }
       if (e.shiftKey) {
@@ -312,22 +355,23 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!bounds) return;
 
     e.preventDefault();
-    slideSurface.setPointerCapture(e.pointerId);
+    scrollContainer.setPointerCapture(e.pointerId);
     gesture = {
       mode: isResize ? "scale" : "translate",
       pointerId: e.pointerId,
       start: pt,
+      current: pt,
       clientX: e.clientX,
       clientY: e.clientY,
       bounds,
       ids: [...latestState.selectedIds],
+      initialSelected: new Set(latestState.selectedIds),
       dx: 0,
       dy: 0,
       scale: 1,
       moved: false,
     };
   };
-
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return;
     const pt = pointFromEvent(e);
@@ -339,6 +383,13 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
 
     gesture.moved = true;
+    gesture.current = pt;
+
+    if (gesture.mode === "marquee") {
+      drawMarquee();
+      return;
+    }
+
     gesture.dx = pt.x - gesture.start.x;
     gesture.dy = pt.y - gesture.start.y;
 
@@ -366,10 +417,41 @@ export default function Canvas(props: { store: EditorStore }) {
   const onPointerUp = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return;
     const completed = gesture;
-    if (slideSurface.hasPointerCapture(e.pointerId)) {
-      slideSurface.releasePointerCapture(e.pointerId);
+    if (scrollContainer.hasPointerCapture(e.pointerId)) {
+      scrollContainer.releasePointerCapture(e.pointerId);
     }
     gesture = null;
+
+    if (completed.mode === "marquee") {
+      if (!completed.moved) {
+        drawSelection(latestState.selectedIds, zoomScale());
+        return;
+      }
+
+      const selX = Math.min(completed.start.x, completed.current.x);
+      const selY = Math.min(completed.start.y, completed.current.y);
+      const selW = Math.abs(completed.current.x - completed.start.x);
+      const selH = Math.abs(completed.current.y - completed.start.y);
+
+      const nextSelected = new Set<string>(completed.initialSelected);
+      for (const [id, box] of boxMap) {
+        const intersects =
+          box.x <= selX + selW &&
+          box.x + box.width >= selX &&
+          box.y <= selY + selH &&
+          box.y + box.height >= selY;
+        if (intersects) {
+          nextSelected.add(id);
+        }
+      }
+
+      props.store.selectObject(null);
+      for (const id of nextSelected) {
+        props.store.selectObject(id, true);
+      }
+      drawSelection(nextSelected, zoomScale());
+      return;
+    }
 
     if (!completed.moved) {
       drawSelection(latestState.selectedIds, zoomScale());
@@ -399,16 +481,15 @@ export default function Canvas(props: { store: EditorStore }) {
   };
 
   return (
-    <div ref={scrollContainer} class="canvas-scroll">
+    <div
+      ref={scrollContainer}
+      class="canvas-scroll"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+    >
       <div class="slide-mat">
-        <div
-          ref={slideSurface}
-          class="slide-surface"
-          tabIndex={0}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-        />
+        <div ref={slideSurface} class="slide-surface" tabIndex={0} />
       </div>
     </div>
   );
