@@ -34,6 +34,9 @@ const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height=
 </svg>`;
 */
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+</svg>`;
+
+const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <!-- ヘッダーアクセント＆タイトル -->
   <rect id="header-pill" x="64" y="48" width="136" height="26" rx="13" fill="#DBEAFE"/>
   <text id="header-badge-text" x="132" y="65" font-family="Noto Sans JP" font-size="11" font-weight="700" text-anchor="middle" fill="#1D4ED8">SVG TO PPTX STUDIO</text>
@@ -301,17 +304,39 @@ export function createEditorStore() {
         DEFAULT_SVG,
         conversionOptions(),
       );
-      await syncExportAndSave(initial, "Sample.svg");
+      await syncExportAndSave(initial, "Init.svg");
     } catch (e: any) {
       // フォント未登録等で復元できない場合はデフォルトSVGで開始
       const fallback = await createEditorDocument(DEFAULT_SVG, { fonts: [] });
-      await syncExportAndSave(fallback, "Sample.svg");
+      await syncExportAndSave(fallback, "Init.svg");
       notify(e.message || "初期スライドを読み込みました", false);
     } finally {
       setBusy(false);
     }
   };
 
+  const show_sample = async () => {
+    if (busy()) return;
+    setBusy(true);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      setSelectedIds(new Set<string>());
+      setActiveExample(null);
+      setZoom("fit");
+      
+      const initial = await createEditorDocument(
+        SAMPLE_SVG,
+        conversionOptions(),
+      );
+      
+      await syncExportAndSave(initial, "Sample.svg");
+      notify("セッションをリセットして初期スライドに戻しました");
+    } catch (e: any) {
+      notify(e.message || "リセットに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
   // 編集トランザクション実行
   const edit = async (operations: any[], successMessage?: string) => {
     const current = doc();
@@ -776,6 +801,7 @@ export function createEditorStore() {
     canUndo,
     canRedo,
     initialize,
+    show_sample,
     edit,
     undo,
     redo,

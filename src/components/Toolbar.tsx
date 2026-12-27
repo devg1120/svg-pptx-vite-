@@ -153,6 +153,24 @@ export default function Toolbar(props: { store: EditorStore }) {
           <button
             type="button"
             class="button button-outline"
+            title="保存済みセッションを消去して初期スライドに戻す"
+            disabled={props.store.busy()}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？",
+                )
+              ) {
+                props.store.show_sample();
+              }
+            }}
+          >
+            サンプル
+          </button>
+
+          <button
+            type="button"
+            class="button button-outline"
             disabled={props.store.busy()}
             onClick={() => fontInput.click()}
           >
