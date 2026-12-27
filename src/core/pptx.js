@@ -404,7 +404,11 @@ function textShape(node, id, scale, physicalScale = scale) {
   const bold =
     node.fontWeight === "bold" || Number(node.fontWeight) >= 600 ? 1 : 0;
   const italic = node.fontStyle === "normal" ? 0 : 1;
-  const face = escape(node.fontFamily);
+  //const face = escape(node.fontFamily);
+  const exportFamily =
+    node.fontFamily === "Noto Sans JP" ? "Yu Gothic" : node.fontFamily;
+  const face = escape(exportFamily);
+
   const runProperties = `<a:rPr lang="en-US" sz="${size}"${tracking} b="${bold}" i="${italic}" dirty="0">${solid(node.fill)}<a:latin typeface="${face}"/><a:ea typeface="${face}"/><a:cs typeface="${face}"/></a:rPr>`;
   return `<p:sp>${nonvisual(node, id, true)}<p:spPr>${box.xml}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t" anchorCtr="0" horzOverflow="overflow" vertOverflow="overflow" spcFirstLastPara="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="l" marL="0" marR="0" indent="0"><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr><a:r>${runProperties}<a:t xml:space="preserve">${escape(node.text)}</a:t></a:r><a:endParaRPr lang="en-US" sz="${size}"/></a:p></p:txBody></p:sp>`;
 }

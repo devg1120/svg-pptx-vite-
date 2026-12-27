@@ -15,7 +15,7 @@ import {
 // 1. ファイル先頭付近にインポートを追加
 import { inlineSvgStyles } from "../core/inlineSvgStyles";
 
-import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
+//import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
 import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
 import notoSansJpBoldUrl from "../../examples/fonts/NotoSansJP-Bold.ttf?url";
@@ -79,12 +79,19 @@ export function createEditorStore() {
 
   const preloadBundledFonts = async () => {
     //const urls = [nanumGothicUrl, abelRegularUrl, notoSansJpUrl];
-
+/*
     const urls = [
       nanumGothicUrl,
       abelRegularUrl,
       notoSansJpUrl,
       notoSansJpBoldUrl,
+    ];
+*/
+    // 日本語・英数字の両方を網羅する Noto Sans JP を最優先にする
+    const urls = [
+      notoSansJpUrl,
+      notoSansJpBoldUrl,
+      abelRegularUrl,
     ];
 
     const loaded: LoadedFontSpec[] = [];
@@ -177,6 +184,31 @@ export function createEditorStore() {
   const canUndo = createMemo(() => Boolean(doc()?.history?.past?.length));
   const canRedo = createMemo(() => Boolean(doc()?.history?.future?.length));
 
+
+  const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
+    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
+    setSelectedIds(
+      (prev) => new Set([...prev].filter((id) => validIds.has(id))),
+    );
+    // 先にステートを更新して Canvas へ即時反映する
+    setDoc(nextDoc);
+    setDocName(nextName);
+    setSvgPreview(nextDoc.sourceSvg);
+
+    // localStorage への保存は描画フレームをブロックしないよう非同期で逃がす
+    window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ name: nextName, document: nextDoc }),
+        );
+      } catch {
+        // 容量超過時はセッション内メモリのみで継続
+      }
+    }, 0);
+  };
+
+/*
   const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
     const exported = await exportEditorDocument(nextDoc, conversionOptions());
     const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
@@ -196,7 +228,7 @@ export function createEditorStore() {
       // 容量超過時はセッション内メモリのみで継続
     }
   };
-
+*/
   // 初期化（保存済みセッションがあれば復元）
   const initialize = async () => {
     setBusy(true);
@@ -292,7 +324,8 @@ export function createEditorStore() {
     weight: 400 | 700 = 400,
   ): string => {
     const registered = fonts();
-    if (!registered.length) return requestedFamily || "NanumGothic";
+    //if (!registered.length) return requestedFamily || "NanumGothic";
+    if (!registered.length) return requestedFamily || "Noto Sans JP";
 
     const cleanRequested = requestedFamily
       .trim()
