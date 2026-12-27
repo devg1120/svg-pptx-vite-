@@ -1,7 +1,6 @@
 import { createEffect, onSettled, createSignal } from "solid-js";
 import type { EditorStore } from "../state/editorStore";
 
-//const SVG_NS = 'http://w3.org';
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export default function Canvas(props: { store: EditorStore }) {
@@ -17,6 +16,12 @@ export default function Canvas(props: { store: EditorStore }) {
     { x: number; y: number; width: number; height: number }
   >();
 
+  let latestState = {
+    scene: null as any,
+    zoom: "fit",
+    selectedIds: new Set<string>(),
+  };
+
   let gesture: {
     mode: "translate" | "scale";
     pointerId: number;
@@ -31,55 +36,8 @@ export default function Canvas(props: { store: EditorStore }) {
     moved: boolean;
   } | null = null;
 
-  const resizeCanvas = () => {
-    const scene = props.store.doc()?.scene;
-    if (!scene || !scrollContainer || !slideSurface) return;
-    const mode = props.store.zoom();
-    let z = 1;
-    if (mode === "fit") {
-      const style = getComputedStyle(scrollContainer);
-      const availW =
-        scrollContainer.clientWidth -
-        parseFloat(style.paddingLeft) -
-        parseFloat(style.paddingRight);
-      const availH =
-        scrollContainer.clientHeight -
-        parseFloat(style.paddingTop) -
-        parseFloat(style.paddingBottom);
-      // コンテナ計測前の 0px を防ぐ
-      if (availW > 50 && availH > 50) {
-        z = Math.max(
-          0.03,
-          Math.min(availW / scene.width, availH / scene.height),
-        );
-      } else {
-        z = 0.8;
-      }
-    } else {
-      z = Number(mode);
-    }
-    setZoomScale(z);
-    slideSurface.style.width = `${scene.width * z}px`;
-    slideSurface.style.height = `${scene.height * z}px`;
-    drawSelection();
-  };
-
-  const measureBoxes = () => {
-    boxMap.clear();
-    for (const [id, el] of elementMap) {
-      try {
-        const b = el.getBBox();
-        if ([b.x, b.y, b.width, b.height].every(Number.isFinite)) {
-          boxMap.set(id, { x: b.x, y: b.y, width: b.width, height: b.height });
-        }
-      } catch {
-        // 計測不能な要素はスキップ
-      }
-    }
-  };
-
-  const getSelectionBounds = () => {
-    const list = [...props.store.selectedIds()]
+  const getSelectionBounds = (selectedIds: Set<string>) => {
+    const list = [...selectedIds]
       .map((id) => boxMap.get(id))
       .filter(Boolean) as {
       x: number;
@@ -115,11 +73,10 @@ export default function Canvas(props: { store: EditorStore }) {
       height: box.height * gesture.scale,
     };
   };
-
-  const drawSelection = () => {
+  const drawSelection = (selectedIds: Set<string>, currentZoom: number) => {
     if (!overlayGroup) return;
     overlayGroup.replaceChildren();
-    const bounds = getSelectionBounds();
+    const bounds = getSelectionBounds(selectedIds);
     if (!bounds) return;
 
     const current = transformBox(bounds);
@@ -131,7 +88,7 @@ export default function Canvas(props: { store: EditorStore }) {
     rect.setAttribute("class", "selection-outline");
     overlayGroup.append(rect);
 
-    const handleSize = 8 / zoomScale();
+    const handleSize = 8 / currentZoom;
     const handle = document.createElementNS(SVG_NS, "rect");
     handle.setAttribute(
       "x",
@@ -148,7 +105,54 @@ export default function Canvas(props: { store: EditorStore }) {
     overlayGroup.append(handle);
   };
 
-  // SVGプレビュー更新時にDOMを構築
+  const resizeCanvas = (
+    scene: any,
+    mode: string,
+    selectedIds: Set<string>,
+  ) => {
+    if (!scene || !scrollContainer || !slideSurface) return;
+    let z = 1;
+    if (mode === "fit") {
+      const style = getComputedStyle(scrollContainer);
+      const availW =
+        scrollContainer.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const availH =
+        scrollContainer.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      // コンテナ計測前の 0px を防ぐ
+      if (availW > 50 && availH > 50) {
+        z = Math.max(
+          0.03,
+          Math.min(availW / scene.width, availH / scene.height),
+        );
+      } else {
+        z = 0.8;
+      }
+    } else {
+      z = Number(mode);
+    }
+    setZoomScale(z);
+    slideSurface.style.width = `${scene.width * z}px`;
+    slideSurface.style.height = `${scene.height * z}px`;
+    drawSelection(selectedIds, z);
+  };
+
+  const measureBoxes = () => {
+    boxMap.clear();
+    for (const [id, el] of elementMap) {
+      try {
+        const b = el.getBBox();
+        if ([b.x, b.y, b.width, b.height].every(Number.isFinite)) {
+          boxMap.set(id, { x: b.x, y: b.y, width: b.width, height: b.height });
+        }
+      } catch {
+        // 計測不能な要素はスキップ
+      }
+    }
+  };
   // シーンデータ更新時に正しい SVG 名前空間で DOM を直接構築
   createEffect(
     () => props.store.doc()?.scene,
@@ -222,38 +226,38 @@ export default function Canvas(props: { store: EditorStore }) {
       overlaySvg.append(overlayGroup);
 
       slideSurface.replaceChildren(svgRoot, overlaySvg);
-      resizeCanvas();
       measureBoxes();
-      drawSelection();
 
       document.fonts.ready.then(() => {
         requestAnimationFrame(() => {
-          resizeCanvas();
           measureBoxes();
-          drawSelection();
         });
       });
     },
   );
 
+  // シーン・選択状態・ズーム倍率の更新に応じてサイズと選択枠を再描画
   createEffect(
-    () => [props.store.selectedIds(), props.store.zoom()],
-    () => {
-      resizeCanvas();
+    () => ({
+      scene: props.store.doc()?.scene,
+      selectedIds: props.store.selectedIds(),
+      zoom: props.store.zoom(),
+    }),
+    (state) => {
+      latestState = state;
+      resizeCanvas(state.scene, state.zoom, state.selectedIds);
     },
   );
-/*
+
   onSettled(() => {
     const observer = new ResizeObserver(() => {
-      if (!gesture) resizeCanvas();
-    });
-    observer.observe(scrollContainer);
-    return () => observer.disconnect();
-  });
-*/
-  onSettled(() => {
-    const observer = new ResizeObserver(() => {
-      if (!gesture) resizeCanvas();
+      if (!gesture) {
+        resizeCanvas(
+          latestState.scene,
+          latestState.zoom,
+          latestState.selectedIds,
+        );
+      }
     });
     observer.observe(scrollContainer);
 
@@ -261,7 +265,6 @@ export default function Canvas(props: { store: EditorStore }) {
       if (props.store.busy() || !props.store.doc()?.scene) return;
       e.preventDefault();
 
-      // 現在の実効倍率（"fit" の場合も zoomScale() に数値が入っている）をベースにする
       const current = zoomScale();
       const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
       const next = Math.max(0.1, Math.min(4, Number((current * factor).toFixed(2))));
@@ -276,7 +279,6 @@ export default function Canvas(props: { store: EditorStore }) {
       scrollContainer.removeEventListener("wheel", onWheel);
     };
   });
-
   const pointFromEvent = (e: PointerEvent) => {
     const matrix = svgRoot?.getScreenCTM();
     if (!matrix) return null;
@@ -306,7 +308,7 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
 
-    const bounds = getSelectionBounds();
+    const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
 
     e.preventDefault();
@@ -318,7 +320,7 @@ export default function Canvas(props: { store: EditorStore }) {
       clientX: e.clientX,
       clientY: e.clientY,
       bounds,
-      ids: [...props.store.selectedIds()],
+      ids: [...latestState.selectedIds],
       dx: 0,
       dy: 0,
       scale: 1,
@@ -358,7 +360,7 @@ export default function Canvas(props: { store: EditorStore }) {
     for (const id of gesture.ids) {
       elementMap.get(id)?.setAttribute("transform", transform);
     }
-    drawSelection();
+    drawSelection(latestState.selectedIds, zoomScale());
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -370,7 +372,7 @@ export default function Canvas(props: { store: EditorStore }) {
     gesture = null;
 
     if (!completed.moved) {
-      drawSelection();
+      drawSelection(latestState.selectedIds, zoomScale());
       return;
     }
 

@@ -42,7 +42,7 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span>ブラウザ内自動保存</span>
           </div>
         </div>
-	{/*
+        {/*
           <select
             id="sample-select"
             class="header-sample-select"
@@ -62,50 +62,49 @@ export default function Toolbar(props: { store: EditorStore }) {
             </For>
           </select>
 */}
-          <div class="sample-nav-group">
-            <select
-              id="sample-select"
-              class="header-sample-select"
-              aria-label="サンプル図解を選択"
-              disabled={props.store.busy()}
-              value={props.store.activeExample() ?? ""}
-              onChange={(e) => {
-                const id = e.currentTarget.value;
-                if (id) props.store.loadExample(id);
-              }}
-            >
-              <option value="" disabled>
-                サンプルを選択 ({EXAMPLE_LIST.length}件)…
-              </option>
-              <For each={EXAMPLE_LIST}>
-                {(item) => <option value={item.id}>{item.label}</option>}
-              </For>
-            </select>
+        <div class="sample-nav-group">
+          <select
+            id="sample-select"
+            class="header-sample-select"
+            aria-label="サンプル図解を選択"
+            disabled={props.store.busy()}
+            value={props.store.activeExample() ?? ""}
+            onChange={(e) => {
+              const id = e.currentTarget.value;
+              if (id) props.store.loadExample(id);
+            }}
+          >
+            <option value="" disabled>
+              サンプルを選択 ({EXAMPLE_LIST.length}件)…
+            </option>
+            <For each={EXAMPLE_LIST}>
+              {(item) => <option value={item.id}>{item.label}</option>}
+            </For>
+          </select>
 
-            <button
-              type="button"
-              class="button button-outline sample-step-button"
-              title="前のサンプル"
-              aria-label="前のサンプル"
-              disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-              onClick={() => props.store.stepExample(-1)}
-            >
-              ▲
-            </button>
-            <button
-              type="button"
-              class="button button-outline sample-step-button"
-              title="次のサンプル"
-              aria-label="次のサンプル"
-              disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-              onClick={() => props.store.stepExample(1)}
-            >
-              ▼
-            </button>
-          </div>
+          <button
+            type="button"
+            class="button button-outline sample-step-button"
+            title="前のサンプル"
+            aria-label="前のサンプル"
+            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
+            onClick={() => props.store.stepExample(-1)}
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="button button-outline sample-step-button"
+            title="次のサンプル"
+            aria-label="次のサンプル"
+            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
+            onClick={() => props.store.stepExample(1)}
+          >
+            ▼
+          </button>
+        </div>
 
         <div class="file-actions">
-
           <button
             type="button"
             class="button button-outline theme-toggle-button"
@@ -143,7 +142,7 @@ export default function Toolbar(props: { store: EditorStore }) {
           </button>
 
           <details ref={exportDetails} class="export-menu">
-	    <summary class="button button-outline">エクスポート ▾</summary>
+            <summary class="button button-outline">エクスポート ▾</summary>
             <div class="dropdown">
               <button
                 type="button"
@@ -250,7 +249,7 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span class="toolbar-divider" />
           </Show>
 
-	  {/*
+          {/*
           <select
             class="zoom-select"
             aria-label="表示倍率"
@@ -285,8 +284,6 @@ export default function Toolbar(props: { store: EditorStore }) {
               </option>
             </Show>
           </select>
-
-
         </div>
       </div>
     </>

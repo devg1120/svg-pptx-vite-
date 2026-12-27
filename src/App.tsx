@@ -126,7 +126,7 @@ export default function App() {
           </div>
 
           <Canvas store={store} />
-	  {/*
+          {/*
           <div class="canvas-hints">
             <span>クリックで選択 · ドラッグで移動</span>
             <span class="hint-separator">·</span>

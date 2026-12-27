@@ -13,8 +13,7 @@ import {
 } from "../core/index.js";
 
 // 1. ファイル先頭付近にインポートを追加
-import { inlineSvgStyles } from '../core/inlineSvgStyles';
-
+import { inlineSvgStyles } from "../core/inlineSvgStyles";
 
 import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
@@ -27,8 +26,6 @@ export interface LoadedFontSpec {
   weight: 400 | 700;
   style: "normal" | "italic";
 }
-
-
 
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
@@ -53,7 +50,6 @@ export function createEditorStore() {
   const [zoom, setZoom] = createSignal<string>("fit");
   const [activeExample, setActiveExample] = createSignal<string | null>(null);
 
-
   const getInitialTheme = (): "light" | "dark" => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === "light" || saved === "dark") return saved;
@@ -74,7 +70,7 @@ export function createEditorStore() {
       } catch {
         // ignore
       }
-    }
+    },
   );
 
   const toggleTheme = () => {
@@ -103,8 +99,8 @@ export function createEditorStore() {
         const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
         const isItalic = Boolean(
           parsed.italicAngle ||
-            parsed.head?.macStyle?.italic ||
-            parsed["OS/2"]?.fsSelection?.italic
+          parsed.head?.macStyle?.italic ||
+          parsed["OS/2"]?.fsSelection?.italic,
         );
         loaded.push({
           family: parsed.familyName,
@@ -121,7 +117,7 @@ export function createEditorStore() {
       setFonts((prev) => [...prev, ...loaded]);
     }
   };
-/*
+  /*
   const preloadBundledFonts = async () => {
     const bundled = [
       {
@@ -293,14 +289,16 @@ export function createEditorStore() {
   const pickCompatibleFont = (
     text: string,
     requestedFamily: string,
-    weight: 400 | 700 = 400
+    weight: 400 | 700 = 400,
   ): string => {
     const registered = fonts();
-    if (!registered.length) return requestedFamily || 'NanumGothic';
+    if (!registered.length) return requestedFamily || "NanumGothic";
 
-    const cleanRequested = requestedFamily.trim().replace(/^(['"])(.*)\1$/, '$2');
+    const cleanRequested = requestedFamily
+      .trim()
+      .replace(/^(['"])(.*)\1$/, "$2");
 
-    const parsedEntries = registered.map(spec => {
+    const parsedEntries = registered.map((spec) => {
       try {
         return { spec, font: create(Buffer.from(spec.bytes)) };
       } catch {
@@ -321,21 +319,21 @@ export function createEditorStore() {
 
     // 1. 元の指定フォント＋指定ウェイトが登録済みかつ全文字対応ならそのまま使う
     const exactMatch = parsedEntries.find(
-      e =>
+      (e) =>
         e.spec.family.toLowerCase() === cleanRequested.toLowerCase() &&
         e.spec.weight === weight &&
-        hasAllGlyphs(e.font)
+        hasAllGlyphs(e.font),
     );
     if (exactMatch) return exactMatch.spec.family;
 
     // 2. 指定ウェイト＋全文字（日本語含む）に対応している登録済みフォントを優先選択
     const capableWithWeight = parsedEntries.find(
-      e => e.spec.weight === weight && hasAllGlyphs(e.font)
+      (e) => e.spec.weight === weight && hasAllGlyphs(e.font),
     );
     if (capableWithWeight) return capableWithWeight.spec.family;
 
     // 3. ウェイト問わず全文字に対応しているフォントをフォールバック選択
-    const capable = parsedEntries.find(e => hasAllGlyphs(e.font));
+    const capable = parsedEntries.find((e) => hasAllGlyphs(e.font));
     if (capable) return capable.spec.family;
 
     return registered[0].family;
@@ -363,8 +361,9 @@ export function createEditorStore() {
 
       const text = isProject
         ? rawText
-        : inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w));
-
+        : inlineSvgStyles(rawText, (txt, ff, w) =>
+            pickCompatibleFont(txt, ff, w),
+          );
 
       const candidate = isProject
         ? await validateEditorDocument(JSON.parse(text), conversionOptions())
@@ -429,7 +428,7 @@ export function createEditorStore() {
       setBusy(false);
     }
   };
-/*
+  /*
   const loadExample = async (exampleId: string) => {
     if (!exampleId || busy()) return;
     const item = EXAMPLE_LIST.find((ex) => ex.id === exampleId);
