@@ -135,11 +135,30 @@ export default function Toolbar(props: { store: EditorStore }) {
           <button
             type="button"
             class="button button-outline"
+            title="保存済みセッションを消去して初期スライドに戻す"
+            disabled={props.store.busy()}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？",
+                )
+              ) {
+                props.store.resetSession();
+              }
+            }}
+          >
+            リセット
+          </button>
+
+          <button
+            type="button"
+            class="button button-outline"
             disabled={props.store.busy()}
             onClick={() => fontInput.click()}
           >
             フォント追加 ({props.store.fonts().length})
           </button>
+
 
           <details ref={exportDetails} class="export-menu">
             <summary class="button button-outline">エクスポート ▾</summary>
@@ -249,20 +268,6 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span class="toolbar-divider" />
           </Show>
 
-          {/*
-          <select
-            class="zoom-select"
-            aria-label="表示倍率"
-            value={props.store.zoom()}
-            onChange={(e) => props.store.setZoom(e.currentTarget.value)}
-          >
-            <option value="fit">画面に合わせる</option>
-            <option value="0.5">50%</option>
-            <option value="1">100%</option>
-            <option value="1.5">150%</option>
-            <option value="2">200%</option>
-          </select>
-*/}
           <select
             class="zoom-select"
             aria-label="表示倍率"
