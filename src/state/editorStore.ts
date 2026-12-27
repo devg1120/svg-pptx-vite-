@@ -823,6 +823,51 @@ export function createEditorStore() {
     }
   };
 
+  // 図形の重なり順序を変更する（最前面 / 1つ前面 / 1つ背面 / 最背面）
+  const moveLayerOrder = async (
+    direction: "front" | "forward" | "backward" | "back",
+    targetIds?: string[],
+  ) => {
+    const ids = targetIds ?? [...selectedIds()];
+    if (!ids.length || busy()) return;
+
+    if (direction === "front" || direction === "back") {
+      await edit([{ type: "reorder", ids, placement: direction }]);
+      return;
+    }
+
+    const currentNodes = nodes();
+    const idSet = new Set(ids);
+    const nextOrder = [...currentNodes];
+
+    if (direction === "forward") {
+      // 配列の後ろ側（画面の前面側）へ 1 つずつ移動
+      for (let i = nextOrder.length - 2; i >= 0; i--) {
+        if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i + 1].id)) {
+          [nextOrder[i], nextOrder[i + 1]] = [nextOrder[i + 1], nextOrder[i]];
+        }
+      }
+    } else if (direction === "backward") {
+      // 配列の前側（画面の背面側）へ 1 つずつ移動
+      for (let i = 1; i < nextOrder.length; i++) {
+        if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i - 1].id)) {
+          [nextOrder[i], nextOrder[i - 1]] = [nextOrder[i - 1], nextOrder[i]];
+        }
+      }
+    }
+
+    // すでに最前面/最背面で順序が変わらない場合はスキップ
+    if (nextOrder.every((n, idx) => n.id === currentNodes[idx].id)) return;
+
+    // 変更後の並び順を前から順に reorder("front") で確定（1回の Undo 履歴にまとめる）
+    const operations = nextOrder.map((n) => ({
+      type: "reorder",
+      ids: [n.id],
+      placement: "front",
+    }));
+    await edit(operations);
+  };
+
 
   return {
     doc,
@@ -852,6 +897,7 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    moveLayerOrder,
     addFontFile,
     exportArtifact,
     selectObject,

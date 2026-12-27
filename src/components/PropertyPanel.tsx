@@ -140,38 +140,43 @@ export default function PropertyPanel(props: { store: EditorStore }) {
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
-            <div class="property-actions">
+            <div class="property-grid" style={{ "margin-bottom": "8px" }}>
               <button
                 type="button"
-                class="button"
-                onClick={() =>
-                  props.store.edit([
-                    {
-                      type: "reorder",
-                      ids: [...props.store.selectedIds()],
-                      placement: "front",
-                    },
-                  ])
-                }
+                class="button button-outline"
+                title="一番手前に移動"
+                onClick={() => props.store.moveLayerOrder("front")}
               >
                 最前面へ
               </button>
               <button
                 type="button"
-                class="button"
-                onClick={() =>
-                  props.store.edit([
-                    {
-                      type: "reorder",
-                      ids: [...props.store.selectedIds()],
-                      placement: "back",
-                    },
-                  ])
-                }
+                class="button button-outline"
+                title="1つ手前に移動"
+                onClick={() => props.store.moveLayerOrder("forward")}
+              >
+                1つ前面へ
+              </button>
+              <button
+                type="button"
+                class="button button-outline"
+                title="1つ奥に移動"
+                onClick={() => props.store.moveLayerOrder("backward")}
+              >
+                1つ背面へ
+              </button>
+              <button
+                type="button"
+                class="button button-outline"
+                title="一番奥に移動"
+                onClick={() => props.store.moveLayerOrder("back")}
               >
                 最背面へ
               </button>
             </div>
+
+
+
             <button
               type="button"
               class="delete-button"
