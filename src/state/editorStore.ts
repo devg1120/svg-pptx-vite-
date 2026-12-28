@@ -136,6 +136,129 @@ export function createEditorStore() {
 
   const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
 
+
+// createEditorStore() のシグナル定義付近に追加
+const [clipboard, setClipboard] = createSignal<any[]>([]);
+
+  // 選択中オブジェクトをクリップボードへコピー
+  const copySelected = () => {
+    const targets = selectedNodes();
+    if (!targets.length) return;
+    setClipboard(JSON.parse(JSON.stringify(targets)));
+    notify(`${targets.length}個のオブジェクトをコピーしました`);
+  };
+
+  // クリップボード（または直接指定されたノード配列）から貼り付け
+  const pasteObjects = async (offset = 24, sourceItems?: any[]) => {
+    const current = doc();
+    // 直接渡された配列を優先し、なければ clipboard() を参照
+    const items = sourceItems ?? clipboard();
+    if (!current || !items.length || busy()) return;
+
+    setBusy(true);
+    try {
+      const newIds: string[] = [];
+      const shadowUpdates: any[] = [];
+
+      const svgFragments = items.map((node: any, idx: number) => {
+        const uid = `copy-${Date.now().toString(36)}-${idx}`;
+        newIds.push(uid);
+
+        const fill = node.fill
+          ? `fill="#${node.fill.color}" fill-opacity="${node.fill.opacity}"`
+          : 'fill="none"';
+
+        if (node.kind === "path") {
+          const shiftedCommands = node.commands
+            .map((cmd: any[]) =>
+              cmd
+                .map((val, i) => (i === 0 ? val : Number(val) + offset))
+                .join(" "),
+            )
+            .join(" ");
+
+          const s = node.stroke;
+          const stroke = s
+            ? ` stroke="#${s.color}" stroke-opacity="${s.opacity}" stroke-width="${s.width}" stroke-linecap="${s.linecap}" stroke-linejoin="${s.linejoin}" stroke-miterlimit="${s.miterlimit}"${s.dash ? ` stroke-dasharray="${s.dash.join(" ")}"` : ""}`
+            : "";
+
+          if (node.shadow) {
+            shadowUpdates.push({
+              type: "update",
+              id: uid,
+              changes: { shadow: { ...node.shadow } },
+            });
+          }
+
+          return `<path id="${uid}" d="${shiftedCommands}" ${fill}${stroke}/>`;
+        } else {
+          const escapedText = String(node.text)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+
+          return `<text id="${uid}" x="${node.x + offset}" y="${node.y + offset}" font-family="${node.fontFamily}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escapedText}</text>`;
+        }
+      });
+
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${svgFragments.join("\n")}\n</svg>\n`,
+      );
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      if (shadowUpdates.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          { baseRevision: next.revision, actor: "human", operations: shadowUpdates },
+          conversionOptions(),
+        );
+      }
+
+      await syncExportAndSave(next);
+      setSelectedIds(new Set(newIds));
+
+      // 連続貼り付け用に、ずらした座標の配列をクリップボードへ保存
+      setClipboard(
+        items.map((node: any) =>
+          node.kind === "path"
+            ? {
+                ...node,
+                commands: node.commands.map((cmd: any[]) =>
+                  cmd.map((v, i) => (i === 0 ? v : Number(v) + offset)),
+                ),
+              }
+            : { ...node, x: node.x + offset, y: node.y + offset },
+        ),
+      );
+      notify(`${newIds.length}個のオブジェクトを複製・貼り付けしました`);
+    } catch (e: any) {
+      notify(e.message || "貼り付けに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 選択中オブジェクトをその場で複製（ボタンや Ctrl+D 用）
+  const duplicateSelected = async () => {
+    const targets = selectedNodes();
+    if (!targets.length || busy()) return;
+    // シグナル経由ではなく、現在選択中のノードを直接渡す
+    await pasteObjects(24, JSON.parse(JSON.stringify(targets)));
+  };
+
+
   // Solid 2.0 の createEffect(compute, effect) で DOM 属性と localStorage を同期
   createEffect(
     () => theme(),
@@ -937,6 +1060,10 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    clipboard,
+    copySelected,
+    pasteObjects,
+    duplicateSelected,
     moveLayerOrder,
     addFontFile,
     exportArtifact,

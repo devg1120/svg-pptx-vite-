@@ -459,6 +459,14 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             </div>
             <button
               type="button"
+              class="button button-outline"
+              style={{ width: "100%", "margin-bottom": "8px" }}
+              onClick={() => props.store.duplicateSelected()}
+            >
+              選択オブジェクトを複製 (Ctrl+D)
+            </button>
+            <button
+              type="button"
               class="delete-button"
               onClick={() =>
                 props.store.edit(

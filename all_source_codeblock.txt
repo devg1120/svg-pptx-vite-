@@ -255,6 +255,19 @@ import type { EditorStore } from "../state/editorStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+type HandleDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+const HANDLE_CURSORS: Record<HandleDir, string> = {
+  nw: "nwse-resize",
+  n: "ns-resize",
+  ne: "nesw-resize",
+  e: "ew-resize",
+  se: "nwse-resize",
+  s: "ns-resize",
+  sw: "nesw-resize",
+  w: "ew-resize",
+};
+
 export default function Canvas(props: { store: EditorStore }) {
   let scrollContainer!: HTMLDivElement;
   let slideSurface!: HTMLDivElement;
@@ -276,6 +289,7 @@ export default function Canvas(props: { store: EditorStore }) {
 
   let gesture: {
     mode: "translate" | "scale" | "marquee";
+    handleDir?: HandleDir;
     pointerId: number;
     start: DOMPoint;
     current: DOMPoint;
@@ -286,7 +300,11 @@ export default function Canvas(props: { store: EditorStore }) {
     initialSelected: Set<string>;
     dx: number;
     dy: number;
-    scale: number;
+    originX: number;
+    originY: number;
+    scaleX: number;
+    scaleY: number;
+    uniform: boolean;
     moved: boolean;
   } | null = null;
 
@@ -321,10 +339,10 @@ export default function Canvas(props: { store: EditorStore }) {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
     }
     return {
-      x: gesture.bounds.x + (box.x - gesture.bounds.x) * gesture.scale,
-      y: gesture.bounds.y + (box.y - gesture.bounds.y) * gesture.scale,
-      width: box.width * gesture.scale,
-      height: box.height * gesture.scale,
+      x: gesture.originX + (box.x - gesture.originX) * gesture.scaleX,
+      y: gesture.originY + (box.y - gesture.originY) * gesture.scaleY,
+      width: box.width * gesture.scaleX,
+      height: box.height * gesture.scaleY,
     };
   };
 
@@ -343,21 +361,37 @@ export default function Canvas(props: { store: EditorStore }) {
     rect.setAttribute("class", "selection-outline");
     overlayGroup.append(rect);
 
-    const handleSize = 8 / currentZoom;
-    const handle = document.createElementNS(SVG_NS, "rect");
-    handle.setAttribute(
-      "x",
-      String(current.x + current.width - handleSize / 2),
-    );
-    handle.setAttribute(
-      "y",
-      String(current.y + current.height - handleSize / 2),
-    );
-    handle.setAttribute("width", String(handleSize));
-    handle.setAttribute("height", String(handleSize));
-    handle.setAttribute("class", "selection-handle");
-    handle.setAttribute("data-resize-handle", "true");
-    overlayGroup.append(handle);
+    const hs = 8 / currentZoom;
+    const half = hs / 2;
+    const x0 = current.x;
+    const xMid = current.x + current.width / 2;
+    const x1 = current.x + current.width;
+    const y0 = current.y;
+    const yMid = current.y + current.height / 2;
+    const y1 = current.y + current.height;
+
+    const handles: { dir: HandleDir; cx: number; cy: number }[] = [
+      { dir: "nw", cx: x0, cy: y0 },
+      { dir: "n", cx: xMid, cy: y0 },
+      { dir: "ne", cx: x1, cy: y0 },
+      { dir: "e", cx: x1, cy: yMid },
+      { dir: "se", cx: x1, cy: y1 },
+      { dir: "s", cx: xMid, cy: y1 },
+      { dir: "sw", cx: x0, cy: y1 },
+      { dir: "w", cx: x0, cy: yMid },
+    ];
+
+    for (const h of handles) {
+      const handle = document.createElementNS(SVG_NS, "rect");
+      handle.setAttribute("x", String(h.cx - half));
+      handle.setAttribute("y", String(h.cy - half));
+      handle.setAttribute("width", String(hs));
+      handle.setAttribute("height", String(hs));
+      handle.setAttribute("class", "selection-handle");
+      handle.setAttribute("data-resize-handle", h.dir);
+      handle.style.cursor = HANDLE_CURSORS[h.dir];
+      overlayGroup.append(handle);
+    }
   };
 
   const drawMarquee = () => {
@@ -488,7 +522,10 @@ export default function Canvas(props: { store: EditorStore }) {
             const feDrop = document.createElementNS(SVG_NS, "feDropShadow");
             feDrop.setAttribute("dx", String(Number(dx.toFixed(2))));
             feDrop.setAttribute("dy", String(Number(dy.toFixed(2))));
-            feDrop.setAttribute("stdDeviation", String(Number((node.shadow.blur / 2).toFixed(2))));
+            feDrop.setAttribute(
+              "stdDeviation",
+              String(Number((node.shadow.blur / 2).toFixed(2))),
+            );
             feDrop.setAttribute("flood-color", `#${node.shadow.color}`);
             feDrop.setAttribute("flood-opacity", String(node.shadow.opacity));
 
@@ -499,9 +536,6 @@ export default function Canvas(props: { store: EditorStore }) {
 
           svgRoot.append(path);
           elementMap.set(node.id, path);
-
-
-
         } else if (node.kind === "text") {
           const text = document.createElementNS(SVG_NS, "text");
           text.setAttribute("data-object-id", node.id);
@@ -598,9 +632,9 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!pt) return;
 
     const target = e.target as Element;
-    const isResize = target.getAttribute("data-resize-handle") === "true";
+    const handleAttr = target.getAttribute("data-resize-handle") as HandleDir | null;
 
-    if (!isResize) {
+    if (!handleAttr) {
       const hit =
         target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
         null;
@@ -623,7 +657,11 @@ export default function Canvas(props: { store: EditorStore }) {
           initialSelected: base,
           dx: 0,
           dy: 0,
-          scale: 1,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          uniform: false,
           moved: false,
         };
         return;
@@ -638,10 +676,19 @@ export default function Canvas(props: { store: EditorStore }) {
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
 
+    // ドラッグ方向に応じた固定点（反対側の角・辺）を計算
+    let originX = bounds.x;
+    let originY = bounds.y;
+    if (handleAttr) {
+      if (handleAttr.includes("w")) originX = bounds.x + bounds.width;
+      if (handleAttr.includes("n")) originY = bounds.y + bounds.height;
+    }
+
     e.preventDefault();
     scrollContainer.setPointerCapture(e.pointerId);
     gesture = {
-      mode: isResize ? "scale" : "translate",
+      mode: handleAttr ? "scale" : "translate",
+      handleDir: handleAttr ?? undefined,
       pointerId: e.pointerId,
       start: pt,
       current: pt,
@@ -652,7 +699,11 @@ export default function Canvas(props: { store: EditorStore }) {
       initialSelected: new Set(latestState.selectedIds),
       dx: 0,
       dy: 0,
-      scale: 1,
+      originX,
+      originY,
+      scaleX: 1,
+      scaleY: 1,
+      uniform: false,
       moved: false,
     };
   };
@@ -677,20 +728,47 @@ export default function Canvas(props: { store: EditorStore }) {
     gesture.dx = pt.x - gesture.start.x;
     gesture.dy = pt.y - gesture.start.y;
 
-    if (gesture.mode === "scale") {
+    if (gesture.mode === "scale" && gesture.handleDir) {
+      const dir = gesture.handleDir;
       const { width, height } = gesture.bounds;
-      const denom = width * width + height * height;
-      if (!denom) return;
-      gesture.scale = Math.max(
-        0.02,
-        Math.min(100, 1 + (gesture.dx * width + gesture.dy * height) / denom),
-      );
+      const minSize = 4;
+
+      let sx = 1;
+      let sy = 1;
+
+      if (dir.includes("e") && width > 0) {
+        sx = Math.max(minSize / width, Math.min(100, (width + gesture.dx) / width));
+      } else if (dir.includes("w") && width > 0) {
+        sx = Math.max(minSize / width, Math.min(100, (width - gesture.dx) / width));
+      }
+
+      if (dir.includes("s") && height > 0) {
+        sy = Math.max(minSize / height, Math.min(100, (height + gesture.dy) / height));
+      } else if (dir.includes("n") && height > 0) {
+        sy = Math.max(minSize / height, Math.min(100, (height - gesture.dy) / height));
+      }
+
+      const isCorner =
+        (dir.includes("n") || dir.includes("s")) &&
+        (dir.includes("e") || dir.includes("w"));
+
+      if (isCorner && e.shiftKey) {
+        const s = Math.max(sx, sy);
+        sx = s;
+        sy = s;
+        gesture.uniform = true;
+      } else {
+        gesture.uniform = isCorner && Math.abs(sx - sy) < 1e-4;
+      }
+
+      gesture.scaleX = sx;
+      gesture.scaleY = sy;
     }
 
     const transform =
       gesture.mode === "translate"
         ? `translate(${gesture.dx} ${gesture.dy})`
-        : `translate(${gesture.bounds.x} ${gesture.bounds.y}) scale(${gesture.scale}) translate(${-gesture.bounds.x} ${-gesture.bounds.y})`;
+        : `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`;
 
     for (const id of gesture.ids) {
       elementMap.get(id)?.setAttribute("transform", transform);
@@ -751,14 +829,25 @@ export default function Canvas(props: { store: EditorStore }) {
           dy: completed.dy,
         },
       ]);
-    } else {
+    } else if (completed.uniform) {
       props.store.edit([
         {
           type: "scale",
           ids: completed.ids,
-          originX: completed.bounds.x,
-          originY: completed.bounds.y,
-          scale: completed.scale,
+          originX: completed.originX,
+          originY: completed.originY,
+          scale: completed.scaleX,
+        },
+      ]);
+    } else {
+      props.store.edit([
+        {
+          type: "scaleXY",
+          ids: completed.ids,
+          originX: completed.originX,
+          originY: completed.originY,
+          scaleX: completed.scaleX,
+          scaleY: completed.scaleY,
         },
       ]);
     }
@@ -1794,6 +1883,138 @@ export default function Toolbar(props: { store: EditorStore }) {
                     </svg>
                   ),
                 },
+                {
+                  kind: "ellipse",
+                  title: "楕円を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <ellipse
+                        cx="8"
+                        cy="8"
+                        rx="6"
+                        ry="4"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "triangle",
+                  title: "三角形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2.5 14,13 2,13"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "parallelogram",
+                  title: "平行四辺形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="4.5,3.5 14,3.5 11.5,12.5 2,12.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "hexagon",
+                  title: "六角形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="5,2.5 11,2.5 14,8 11,13.5 5,13.5 2,8"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "cylinder",
+                  title: "円柱（データベース）を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <ellipse
+                        cx="8"
+                        cy="4"
+                        rx="4.8"
+                        ry="1.8"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        fill="none"
+                      />
+                      <path
+                        d="M3.2 4v8c0 1 2.1 1.8 4.8 1.8s4.8-.8 4.8-1.8V4"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "star",
+                  title: "星形を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <polygon
+                        points="8,2 9.8,5.8 14,6.3 10.9,9.2 11.7,13.4 8,11.4 4.3,13.4 5.1,9.2 2,6.3 6.2,5.8"
+                        stroke="currentColor"
+                        stroke-width="1.3"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "brace",
+                  title: "ブレース括弧を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M6.5 2.5C8 2.5 8 3.8 8 5.2v1.6C8 7.6 8.8 8 9.8 8 8.8 8 8 8.4 8 9.2v1.6c0 1.4 0 2.7-1.5 2.7"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+                {
+                  kind: "elbow-arrow",
+                  title: "カギ線矢印を追加",
+                  svg: (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M2.5 4.5H8v7h5.2M10.5 9l3 2.5-3 2.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        fill="none"
+                      />
+                    </svg>
+                  ),
+                },
+
               ] as { kind: AddShapeKind; title: string; svg: any }[]
             ).map((item) => (
               <button
@@ -2459,10 +2680,12 @@ function operationsCheck(operations) {
   const keys = {
     translate: ["type", "ids", "dx", "dy"],
     scale: ["type", "ids", "originX", "originY", "scale"],
+    scaleXY: ["type", "ids", "originX", "originY", "scaleX", "scaleY"],
     update: ["type", "id", "changes"],
     reorder: ["type", "ids", "placement"],
     delete: ["type", "ids"],
   };
+
   for (const operation of operations) {
     if (
       typeof operation?.type !== "string" ||
@@ -2483,6 +2706,13 @@ function operationsCheck(operations) {
       number(operation.originY, "originY");
       positive(operation.scale, "scale");
     }
+    if (operation.type === "scaleXY") {
+      number(operation.originX, "originX");
+      number(operation.originY, "originY");
+      positive(operation.scaleX, "scaleX");
+      positive(operation.scaleY, "scaleY");
+    }
+
     if (operation.type === "reorder")
       enumValue(operation.placement, ["front", "back"], "placement");
     if (operation.type === "update") {
@@ -2490,7 +2720,7 @@ function operationsCheck(operations) {
       object(
         operation.changes,
         "changes",
-        [...TEXT_CHANGES, "fill", "stroke"],
+       [...TEXT_CHANGES, "fill", "stroke", "shadow"],
         [],
       );
       if (!Object.keys(operation.changes).length)
@@ -2763,19 +2993,35 @@ export async function applyEditorEdits(value, request, options = {}) {
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];
         continue;
       }
-      const scaling = operation.type === "scale";
+      //const scaling = operation.type === "scale";
+      const isUniformScale = operation.type === "scale";
+      const isNonUniformScale = operation.type === "scaleXY";
+      const scaling = isUniformScale || isNonUniformScale;
+      const sx = isUniformScale
+        ? operation.scale
+        : isNonUniformScale
+          ? operation.scaleX
+          : 1;
+      const sy = isUniformScale
+        ? operation.scale
+        : isNonUniformScale
+          ? operation.scaleY
+          : 1;
+
       const transform = (coordinate, axis) =>
         scaling
           ? operation[`origin${axis}`] +
-            (coordinate - operation[`origin${axis}`]) * operation.scale
+            (coordinate - operation[`origin${axis}`]) *
+              (axis === "X" ? sx : sy)
           : coordinate + operation[axis === "X" ? "dx" : "dy"];
+
       if (node.kind === "path") {
         node.commands = node.commands.map((command) =>
           command.map((val, i) =>
             i ? transform(val, i % 2 ? "X" : "Y") : val,
           ),
         );
-        if (scaling && node.stroke) {
+        if (isUniformScale && node.stroke) {
           node.stroke.width *= operation.scale;
           if (node.stroke.dash)
             node.stroke.dash = node.stroke.dash.map(
@@ -2785,8 +3031,12 @@ export async function applyEditorEdits(value, request, options = {}) {
       } else {
         node.x = transform(node.x, "X");
         node.y = transform(node.y, "Y");
-        if (scaling) node.fontSize *= operation.scale;
+        if (scaling) {
+          const avgScale = isUniformScale ? operation.scale : (sx + sy) / 2;
+          node.fontSize *= avgScale;
+        }
       }
+
     }
     sceneCheck(scene, registry, options, true);
   }
@@ -6453,12 +6703,19 @@ export type AddShapeKind =
   | "rect"
   | "round-rect"
   | "circle"
-  | "diamond"
+  | "ellipse"
+  | "triangle"
+  | "parallelogram"
+  | "hexagon"
+  | "cylinder"
+  | "star"
   | "callout"
+  | "brace"
   | "line"
   | "arrow"
   | "double-arrow"
-  | "dashed-arrow";
+  | "dashed-arrow"
+  | "elbow-arrow";
 
 
 export function createEditorStore() {
@@ -7151,6 +7408,39 @@ export function createEditorStore() {
           label: "破線矢印",
           svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
+        ellipse: {
+          label: "楕円",
+          svg: `<ellipse id="${uid}" cx="${cx}" cy="${cy}" rx="85" ry="48" fill="#FDF2F8" fill-opacity="1" stroke="#DB2777" stroke-opacity="1" stroke-width="2"/>`,
+        },
+        triangle: {
+          label: "三角形",
+          svg: `<polygon id="${uid}" points="${cx},${cy - 52} ${cx + 68},${cy + 48} ${cx - 68},${cy + 48}" fill="#F0FDF4" fill-opacity="1" stroke="#16A34A" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        parallelogram: {
+          label: "平行四辺形（入出力）",
+          svg: `<polygon id="${uid}" points="${cx - 65},${cy - 45} ${cx + 90},${cy - 45} ${cx + 65},${cy + 45} ${cx - 90},${cy + 45}" fill="#EEF2FF" fill-opacity="1" stroke="#4F46E5" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        hexagon: {
+          label: "六角形（準備・プロセス）",
+          svg: `<polygon id="${uid}" points="${cx - 58},${cy - 46} ${cx + 58},${cy - 46} ${cx + 88},${cy} ${cx + 58},${cy + 46} ${cx - 58},${cy + 46} ${cx - 88},${cy}" fill="#F5F3FF" fill-opacity="1" stroke="#7C3AED" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        cylinder: {
+          label: "円柱（データベース）",
+          svg: `<path id="${uid}" d="M ${cx - 52} ${cy - 42} A 52 16 0 0 1 ${cx + 52} ${cy - 42} V ${cy + 42} A 52 16 0 0 1 ${cx - 52} ${cy + 42} Z M ${cx - 52} ${cy - 42} A 52 16 0 0 0 ${cx + 52} ${cy - 42}" fill="#ECFEFF" fill-opacity="1" stroke="#0891B2" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        star: {
+          label: "星形",
+          svg: `<polygon id="${uid}" points="${cx},${cy - 54} ${cx + 16},${cy - 18} ${cx + 54},${cy - 14} ${cx + 25},${cy + 12} ${cx + 34},${cy + 50} ${cx},${cy + 30} ${cx - 34},${cy + 50} ${cx - 25},${cy + 12} ${cx - 54},${cy - 14} ${cx - 16},${cy - 18}" fill="#FEFCE8" fill-opacity="1" stroke="#EAB308" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
+        },
+        brace: {
+          label: "ブレース括弧（グループ化）",
+          svg: `<path id="${uid}" d="M ${cx - 12} ${cy - 65} C ${cx + 4} ${cy - 65} ${cx + 4} ${cy - 50} ${cx + 4} ${cy - 32} L ${cx + 4} ${cy - 12} C ${cx + 4} ${cy - 4} ${cx + 10} ${cy} ${cx + 18} ${cy} C ${cx + 10} ${cy} ${cx + 4} ${cy + 4} ${cx + 4} ${cy + 12} L ${cx + 4} ${cy + 32} C ${cx + 4} ${cy + 50} ${cx + 4} ${cy + 65} ${cx - 12} ${cy + 65}" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round"/>`,
+        },
+        "elbow-arrow": {
+          label: "カギ線矢印（クランク）",
+          svg: `<path id="${uid}" d="M ${cx - 80} ${cy - 35} H ${cx} V ${cy + 35} H ${cx + 68} M ${cx + 68} ${cy + 28} L ${cx + 80} ${cy + 35} L ${cx + 68} ${cy + 42} Z" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        },
+
       };
 
       const chosen = shapes[kind];
@@ -7582,6 +7872,7 @@ button:active:not(:disabled) {
   font-size: 10px;
   color: var(--muted);
 }
+/*
 .editor-toolbar {
   height: 33px;
   display: flex;
@@ -7591,6 +7882,20 @@ button:active:not(:disabled) {
   padding: 0 24px;
   flex-shrink: 0;
   background: #fff;
+}
+*/
+.editor-toolbar {
+  min-height: 33px;
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 24px;
+  gap: 6px;
+  flex-shrink: 0;
+  background: var(--panel);
 }
 .toolbar-group {
   display: flex;
@@ -8631,13 +8936,19 @@ summary.button-outline:hover {
   border-top-right-radius: 7px;
   border-bottom-right-radius: 7px;
 }
-
+/*
 .shape-icon-group {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-
+*/
+.shape-icon-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
 .shape-icon-button {
   width: 26px;
   height: 24px;

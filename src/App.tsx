@@ -39,6 +39,22 @@ export default function App() {
         const all = new Set<string>(store.nodes().map((n: any) => n.id));
         store.selectObject(null);
         all.forEach((id) => store.selectObject(id, true));
+      } else if (cmd && key === "c") {
+        if (store.selectedIds().size) {
+          e.preventDefault();
+          store.copySelected();
+        }
+      } else if (cmd && key === "v") {
+        if (store.clipboard().length) {
+          e.preventDefault();
+          store.pasteObjects();
+        }
+      } else if (cmd && key === "d") {
+        if (store.selectedIds().size) {
+          e.preventDefault();
+          store.duplicateSelected();
+        }
+
       } else if (
         store.selectedIds().size &&
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
