@@ -1,4 +1,4 @@
-import { createEffect, onSettled, createSignal } from "solid-js";
+import { createEffect, onSettled, createSignal, Show } from "solid-js";
 import type { EditorStore } from "../state/editorStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -21,6 +21,24 @@ export default function Canvas(props: { store: EditorStore }) {
   let slideSurface!: HTMLDivElement;
 
   const [zoomScale, setZoomScale] = createSignal(1);
+
+  const [editingText, setEditingText] = createSignal<{
+    id: string;
+    value: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    fontSize: number;
+    fontFamily: string;
+    fontWeight: number;
+    fontStyle: string;
+    color: string;
+    anchor: "start" | "middle" | "end";
+  } | null>(null);
+
+  let inlineInputRef: HTMLInputElement | undefined;
+
   let svgRoot: SVGSVGElement | null = null;
   let overlayGroup: SVGGElement | null = null;
   const elementMap = new Map<string, SVGGraphicsElement>();
@@ -374,6 +392,81 @@ export default function Canvas(props: { store: EditorStore }) {
     return new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
   };
 
+  let lastClickTime = 0;
+  let lastClickId: string | null = null;
+
+  // テキストのインライン編集を開始する共通関数
+  const startTextEdit = (hitId: string) => {
+    if (props.store.busy() || !svgRoot || !slideSurface) return false;
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
+    if (!node || node.kind !== "text") return false;
+
+    const el = elementMap.get(hitId);
+    if (!el) return false;
+
+    const surfaceRect = slideSurface.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const z = zoomScale();
+
+    const scaledFontSize = node.fontSize * z;
+    const inputHeight = Math.max(26, elRect.height + 10);
+    const inputWidth = Math.max(150, elRect.width + 56);
+
+    let left = elRect.left - surfaceRect.left - 6;
+    if (node.anchor === "middle") {
+      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
+    } else if (node.anchor === "end") {
+      left = elRect.right - surfaceRect.left - inputWidth + 6;
+    }
+
+    const top = elRect.top - surfaceRect.top - 5;
+
+    setEditingText({
+      id: node.id,
+      value: node.text,
+      left,
+      top,
+      width: inputWidth,
+      height: inputHeight,
+      fontSize: scaledFontSize,
+      fontFamily: node.fontFamily,
+      fontWeight: node.fontWeight,
+      fontStyle: node.fontStyle,
+      color: `#${node.fill.color}`,
+      anchor: node.anchor,
+    });
+
+    setTimeout(() => {
+      inlineInputRef?.focus();
+      inlineInputRef?.select();
+    }, 0);
+    return true;
+  };
+
+  // テキスト編集の確定（変更があれば store.edit を実行）
+  const commitTextEdit = async () => {
+    const current = editingText();
+    if (!current) return;
+    setEditingText(null);
+
+    const trimmed = current.value.trim();
+    if (!trimmed) return;
+
+    const originalNode = latestState.scene?.nodes?.find(
+      (n: any) => n.id === current.id,
+    );
+    if (originalNode && originalNode.text !== current.value) {
+      await props.store.edit([
+        {
+          type: "update",
+          id: current.id,
+          changes: { text: current.value },
+        },
+      ]);
+    }
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     if (props.store.busy() || !svgRoot || e.button !== 0 || gesture) return;
     const pt = pointFromEvent(e);
@@ -385,7 +478,29 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!handleAttr) {
       const hit =
         target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
+        document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .find((el) => el.hasAttribute("data-object-id"))
+          ?.getAttribute("data-object-id") ??
         null;
+
+      // 400ms 以内に同じオブジェクトを再クリックしたらダブルクリックと判定
+      const now = Date.now();
+      if (hit && hit === lastClickId && now - lastClickTime < 400) {
+        lastClickTime = 0;
+        lastClickId = null;
+        if (startTextEdit(hit)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      lastClickTime = now;
+      lastClickId = hit;
+
+
+
+
       if (!hit) {
         const base = e.shiftKey
           ? new Set(latestState.selectedIds)
@@ -601,17 +716,136 @@ export default function Canvas(props: { store: EditorStore }) {
     }
   };
 
+
+  // ダブルクリックでテキストのインライン編集を開始
+  const onDoubleClick = (e: MouseEvent) => {
+    if (props.store.busy() || !svgRoot || !slideSurface) return;
+
+    const target = e.target as Element;
+    const hitId =
+      target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
+      null;
+    if (!hitId) return;
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
+    if (!node || node.kind !== "text") return;
+
+    const el = elementMap.get(hitId);
+    if (!el) return;
+
+    // SVG要素の画面上の位置を取得し、slideSurface 基準の相対座標へ変換
+    const surfaceRect = slideSurface.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const z = zoomScale();
+
+    const scaledFontSize = node.fontSize * z;
+    const inputHeight = Math.max(24, elRect.height + 8);
+    const inputWidth = Math.max(140, elRect.width + 48);
+
+    // text-anchor に合わせて入力欄の左端位置を調整
+    let left = elRect.left - surfaceRect.left - 4;
+    if (node.anchor === "middle") {
+      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
+    } else if (node.anchor === "end") {
+      left = elRect.right - surfaceRect.left - inputWidth + 4;
+    }
+
+    const top = elRect.top - surfaceRect.top - 4;
+
+    setEditingText({
+      id: node.id,
+      value: node.text,
+      left,
+      top,
+      width: inputWidth,
+      height: inputHeight,
+      fontSize: scaledFontSize,
+      fontFamily: node.fontFamily,
+      fontWeight: node.fontWeight,
+      fontStyle: node.fontStyle,
+      color: `#${node.fill.color}`,
+      anchor: node.anchor,
+    });
+
+    // DOM描画後に自動フォーカス＆全選択
+    requestAnimationFrame(() => {
+      inlineInputRef?.focus();
+      inlineInputRef?.select();
+    });
+  };
+
+  // 色の明るさ（輝度）を判定するヘルパー（Canvas.tsx 内に追加）
+  const isLightHex = (hex: string) => {
+    const clean = hex.replace("#", "");
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 > 200;
+  };
+
   return (
     <div
       ref={scrollContainer}
       class="canvas-scroll"
-      onPointerDown={onPointerDown}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement)?.closest(".inline-text-editor")) return;
+        onPointerDown(e);
+      }}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
       <div class="slide-mat">
         <div ref={slideSurface} class="slide-surface" tabIndex={0} />
+        <Show when={editingText()}>
+          <input
+            ref={inlineInputRef}
+            type="text"
+            class="inline-text-editor"
+            value={editingText()!.value}
+
+            style={{
+              left: `${editingText()!.left}px`,
+              top: `${editingText()!.top}px`,
+              width: `${editingText()!.width}px`,
+              height: `${editingText()!.height}px`,
+              "font-size": `${editingText()!.fontSize}px`,
+              "font-family": editingText()!.fontFamily,
+              "font-weight": String(editingText()!.fontWeight),
+              "font-style": editingText()!.fontStyle,
+              color: editingText()!.color,
+              "background-color": isLightHex(editingText()!.color)
+                ? "#1e293b"
+                : "#ffffff",
+              "text-align":
+                editingText()!.anchor === "middle"
+                  ? "center"
+                  : editingText()!.anchor === "end"
+                    ? "right"
+                    : "left",
+            }}
+
+            onInput={(e) => {
+              const val = e.currentTarget.value;
+              setEditingText((prev) =>
+                prev ? { ...prev, value: val } : null,
+              );
+            }}
+            onBlur={() => commitTextEdit()}
+            onKeyDown={(e) => {
+              if (e.isComposing) return;
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitTextEdit();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setEditingText(null);
+              }
+            }}
+          />
+        </Show>
       </div>
     </div>
   );
+
 }

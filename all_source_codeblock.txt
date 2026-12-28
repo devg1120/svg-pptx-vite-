@@ -122,6 +122,22 @@ export default function App() {
         const all = new Set<string>(store.nodes().map((n: any) => n.id));
         store.selectObject(null);
         all.forEach((id) => store.selectObject(id, true));
+      } else if (cmd && key === "c") {
+        if (store.selectedIds().size) {
+          e.preventDefault();
+          store.copySelected();
+        }
+      } else if (cmd && key === "v") {
+        if (store.clipboard().length) {
+          e.preventDefault();
+          store.pasteObjects();
+        }
+      } else if (cmd && key === "d") {
+        if (store.selectedIds().size) {
+          e.preventDefault();
+          store.duplicateSelected();
+        }
+
       } else if (
         store.selectedIds().size &&
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
@@ -250,7 +266,7 @@ export default function App() {
 
 ```tsx:./src/components/Canvas.tsx
 
-import { createEffect, onSettled, createSignal } from "solid-js";
+import { createEffect, onSettled, createSignal, Show } from "solid-js";
 import type { EditorStore } from "../state/editorStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -273,6 +289,24 @@ export default function Canvas(props: { store: EditorStore }) {
   let slideSurface!: HTMLDivElement;
 
   const [zoomScale, setZoomScale] = createSignal(1);
+
+  const [editingText, setEditingText] = createSignal<{
+    id: string;
+    value: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    fontSize: number;
+    fontFamily: string;
+    fontWeight: number;
+    fontStyle: string;
+    color: string;
+    anchor: "start" | "middle" | "end";
+  } | null>(null);
+
+  let inlineInputRef: HTMLInputElement | undefined;
+
   let svgRoot: SVGSVGElement | null = null;
   let overlayGroup: SVGGElement | null = null;
   const elementMap = new Map<string, SVGGraphicsElement>();
@@ -626,6 +660,81 @@ export default function Canvas(props: { store: EditorStore }) {
     return new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
   };
 
+  let lastClickTime = 0;
+  let lastClickId: string | null = null;
+
+  // テキストのインライン編集を開始する共通関数
+  const startTextEdit = (hitId: string) => {
+    if (props.store.busy() || !svgRoot || !slideSurface) return false;
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
+    if (!node || node.kind !== "text") return false;
+
+    const el = elementMap.get(hitId);
+    if (!el) return false;
+
+    const surfaceRect = slideSurface.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const z = zoomScale();
+
+    const scaledFontSize = node.fontSize * z;
+    const inputHeight = Math.max(26, elRect.height + 10);
+    const inputWidth = Math.max(150, elRect.width + 56);
+
+    let left = elRect.left - surfaceRect.left - 6;
+    if (node.anchor === "middle") {
+      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
+    } else if (node.anchor === "end") {
+      left = elRect.right - surfaceRect.left - inputWidth + 6;
+    }
+
+    const top = elRect.top - surfaceRect.top - 5;
+
+    setEditingText({
+      id: node.id,
+      value: node.text,
+      left,
+      top,
+      width: inputWidth,
+      height: inputHeight,
+      fontSize: scaledFontSize,
+      fontFamily: node.fontFamily,
+      fontWeight: node.fontWeight,
+      fontStyle: node.fontStyle,
+      color: `#${node.fill.color}`,
+      anchor: node.anchor,
+    });
+
+    setTimeout(() => {
+      inlineInputRef?.focus();
+      inlineInputRef?.select();
+    }, 0);
+    return true;
+  };
+
+  // テキスト編集の確定（変更があれば store.edit を実行）
+  const commitTextEdit = async () => {
+    const current = editingText();
+    if (!current) return;
+    setEditingText(null);
+
+    const trimmed = current.value.trim();
+    if (!trimmed) return;
+
+    const originalNode = latestState.scene?.nodes?.find(
+      (n: any) => n.id === current.id,
+    );
+    if (originalNode && originalNode.text !== current.value) {
+      await props.store.edit([
+        {
+          type: "update",
+          id: current.id,
+          changes: { text: current.value },
+        },
+      ]);
+    }
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     if (props.store.busy() || !svgRoot || e.button !== 0 || gesture) return;
     const pt = pointFromEvent(e);
@@ -637,7 +746,29 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!handleAttr) {
       const hit =
         target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
+        document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .find((el) => el.hasAttribute("data-object-id"))
+          ?.getAttribute("data-object-id") ??
         null;
+
+      // 400ms 以内に同じオブジェクトを再クリックしたらダブルクリックと判定
+      const now = Date.now();
+      if (hit && hit === lastClickId && now - lastClickTime < 400) {
+        lastClickTime = 0;
+        lastClickId = null;
+        if (startTextEdit(hit)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      lastClickTime = now;
+      lastClickId = hit;
+
+
+
+
       if (!hit) {
         const base = e.shiftKey
           ? new Set(latestState.selectedIds)
@@ -853,19 +984,123 @@ export default function Canvas(props: { store: EditorStore }) {
     }
   };
 
+
+  // ダブルクリックでテキストのインライン編集を開始
+  const onDoubleClick = (e: MouseEvent) => {
+    if (props.store.busy() || !svgRoot || !slideSurface) return;
+
+    const target = e.target as Element;
+    const hitId =
+      target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
+      null;
+    if (!hitId) return;
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
+    if (!node || node.kind !== "text") return;
+
+    const el = elementMap.get(hitId);
+    if (!el) return;
+
+    // SVG要素の画面上の位置を取得し、slideSurface 基準の相対座標へ変換
+    const surfaceRect = slideSurface.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const z = zoomScale();
+
+    const scaledFontSize = node.fontSize * z;
+    const inputHeight = Math.max(24, elRect.height + 8);
+    const inputWidth = Math.max(140, elRect.width + 48);
+
+    // text-anchor に合わせて入力欄の左端位置を調整
+    let left = elRect.left - surfaceRect.left - 4;
+    if (node.anchor === "middle") {
+      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
+    } else if (node.anchor === "end") {
+      left = elRect.right - surfaceRect.left - inputWidth + 4;
+    }
+
+    const top = elRect.top - surfaceRect.top - 4;
+
+    setEditingText({
+      id: node.id,
+      value: node.text,
+      left,
+      top,
+      width: inputWidth,
+      height: inputHeight,
+      fontSize: scaledFontSize,
+      fontFamily: node.fontFamily,
+      fontWeight: node.fontWeight,
+      fontStyle: node.fontStyle,
+      color: `#${node.fill.color}`,
+      anchor: node.anchor,
+    });
+
+    // DOM描画後に自動フォーカス＆全選択
+    requestAnimationFrame(() => {
+      inlineInputRef?.focus();
+      inlineInputRef?.select();
+    });
+  };
+
   return (
     <div
       ref={scrollContainer}
       class="canvas-scroll"
-      onPointerDown={onPointerDown}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement)?.closest(".inline-text-editor")) return;
+        onPointerDown(e);
+      }}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
       <div class="slide-mat">
         <div ref={slideSurface} class="slide-surface" tabIndex={0} />
+        <Show when={editingText()}>
+          <input
+            ref={inlineInputRef}
+            type="text"
+            class="inline-text-editor"
+            value={editingText()!.value}
+            style={{
+              left: `${editingText()!.left}px`,
+              top: `${editingText()!.top}px`,
+              width: `${editingText()!.width}px`,
+              height: `${editingText()!.height}px`,
+              "font-size": `${editingText()!.fontSize}px`,
+              "font-family": editingText()!.fontFamily,
+              "font-weight": String(editingText()!.fontWeight),
+              "font-style": editingText()!.fontStyle,
+              color: editingText()!.color,
+              "text-align":
+                editingText()!.anchor === "middle"
+                  ? "center"
+                  : editingText()!.anchor === "end"
+                    ? "right"
+                    : "left",
+            }}
+            onInput={(e) => {
+              const val = e.currentTarget.value;
+              setEditingText((prev) =>
+                prev ? { ...prev, value: val } : null,
+              );
+            }}
+            onBlur={() => commitTextEdit()}
+            onKeyDown={(e) => {
+              if (e.isComposing) return;
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitTextEdit();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setEditingText(null);
+              }
+            }}
+          />
+        </Show>
       </div>
     </div>
   );
+
 }
 
 ```
@@ -1406,6 +1641,14 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 最背面へ
               </button>
             </div>
+            <button
+              type="button"
+              class="button button-outline"
+              style={{ width: "100%", "margin-bottom": "8px" }}
+              onClick={() => props.store.duplicateSelected()}
+            >
+              選択オブジェクトを複製 (Ctrl+D)
+            </button>
             <button
               type="button"
               class="delete-button"
@@ -6742,6 +6985,129 @@ export function createEditorStore() {
 
   const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
 
+
+// createEditorStore() のシグナル定義付近に追加
+const [clipboard, setClipboard] = createSignal<any[]>([]);
+
+  // 選択中オブジェクトをクリップボードへコピー
+  const copySelected = () => {
+    const targets = selectedNodes();
+    if (!targets.length) return;
+    setClipboard(JSON.parse(JSON.stringify(targets)));
+    notify(`${targets.length}個のオブジェクトをコピーしました`);
+  };
+
+  // クリップボード（または直接指定されたノード配列）から貼り付け
+  const pasteObjects = async (offset = 24, sourceItems?: any[]) => {
+    const current = doc();
+    // 直接渡された配列を優先し、なければ clipboard() を参照
+    const items = sourceItems ?? clipboard();
+    if (!current || !items.length || busy()) return;
+
+    setBusy(true);
+    try {
+      const newIds: string[] = [];
+      const shadowUpdates: any[] = [];
+
+      const svgFragments = items.map((node: any, idx: number) => {
+        const uid = `copy-${Date.now().toString(36)}-${idx}`;
+        newIds.push(uid);
+
+        const fill = node.fill
+          ? `fill="#${node.fill.color}" fill-opacity="${node.fill.opacity}"`
+          : 'fill="none"';
+
+        if (node.kind === "path") {
+          const shiftedCommands = node.commands
+            .map((cmd: any[]) =>
+              cmd
+                .map((val, i) => (i === 0 ? val : Number(val) + offset))
+                .join(" "),
+            )
+            .join(" ");
+
+          const s = node.stroke;
+          const stroke = s
+            ? ` stroke="#${s.color}" stroke-opacity="${s.opacity}" stroke-width="${s.width}" stroke-linecap="${s.linecap}" stroke-linejoin="${s.linejoin}" stroke-miterlimit="${s.miterlimit}"${s.dash ? ` stroke-dasharray="${s.dash.join(" ")}"` : ""}`
+            : "";
+
+          if (node.shadow) {
+            shadowUpdates.push({
+              type: "update",
+              id: uid,
+              changes: { shadow: { ...node.shadow } },
+            });
+          }
+
+          return `<path id="${uid}" d="${shiftedCommands}" ${fill}${stroke}/>`;
+        } else {
+          const escapedText = String(node.text)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+
+          return `<text id="${uid}" x="${node.x + offset}" y="${node.y + offset}" font-family="${node.fontFamily}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escapedText}</text>`;
+        }
+      });
+
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${svgFragments.join("\n")}\n</svg>\n`,
+      );
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      if (shadowUpdates.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          { baseRevision: next.revision, actor: "human", operations: shadowUpdates },
+          conversionOptions(),
+        );
+      }
+
+      await syncExportAndSave(next);
+      setSelectedIds(new Set(newIds));
+
+      // 連続貼り付け用に、ずらした座標の配列をクリップボードへ保存
+      setClipboard(
+        items.map((node: any) =>
+          node.kind === "path"
+            ? {
+                ...node,
+                commands: node.commands.map((cmd: any[]) =>
+                  cmd.map((v, i) => (i === 0 ? v : Number(v) + offset)),
+                ),
+              }
+            : { ...node, x: node.x + offset, y: node.y + offset },
+        ),
+      );
+      notify(`${newIds.length}個のオブジェクトを複製・貼り付けしました`);
+    } catch (e: any) {
+      notify(e.message || "貼り付けに失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 選択中オブジェクトをその場で複製（ボタンや Ctrl+D 用）
+  const duplicateSelected = async () => {
+    const targets = selectedNodes();
+    if (!targets.length || busy()) return;
+    // シグナル経由ではなく、現在選択中のノードを直接渡す
+    await pasteObjects(24, JSON.parse(JSON.stringify(targets)));
+  };
+
+
   // Solid 2.0 の createEffect(compute, effect) で DOM 属性と localStorage を同期
   createEffect(
     () => theme(),
@@ -7543,6 +7909,10 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    clipboard,
+    copySelected,
+    pasteObjects,
+    duplicateSelected,
     moveLayerOrder,
     addFontFile,
     exportArtifact,
@@ -8970,6 +9340,24 @@ summary.button-outline:hover {
   stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
+}
+
+
+/* キャンバス上のテキスト直接編集オーバーレイ */
+.inline-text-editor {
+  position: absolute;
+  z-index: 10;
+  padding: 2px 6px;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  outline: none;
+  line-height: 1.2;
+}
+
+:root[data-theme="dark"] .inline-text-editor {
+  background: rgba(28, 31, 36, 0.94);
 }
 
 

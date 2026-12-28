@@ -1384,3 +1384,19 @@ summary.button-outline:hover {
   pointer-events: none;
 }
 
+
+
+/* キャンバス上のテキスト直接編集オーバーレイ */
+.inline-text-editor {
+  position: absolute;
+  z-index: 10;
+  padding: 2px 6px;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  outline: none;
+  line-height: 1.2;
+}
+
+
