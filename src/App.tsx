@@ -54,6 +54,15 @@ export default function App() {
           e.preventDefault();
           store.duplicateSelected();
         }
+      } else if (cmd && key === "g") {
+        if (store.selectedIds().size) {
+          e.preventDefault();
+          if (e.shiftKey) {
+            store.ungroupSelected();
+          } else if (store.selectedIds().size >= 2) {
+            store.groupSelected();
+          }
+        }
 
       } else if (
         store.selectedIds().size &&

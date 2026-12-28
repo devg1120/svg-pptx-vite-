@@ -459,11 +459,22 @@ button:active:not(:disabled) {
   font-size: 11px;
   position: relative;
 }
+/*
 .layer-row[aria-pressed="true"] {
   background: var(--accent-light) !important;
   border-color: #f3d8cc;
   color: #b45137;
 }
+*/
+
+.layer-row.is-selected {
+  /*background: var(--accent-light) !important;*/
+  /*border-color: var(--accent-border);*/
+  /*color: var(--accent-text);*/
+  /*border-color: #f3d8cc;*/
+  color: #0080ff;
+}
+
 .layer-icon {
   font-size: 12px;
   width: 19px;

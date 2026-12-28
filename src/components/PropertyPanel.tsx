@@ -521,6 +521,30 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 最背面へ
               </button>
             </div>
+
+            <div class="property-grid" style={{ "margin-bottom": "8px" }}>
+              <button
+                type="button"
+                class="button button-outline"
+                title="選択中の複数オブジェクトをグループ化 (Ctrl+G)"
+                disabled={selected().length < 2}
+                onClick={() => props.store.groupSelected()}
+              >
+                グループ化 (Ctrl+G)
+              </button>
+              <button
+                type="button"
+                class="button button-outline"
+                title="選択中のグループを解除 (Ctrl+Shift+G)"
+                disabled={
+                  !selected().some((n: any) => props.store.getGroupPrefix(n.id))
+                }
+                onClick={() => props.store.ungroupSelected()}
+              >
+                グループ解除
+              </button>
+            </div>
+
             <button
               type="button"
               class="button button-outline"

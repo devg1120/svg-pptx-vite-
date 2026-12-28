@@ -833,15 +833,29 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     }
   };
 
+
   const selectObject = (id: string | null, additive = false) => {
     if (id === null) {
       setSelectedIds(new Set());
       return;
     }
+
+    // 同じグループに属するIDをすべて収集
+    const prefix = getGroupPrefix(id);
+    const groupMemberIds = prefix
+      ? nodes()
+          .filter((n: any) => n.id.startsWith(prefix))
+          .map((n: any) => n.id)
+      : [id];
+
     setSelectedIds((prev) => {
       const next = new Set(additive ? prev : []);
-      if (additive && next.has(id)) next.delete(id);
-      else next.add(id);
+      const isAlreadySelected = groupMemberIds.every((mid) => next.has(mid));
+      if (additive && isAlreadySelected) {
+        groupMemberIds.forEach((mid) => next.delete(mid));
+      } else {
+        groupMemberIds.forEach((mid) => next.add(mid));
+      }
       return next;
     });
   };
@@ -1031,6 +1045,144 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     await edit(operations);
   };
 
+  // IDからグループプレフィックス（grp-xxxx--）を取得
+  const getGroupPrefix = (id: string): string | null => {
+    const match = id.match(/^(grp-[a-z0-9]+--)/);
+    return match ? match[1] : null;
+  };
+
+  // 選択中オブジェクトをグループ化（Ctrl+G）
+  const groupSelected = async () => {
+    const current = doc();
+    const targets = selectedNodes();
+    if (!current || targets.length < 2 || busy()) return;
+
+    setBusy(true);
+    try {
+      const groupPrefix = `grp-${Date.now().toString(36)}--`;
+      const targetIdSet = new Set(targets.map((n: any) => n.id));
+      const newSelectedIds = new Set<string>();
+
+      // 選択されたノードを最前面（配列の末尾側）へまとめつつ ID にグループプレフィックスを付与
+      const nextNodes = current.scene.nodes.map((node: any) => {
+        if (!targetIdSet.has(node.id)) return node;
+        // すでに別グループに属していた場合は古いプレフィックスを剥がして再グループ化
+        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
+        const nextId = `${groupPrefix}${baseId}`;
+        newSelectedIds.add(nextId);
+        return { ...node, id: nextId };
+      });
+
+      // sourceSvg 内の id="..." も一括置換して整合性を保つ
+      let updatedSvg = current.sourceSvg;
+      for (const node of targets) {
+        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
+        const nextId = `${groupPrefix}${baseId}`;
+        updatedSvg = updatedSvg.replace(
+          `id="${node.id}"`,
+          `id="${nextId}"`,
+        );
+      }
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      // shadow プロパティがあれば引き継ぐ
+      const shadowOps = nextNodes
+        .filter((n: any) => n.shadow && newSelectedIds.has(n.id))
+        .map((n: any) => ({
+          type: "update",
+          id: n.id,
+          changes: { shadow: { ...n.shadow } },
+        }));
+
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+      if (shadowOps.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          { baseRevision: next.revision, actor: "human", operations: shadowOps },
+          conversionOptions(),
+        );
+      }
+
+      await syncExportAndSave(next);
+      setSelectedIds(newSelectedIds);
+      notify(`${targets.length}個のオブジェクトをグループ化しました`);
+    } catch (e: any) {
+      notify(e.message || "グループ化に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 選択中のグループを解除（Ctrl+Shift+G）
+  const ungroupSelected = async () => {
+    const current = doc();
+    const targets = selectedNodes();
+    if (!current || !targets.length || busy()) return;
+
+    const groupedTargets = targets.filter((n: any) => getGroupPrefix(n.id));
+    if (!groupedTargets.length) return;
+
+    setBusy(true);
+    try {
+      const nextSelectedIds = new Set<string>(
+        [...selectedIds()].filter((id) => !getGroupPrefix(id)),
+      );
+
+      let updatedSvg = current.sourceSvg;
+      const shadowOps: any[] = [];
+
+      for (const node of groupedTargets) {
+        const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, "");
+        nextSelectedIds.add(ungroupedId);
+        updatedSvg = updatedSvg.replace(
+          `id="${node.id}"`,
+          `id="${ungroupedId}"`,
+        );
+        if (node.shadow) {
+          shadowOps.push({
+            type: "update",
+            id: ungroupedId,
+            changes: { shadow: { ...node.shadow } },
+          });
+        }
+      }
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+      if (shadowOps.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          { baseRevision: next.revision, actor: "human", operations: shadowOps },
+          conversionOptions(),
+        );
+      }
+
+      await syncExportAndSave(next);
+      setSelectedIds(nextSelectedIds);
+      notify("グループを解除しました");
+    } catch (e: any) {
+      notify(e.message || "グループ解除に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
 
   return {
     doc,
@@ -1065,6 +1217,9 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     pasteObjects,
     duplicateSelected,
     moveLayerOrder,
+    getGroupPrefix,
+    groupSelected,
+    ungroupSelected,
     addFontFile,
     exportArtifact,
     selectObject,
