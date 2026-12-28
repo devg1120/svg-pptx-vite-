@@ -34,20 +34,60 @@ function buildDashArray(
 
 export default function PropertyPanel(props: { store: EditorStore }) {
   const selected = () => props.store.selectedNodes();
+  const isMulti = createMemo(() => selected().length > 1);
   const singleNode = createMemo(() =>
     selected().length === 1 ? selected()[0] : null,
   );
 
-  const updateSingle = (changes: Record<string, any>) => {
-    const node = singleNode();
-    if (!node) return;
-    props.store.edit([{ type: "update", id: node.id, changes }]);
+  // 選択中のノードを種類別に分類
+  const textNodes = createMemo(() =>
+    selected().filter((n: any) => n.kind === "text"),
+  );
+  const pathNodes = createMemo(() =>
+    selected().filter((n: any) => n.kind === "path"),
+  );
+
+  // 代表値（最初の該当ノード）を取得
+  const repText = createMemo(() => textNodes()[0] ?? null);
+  const repPath = createMemo(() => pathNodes()[0] ?? null);
+  const repFillNode = createMemo(
+    () => selected().find((n: any) => n.fill) ?? selected()[0] ?? null,
+  );
+  const repStrokeNode = createMemo(
+    () => pathNodes().find((n: any) => n.stroke) ?? repPath(),
+  );
+  const repShadowNode = createMemo(
+    () => pathNodes().find((n: any) => n.shadow) ?? repPath(),
+  );
+
+  // 対象ノード群へ一括で update オペレーションを発行
+  const updateTargets = (
+    targets: any[],
+    buildChanges: (node: any) => Record<string, any> | null,
+  ) => {
+    const ops = targets
+      .map((node) => {
+        const changes = buildChanges(node);
+        if (!changes || Object.keys(changes).length === 0) return null;
+        return { type: "update", id: node.id, changes };
+      })
+      .filter(Boolean);
+    if (ops.length > 0) {
+      props.store.edit(ops);
+    }
   };
 
   return (
     <aside class="panel properties-panel">
       <div class="panel-heading">
-        <h2>プロパティ</h2>
+        <h2>
+          プロパティ
+          <Show when={isMulti()}>
+            <span class="selection-label" style={{ "margin-left": "8px" }}>
+              ({selected().length}件一括)
+            </span>
+          </Show>
+        </h2>
       </div>
 
       <div class="properties-content">
@@ -59,366 +99,390 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             </p>
           }
         >
-          <Show when={singleNode()}>
-            {(node) => (
-              <>
-                <Show when={node().kind === "text"}>
-                  <section class="property-section">
-                    <h3>テキスト</h3>
-                    <label class="field field-full">
-                      <span>内容</span>
-                      <input
-                        type="text"
-                        value={node().text}
-                        onChange={(e) => {
-                          const val = e.currentTarget.value;
-                          if (val.trim()) updateSingle({ text: val });
-                        }}
-                      />
-                    </label>
-                    <label class="field field-full">
-                      <span>フォント</span>
-                      <select
-                        value={node().fontFamily}
-                        onChange={(e) =>
-                          updateSingle({ fontFamily: e.currentTarget.value })
+          <Show when={isMulti()}>
+            <p class="multi-selection-note">
+              {selected().length}個のオブジェクトを選択中（図形 {pathNodes().length} / テキスト{" "}
+              {textNodes().length}）。変更は該当する全要素に一括適用されます。
+            </p>
+          </Show>
+
+          {/* テキストプロパティ（テキスト要素が1つ以上選択されている場合） */}
+          <Show when={repText()}>
+            <section class="property-section">
+              <h3>
+                テキスト
+                <Show when={isMulti()}> ({textNodes().length}件)</Show>
+              </h3>
+
+              {/* 文字列内容は単一選択時のみ編集可能 */}
+              <Show when={singleNode()}>
+                {(node) => (
+                  <label class="field field-full">
+                    <span>内容</span>
+                    <input
+                      type="text"
+                      value={node().text}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
+                        if (val.trim()) {
+                          updateTargets([node()], () => ({ text: val }));
                         }
-                      >
-                        <For
-                          each={[
-                            ...new Set([
-                              node().fontFamily,
-                              ...props.store.fonts().map((f) => f.family),
-                            ]),
-                          ]}
-                        >
-                          {(fam) => <option value={fam}>{fam}</option>}
-                        </For>
-                      </select>
-                    </label>
-                    <div class="property-grid">
-                      <label class="field">
-                        <span>サイズ</span>
-                        <input
-                          type="number"
-                          step="any"
-                          min="0.1"
-                          value={node().fontSize}
-                          onChange={(e) => {
-                            const v = Number(e.currentTarget.value);
-                            if (v > 0) updateSingle({ fontSize: v });
-                          }}
-                        />
-                      </label>
-                      <label class="field">
-                        <span>配置</span>
-                        <select
-                          value={node().anchor}
-                          onChange={(e) =>
-                            updateSingle({ anchor: e.currentTarget.value })
-                          }
-                        >
-                          <option value="start">左揃え</option>
-                          <option value="middle">中央</option>
-                          <option value="end">右揃え</option>
-                        </select>
-                      </label>
-                    </div>
-                  </section>
-                </Show>
+                      }}
+                    />
+                  </label>
+                )}
+              </Show>
 
-                <section class="property-section">
-                  <div class="paint-heading">
-                    <h3>塗り (Fill)</h3>
-                    <Show when={node().kind === "path"}>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().fill)}
-                          onChange={(e) =>
-                            updateSingle({
-                              fill: e.currentTarget.checked
-                                ? { color: "EFF6FF", opacity: 1 }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </Show>
-                  </div>
-                  <Show when={node().fill}>
-                    {(fill) => (
-                      <div class="paint-row">
-                        <input
-                          type="color"
-                          class="paint-swatch"
-                          value={`#${fill().color}`}
-                          onChange={(e) =>
-                            updateSingle({
-                              fill: {
-                                ...fill(),
-                                color: e.currentTarget.value
-                                  .slice(1)
-                                  .toUpperCase(),
-                              },
-                            })
-                          }
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={Math.round(fill().opacity * 100)}
-                          onChange={(e) => {
-                            const op = Math.max(
-                              0,
-                              Math.min(100, Number(e.currentTarget.value) || 0),
-                            );
-                            updateSingle({
-                              fill: { ...fill(), opacity: op / 100 },
-                            });
-                          }}
-                        />
-                        <span>%</span>
-                      </div>
-                    )}
-                  </Show>
-                </section>
-                <Show when={node().kind === "path"}>
-                  <section class="property-section">
-                    <div class="paint-heading">
-                      <h3>枠線 (Stroke)</h3>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().stroke)}
-                          onChange={(e) =>
-                            updateSingle({
-                              stroke: e.currentTarget.checked
-                                ? {
-                                    color: "2563EB",
-                                    opacity: 1,
-                                    width: 2,
-                                    linecap: "round",
-                                    linejoin: "round",
-                                    miterlimit: 4,
-                                  }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </div>
-                    <Show when={node().stroke}>
-                      {(stroke) => (
-                        <>
-                          <div class="paint-row">
-                            <input
-                              type="color"
-                              class="paint-swatch"
-                              value={`#${stroke().color}`}
-                              onChange={(e) =>
-                                updateSingle({
-                                  stroke: {
-                                    ...stroke(),
-                                    color: e.currentTarget.value
-                                      .slice(1)
-                                      .toUpperCase(),
-                                  },
-                                })
-                              }
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              value={Math.round(stroke().opacity * 100)}
-                              onChange={(e) => {
-                                const op = Math.max(
-                                  0,
-                                  Math.min(
-                                    100,
-                                    Number(e.currentTarget.value) || 0,
-                                  ),
-                                );
-                                updateSingle({
-                                  stroke: { ...stroke(), opacity: op / 100 },
-                                });
-                              }}
-                            />
-                            <span>%</span>
-                          </div>
-                          <div class="property-grid">
-                            <label class="field">
-                              <span>太さ (px)</span>
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0.5"
-                                max="100"
-                                value={stroke().width}
-                                onChange={(e) => {
-                                  const w = Math.max(
-                                    0.5,
-                                    Number(e.currentTarget.value) || 1,
-                                  );
-                                  const preset = detectDashPreset(stroke().dash);
-                                  const nextStroke: any = {
-                                    ...stroke(),
-                                    width: w,
-                                  };
-                                  const dash = buildDashArray(preset, w);
-                                  if (dash) nextStroke.dash = dash;
-                                  else delete nextStroke.dash;
-                                  updateSingle({ stroke: nextStroke });
-                                }}
-                              />
-                            </label>
-                            <label class="field">
-                              <span>線種</span>
-                              <select
-                                value={detectDashPreset(stroke().dash)}
-                                onChange={(e) => {
-                                  const preset = e.currentTarget
-                                    .value as DashPreset;
-                                  const nextStroke: any = { ...stroke() };
-                                  const dash = buildDashArray(
-                                    preset,
-                                    stroke().width,
-                                  );
-                                  if (dash) nextStroke.dash = dash;
-                                  else delete nextStroke.dash;
-                                  updateSingle({ stroke: nextStroke });
-                                }}
-                              >
-                                <option value="solid">実線</option>
-                                <option value="dash">破線</option>
-                                <option value="dot">点線</option>
-                                <option value="dash-dot">一点鎖線</option>
-                              </select>
-                            </label>
-                          </div>
-                        </>
-                      )}
-                    </Show>
-                  </section>
+              <label class="field field-full">
+                <span>フォント</span>
+                <select
+                  value={repText()!.fontFamily}
+                  onChange={(e) => {
+                    const fontFamily = e.currentTarget.value;
+                    updateTargets(textNodes(), () => ({ fontFamily }));
+                  }}
+                >
+                  <For
+                    each={[
+                      ...new Set([
+                        repText()!.fontFamily,
+                        ...props.store.fonts().map((f) => f.family),
+                      ]),
+                    ]}
+                  >
+                    {(fam) => <option value={fam}>{fam}</option>}
+                  </For>
+                </select>
+              </label>
 
-                  <section class="property-section">
-                    <div class="paint-heading">
-                      <h3>影 (Drop Shadow)</h3>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().shadow)}
-                          onChange={(e) =>
-                            updateSingle({
-                              shadow: e.currentTarget.checked
-                                ? {
-                                    color: "0F172A",
-                                    opacity: 0.22,
-                                    blur: 8,
-                                    distance: 4,
-                                    angle: 45,
-                                  }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </div>
-                    <Show when={node().shadow}>
-                      {(shadow) => (
-                        <>
-                          <div class="paint-row">
-                            <input
-                              type="color"
-                              class="paint-swatch"
-                              value={`#${shadow().color}`}
-                              onChange={(e) =>
-                                updateSingle({
-                                  shadow: {
-                                    ...shadow(),
-                                    color: e.currentTarget.value
-                                      .slice(1)
-                                      .toUpperCase(),
-                                  },
-                                })
-                              }
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              value={Math.round(shadow().opacity * 100)}
-                              onChange={(e) => {
-                                const op = Math.max(
-                                  0,
-                                  Math.min(
-                                    100,
-                                    Number(e.currentTarget.value) || 0,
-                                  ),
-                                );
-                                updateSingle({
-                                  shadow: { ...shadow(), opacity: op / 100 },
-                                });
-                              }}
-                            />
-                            <span>%</span>
-                          </div>
-                          <div class="property-grid">
-                            <label class="field">
-                              <span>ぼかし (px)</span>
-                              <input
-                                type="number"
-                                step="1"
-                                min="0"
-                                max="100"
-                                value={shadow().blur}
-                                onChange={(e) =>
-                                  updateSingle({
-                                    shadow: {
-                                      ...shadow(),
-                                      blur: Math.max(
-                                        0,
-                                        Number(e.currentTarget.value) || 0,
-                                      ),
-                                    },
-                                  })
-                                }
-                              />
-                            </label>
-                            <label class="field">
-                              <span>距離 (px)</span>
-                              <input
-                                type="number"
-                                step="1"
-                                min="0"
-                                max="200"
-                                value={shadow().distance}
-                                onChange={(e) =>
-                                  updateSingle({
-                                    shadow: {
-                                      ...shadow(),
-                                      distance: Math.max(
-                                        0,
-                                        Number(e.currentTarget.value) || 0,
-                                      ),
-                                    },
-                                  })
-                                }
-                              />
-                            </label>
-                          </div>
-                        </>
-                      )}
-                    </Show>
-                  </section>
-                </Show>
-              </>
-            )}
+              <div class="property-grid">
+                <label class="field">
+                  <span>サイズ</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.1"
+                    value={repText()!.fontSize}
+                    onChange={(e) => {
+                      const v = Number(e.currentTarget.value);
+                      if (v > 0) {
+                        updateTargets(textNodes(), () => ({ fontSize: v }));
+                      }
+                    }}
+                  />
+                </label>
+                <label class="field">
+                  <span>配置</span>
+                  <select
+                    value={repText()!.anchor}
+                    onChange={(e) => {
+                      const anchor = e.currentTarget.value;
+                      updateTargets(textNodes(), () => ({ anchor }));
+                    }}
+                  >
+                    <option value="start">左揃え</option>
+                    <option value="middle">中央</option>
+                    <option value="end">右揃え</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+          </Show>
+
+          {/* 塗り (Fill)：全選択オブジェクト共通 */}
+          <section class="property-section">
+            <div class="paint-heading">
+              <h3>塗り (Fill)</h3>
+              {/* 図形が含まれる場合のみ有効/無効トグルを表示（テキストは常に塗り必須） */}
+              <Show when={pathNodes().length > 0}>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.fill))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        fill: checked ? { color: "EFF6FF", opacity: 1 } : null,
+                      }));
+                    }}
+                  />
+                  <span>図形の塗り有効</span>
+                </label>
+              </Show>
+            </div>
+
+            <Show when={repFillNode()?.fill}>
+              <div class="paint-row">
+                <input
+                  type="color"
+                  class="paint-swatch"
+                  value={`#${repFillNode()!.fill.color}`}
+                  onChange={(e) => {
+                    const color = e.currentTarget.value.slice(1).toUpperCase();
+                    updateTargets(selected(), (node) => {
+                      // 塗りが有効な要素、またはテキスト要素の色を一括変更
+                      if (node.fill) {
+                        return { fill: { ...node.fill, color } };
+                      }
+                      if (node.kind === "path") {
+                        return { fill: { color, opacity: 1 } };
+                      }
+                      return null;
+                    });
+                  }}
+                />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={Math.round(repFillNode()!.fill.opacity * 100)}
+                  onChange={(e) => {
+                    const op = Math.max(
+                      0,
+                      Math.min(100, Number(e.currentTarget.value) || 0),
+                    );
+                    updateTargets(selected(), (node) =>
+                      node.fill
+                        ? { fill: { ...node.fill, opacity: op / 100 } }
+                        : null,
+                    );
+                  }}
+                />
+                <span>%</span>
+              </div>
+            </Show>
+          </section>
+
+          {/* 枠線・ドロップシャドウ（図形が1つ以上選択されている場合） */}
+          <Show when={repPath()}>
+            <section class="property-section">
+              <div class="paint-heading">
+                <h3>
+                  枠線 (Stroke)
+                  <Show when={isMulti()}> ({pathNodes().length}件)</Show>
+                </h3>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.stroke))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        stroke: checked
+                          ? {
+                              color: "2563EB",
+                              opacity: 1,
+                              width: 2,
+                              linecap: "round",
+                              linejoin: "round",
+                              miterlimit: 4,
+                            }
+                          : null,
+                      }));
+                    }}
+                  />
+                  <span>有効</span>
+                </label>
+              </div>
+
+              <Show when={repStrokeNode()?.stroke}>
+                <div class="paint-row">
+                  <input
+                    type="color"
+                    class="paint-swatch"
+                    value={`#${repStrokeNode()!.stroke.color}`}
+                    onChange={(e) => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      updateTargets(pathNodes(), (node) =>
+                        node.stroke
+                          ? { stroke: { ...node.stroke, color } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={Math.round(repStrokeNode()!.stroke.opacity * 100)}
+                    onChange={(e) => {
+                      const op = Math.max(
+                        0,
+                        Math.min(100, Number(e.currentTarget.value) || 0),
+                      );
+                      updateTargets(pathNodes(), (node) =>
+                        node.stroke
+                          ? { stroke: { ...node.stroke, opacity: op / 100 } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <span>%</span>
+                </div>
+                <div class="property-grid">
+                  <label class="field">
+                    <span>太さ (px)</span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      max="100"
+                      value={repStrokeNode()!.stroke.width}
+                      onChange={(e) => {
+                        const w = Math.max(
+                          0.5,
+                          Number(e.currentTarget.value) || 1,
+                        );
+                        updateTargets(pathNodes(), (node) => {
+                          if (!node.stroke) return null;
+                          const preset = detectDashPreset(node.stroke.dash);
+                          const nextStroke: any = { ...node.stroke, width: w };
+                          const dash = buildDashArray(preset, w);
+                          if (dash) nextStroke.dash = dash;
+                          else delete nextStroke.dash;
+                          return { stroke: nextStroke };
+                        });
+                      }}
+                    />
+                  </label>
+                  <label class="field">
+                    <span>線種</span>
+                    <select
+                      value={detectDashPreset(repStrokeNode()!.stroke.dash)}
+                      onChange={(e) => {
+                        const preset = e.currentTarget.value as DashPreset;
+                        updateTargets(pathNodes(), (node) => {
+                          if (!node.stroke) return null;
+                          const nextStroke: any = { ...node.stroke };
+                          const dash = buildDashArray(
+                            preset,
+                            node.stroke.width,
+                          );
+                          if (dash) nextStroke.dash = dash;
+                          else delete nextStroke.dash;
+                          return { stroke: nextStroke };
+                        });
+                      }}
+                    >
+                      <option value="solid">実線</option>
+                      <option value="dash">破線</option>
+                      <option value="dot">点線</option>
+                      <option value="dash-dot">一点鎖線</option>
+                    </select>
+                  </label>
+                </div>
+              </Show>
+            </section>
+
+            <section class="property-section">
+              <div class="paint-heading">
+                <h3>
+                  影 (Drop Shadow)
+                  <Show when={isMulti()}> ({pathNodes().length}件)</Show>
+                </h3>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.shadow))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        shadow: checked
+                          ? {
+                              color: "0F172A",
+                              opacity: 0.22,
+                              blur: 8,
+                              distance: 4,
+                              angle: 45,
+                            }
+                          : null,
+                      }));
+                    }}
+                  />
+                  <span>有効</span>
+                </label>
+              </div>
+
+              <Show when={repShadowNode()?.shadow}>
+                <div class="paint-row">
+                  <input
+                    type="color"
+                    class="paint-swatch"
+                    value={`#${repShadowNode()!.shadow.color}`}
+                    onChange={(e) => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      updateTargets(pathNodes(), (node) =>
+                        node.shadow
+                          ? { shadow: { ...node.shadow, color } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={Math.round(repShadowNode()!.shadow.opacity * 100)}
+                    onChange={(e) => {
+                      const op = Math.max(
+                        0,
+                        Math.min(100, Number(e.currentTarget.value) || 0),
+                      );
+                      updateTargets(pathNodes(), (node) =>
+                        node.shadow
+                          ? { shadow: { ...node.shadow, opacity: op / 100 } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <span>%</span>
+                </div>
+                <div class="property-grid">
+                  <label class="field">
+                    <span>ぼかし (px)</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      value={repShadowNode()!.shadow.blur}
+                      onChange={(e) => {
+                        const blur = Math.max(
+                          0,
+                          Number(e.currentTarget.value) || 0,
+                        );
+                        updateTargets(pathNodes(), (node) =>
+                          node.shadow
+                            ? { shadow: { ...node.shadow, blur } }
+                            : null,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label class="field">
+                    <span>距離 (px)</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="200"
+                      value={repShadowNode()!.shadow.distance}
+                      onChange={(e) => {
+                        const distance = Math.max(
+                          0,
+                          Number(e.currentTarget.value) || 0,
+                        );
+                        updateTargets(pathNodes(), (node) =>
+                          node.shadow
+                            ? { shadow: { ...node.shadow, distance } }
+                            : null,
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              </Show>
+            </section>
           </Show>
 
           <section class="property-section">
