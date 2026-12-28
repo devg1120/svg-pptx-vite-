@@ -284,11 +284,24 @@ const HANDLE_CURSORS: Record<HandleDir, string> = {
   w: "ew-resize",
 };
 
+const isLightHex = (hex: string) => {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 200;
+};
+
 export default function Canvas(props: { store: EditorStore }) {
   let scrollContainer!: HTMLDivElement;
   let slideSurface!: HTMLDivElement;
 
   const [zoomScale, setZoomScale] = createSignal(1);
+  // 頂点（可動点）編集中のパスID
+  const [editingVertexId, setEditingVertexId] = createSignal<string | null>(
+    null,
+  );
 
   const [editingText, setEditingText] = createSignal<{
     id: string;
@@ -319,10 +332,11 @@ export default function Canvas(props: { store: EditorStore }) {
     scene: null as any,
     zoom: "fit",
     selectedIds: new Set<string>(),
+    editingVertexId: null as string | null,
   };
 
   let gesture: {
-    mode: "translate" | "scale" | "marquee";
+    mode: "translate" | "scale" | "rotate" | "vertex" | "marquee";
     handleDir?: HandleDir;
     pointerId: number;
     start: DOMPoint;
@@ -338,8 +352,15 @@ export default function Canvas(props: { store: EditorStore }) {
     originY: number;
     scaleX: number;
     scaleY: number;
+    angleDeg: number;
     uniform: boolean;
     moved: boolean;
+    // 頂点ドラッグ用
+    vertexNodeId?: string;
+    cmdIndex?: number;
+    coordOffset?: number;
+    baseCommands?: any[][];
+    workingCommands?: any[][];
   } | null = null;
 
   const getSelectionBounds = (selectedIds: Set<string>) => {
@@ -368,7 +389,8 @@ export default function Canvas(props: { store: EditorStore }) {
     width: number;
     height: number;
   }) => {
-    if (!gesture?.moved || gesture.mode === "marquee") return box;
+    if (!gesture?.moved || gesture.mode === "marquee" || gesture.mode === "rotate")
+      return box;
     if (gesture.mode === "translate") {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
     }
@@ -380,20 +402,173 @@ export default function Canvas(props: { store: EditorStore }) {
     };
   };
 
+  // 頂点・ベジェ制御点オーバーレイの描画
+  const drawVertexEditor = (nodeId: string, currentZoom: number) => {
+    if (!overlayGroup) return;
+    overlayGroup.replaceChildren();
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === nodeId);
+    if (!node || node.kind !== "path") return;
+
+    const commands: any[][] =
+      gesture?.mode === "vertex" &&
+      gesture.vertexNodeId === nodeId &&
+      gesture.workingCommands
+        ? gesture.workingCommands
+        : node.commands;
+
+    const anchorSize = 8 / currentZoom;
+    const halfAnchor = anchorSize / 2;
+    const ctrlRadius = 4.2 / currentZoom;
+
+    let curX = 0;
+    let curY = 0;
+
+    // 制御線（ベジェハンドルライン）を先に描画
+    for (let ci = 0; ci < commands.length; ci++) {
+      const cmd = commands[ci];
+      const type = cmd[0];
+      if (type === "M" || type === "L") {
+        curX = cmd[1];
+        curY = cmd[2];
+      } else if (type === "Q") {
+        const [, cx, cy, ex, ey] = cmd;
+        const line1 = document.createElementNS(SVG_NS, "line");
+        line1.setAttribute("x1", String(curX));
+        line1.setAttribute("y1", String(curY));
+        line1.setAttribute("x2", String(cx));
+        line1.setAttribute("y2", String(cy));
+        line1.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line1);
+
+        const line2 = document.createElementNS(SVG_NS, "line");
+        line2.setAttribute("x1", String(cx));
+        line2.setAttribute("y1", String(cy));
+        line2.setAttribute("x2", String(ex));
+        line2.setAttribute("y2", String(ey));
+        line2.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line2);
+
+        curX = ex;
+        curY = ey;
+      } else if (type === "C") {
+        const [, x1, y1, x2, y2, ex, ey] = cmd;
+        const line1 = document.createElementNS(SVG_NS, "line");
+        line1.setAttribute("x1", String(curX));
+        line1.setAttribute("y1", String(curY));
+        line1.setAttribute("x2", String(x1));
+        line1.setAttribute("y2", String(y1));
+        line1.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line1);
+
+        const line2 = document.createElementNS(SVG_NS, "line");
+        line2.setAttribute("x1", String(x2));
+        line2.setAttribute("y1", String(y2));
+        line2.setAttribute("x2", String(ex));
+        line2.setAttribute("y2", String(ey));
+        line2.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line2);
+
+        curX = ex;
+        curY = ey;
+      }
+    }
+
+    // ハンドル（制御点＝丸、アンカー頂点＝四角）を描画
+    for (let ci = 0; ci < commands.length; ci++) {
+      const cmd = commands[ci];
+      const type = cmd[0];
+      if (type === "Z") continue;
+
+      if (type === "Q") {
+        // 制御点 (1, 2)
+        const ctrl = document.createElementNS(SVG_NS, "circle");
+        ctrl.setAttribute("cx", String(cmd[1]));
+        ctrl.setAttribute("cy", String(cmd[2]));
+        ctrl.setAttribute("r", String(ctrlRadius));
+        ctrl.setAttribute("class", "vertex-control-handle");
+        ctrl.setAttribute("data-vertex-cmd", String(ci));
+        ctrl.setAttribute("data-vertex-offset", "1");
+        overlayGroup.append(ctrl);
+
+        // 終点 (3, 4)
+        const end = document.createElementNS(SVG_NS, "rect");
+        end.setAttribute("x", String(cmd[3] - halfAnchor));
+        end.setAttribute("y", String(cmd[4] - halfAnchor));
+        end.setAttribute("width", String(anchorSize));
+        end.setAttribute("height", String(anchorSize));
+        end.setAttribute("class", "vertex-anchor-handle");
+        end.setAttribute("data-vertex-cmd", String(ci));
+        end.setAttribute("data-vertex-offset", "3");
+        overlayGroup.append(end);
+      } else if (type === "C") {
+        // 制御点1 (1, 2) & 制御点2 (3, 4)
+        for (const offset of [1, 3]) {
+          const ctrl = document.createElementNS(SVG_NS, "circle");
+          ctrl.setAttribute("cx", String(cmd[offset]));
+          ctrl.setAttribute("cy", String(cmd[offset + 1]));
+          ctrl.setAttribute("r", String(ctrlRadius));
+          ctrl.setAttribute("class", "vertex-control-handle");
+          ctrl.setAttribute("data-vertex-cmd", String(ci));
+          ctrl.setAttribute("data-vertex-offset", String(offset));
+          overlayGroup.append(ctrl);
+        }
+
+        // 終点 (5, 6)
+        const end = document.createElementNS(SVG_NS, "rect");
+        end.setAttribute("x", String(cmd[5] - halfAnchor));
+        end.setAttribute("y", String(cmd[6] - halfAnchor));
+        end.setAttribute("width", String(anchorSize));
+        end.setAttribute("height", String(anchorSize));
+        end.setAttribute("class", "vertex-anchor-handle");
+        end.setAttribute("data-vertex-cmd", String(ci));
+        end.setAttribute("data-vertex-offset", "5");
+        overlayGroup.append(end);
+      } else {
+        // M / L 頂点 (1, 2)
+        const pt = document.createElementNS(SVG_NS, "rect");
+        pt.setAttribute("x", String(cmd[1] - halfAnchor));
+        pt.setAttribute("y", String(cmd[2] - halfAnchor));
+        pt.setAttribute("width", String(anchorSize));
+        pt.setAttribute("height", String(anchorSize));
+        pt.setAttribute("class", "vertex-anchor-handle");
+        pt.setAttribute("data-vertex-cmd", String(ci));
+        pt.setAttribute("data-vertex-offset", "1");
+        overlayGroup.append(pt);
+      }
+    }
+  };
+
   const drawSelection = (selectedIds: Set<string>, currentZoom: number) => {
     if (!overlayGroup) return;
+
+    const vId = editingVertexId();
+    if (vId && selectedIds.has(vId) && selectedIds.size === 1) {
+      drawVertexEditor(vId, currentZoom);
+      return;
+    }
+
     overlayGroup.replaceChildren();
     const bounds = getSelectionBounds(selectedIds);
     if (!bounds) return;
 
     const current = transformBox(bounds);
+
+    const group = document.createElementNS(SVG_NS, "g");
+    if (gesture?.mode === "rotate" && gesture.moved) {
+      group.setAttribute(
+        "transform",
+        `rotate(${gesture.angleDeg} ${gesture.originX} ${gesture.originY})`,
+      );
+    }
+
     const rect = document.createElementNS(SVG_NS, "rect");
     rect.setAttribute("x", String(current.x));
     rect.setAttribute("y", String(current.y));
     rect.setAttribute("width", String(current.width));
     rect.setAttribute("height", String(current.height));
     rect.setAttribute("class", "selection-outline");
-    overlayGroup.append(rect);
+    group.append(rect);
 
     const hs = 8 / currentZoom;
     const half = hs / 2;
@@ -424,8 +599,50 @@ export default function Canvas(props: { store: EditorStore }) {
       handle.setAttribute("class", "selection-handle");
       handle.setAttribute("data-resize-handle", h.dir);
       handle.style.cursor = HANDLE_CURSORS[h.dir];
-      overlayGroup.append(handle);
+      group.append(handle);
     }
+
+    // 選択対象に図形（path）が含まれている場合は回転ハンドルを表示
+    const hasRotatablePath = [...selectedIds].some((id) => {
+      const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+      return node?.kind === "path";
+    });
+
+    if (hasRotatablePath) {
+      const stemLen = 22 / currentZoom;
+      const rotCy = y0 - stemLen;
+      const rotR = 5.2 / currentZoom;
+
+      const stem = document.createElementNS(SVG_NS, "line");
+      stem.setAttribute("x1", String(xMid));
+      stem.setAttribute("y1", String(y0));
+      stem.setAttribute("x2", String(xMid));
+      stem.setAttribute("y2", String(rotCy));
+      stem.setAttribute("class", "rotation-stem");
+      group.append(stem);
+
+      const rotHandle = document.createElementNS(SVG_NS, "circle");
+      rotHandle.setAttribute("cx", String(xMid));
+      rotHandle.setAttribute("cy", String(rotCy));
+      rotHandle.setAttribute("r", String(rotR));
+      rotHandle.setAttribute("class", "rotation-handle");
+      rotHandle.setAttribute("data-rotate-handle", "true");
+      group.append(rotHandle);
+
+      // 回転ドラッグ中は現在角度のバッジを表示
+      if (gesture?.mode === "rotate" && gesture.moved) {
+        const label = document.createElementNS(SVG_NS, "text");
+        label.setAttribute("x", String(xMid));
+        label.setAttribute("y", String(rotCy - 10 / currentZoom));
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("font-size", String(11 / currentZoom));
+        label.setAttribute("class", "rotation-angle-label");
+        label.textContent = `${Math.round(gesture.angleDeg)}°`;
+        group.append(label);
+      }
+    }
+
+    overlayGroup.append(group);
   };
 
   const drawMarquee = () => {
@@ -444,6 +661,7 @@ export default function Canvas(props: { store: EditorStore }) {
     rect.setAttribute("class", "marquee-selection");
     overlayGroup.append(rect);
   };
+
   const resizeCanvas = (
     scene: any,
     mode: string,
@@ -461,7 +679,6 @@ export default function Canvas(props: { store: EditorStore }) {
         scrollContainer.clientHeight -
         parseFloat(style.paddingTop) -
         parseFloat(style.paddingBottom);
-      // コンテナ計測前の 0px を防ぐ
       if (availW > 50 && availH > 50) {
         z = Math.max(
           0.03,
@@ -488,12 +705,12 @@ export default function Canvas(props: { store: EditorStore }) {
           boxMap.set(id, { x: b.x, y: b.y, width: b.width, height: b.height });
         }
       } catch {
-        // 計測不能な要素はスキップ
+        // skip
       }
     }
   };
 
-  // シーンデータ更新時に正しい SVG 名前空間で DOM を直接構築
+  // シーンデータ更新時に SVG DOM を再構築
   createEffect(
     () => props.store.doc()?.scene,
     (scene) => {
@@ -607,15 +824,24 @@ export default function Canvas(props: { store: EditorStore }) {
       });
     },
   );
-  // シーン・選択状態・ズーム倍率の更新に応じてサイズと選択枠を再描画
+
+  // シーン・選択状態・ズーム・頂点編集モードの変更時に選択枠を再描画
   createEffect(
     () => ({
       scene: props.store.doc()?.scene,
       selectedIds: props.store.selectedIds(),
       zoom: props.store.zoom(),
+      editingVertexId: editingVertexId(),
     }),
     (state) => {
       latestState = state;
+      if (
+        state.editingVertexId &&
+        (!state.selectedIds.has(state.editingVertexId) ||
+          state.selectedIds.size !== 1)
+      ) {
+        setEditingVertexId(null);
+      }
       resizeCanvas(state.scene, state.zoom, state.selectedIds);
     },
   );
@@ -646,11 +872,20 @@ export default function Canvas(props: { store: EditorStore }) {
       props.store.setZoom(String(next));
     };
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && editingVertexId()) {
+        e.stopPropagation();
+        setEditingVertexId(null);
+      }
+    };
+
     scrollContainer.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
       observer.disconnect();
       scrollContainer.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   });
 
@@ -663,7 +898,7 @@ export default function Canvas(props: { store: EditorStore }) {
   let lastClickTime = 0;
   let lastClickId: string | null = null;
 
-  // テキストのインライン編集を開始する共通関数
+  // テキストのインライン編集を開始
   const startTextEdit = (hitId: string) => {
     if (props.store.busy() || !svgRoot || !slideSurface) return false;
 
@@ -712,7 +947,7 @@ export default function Canvas(props: { store: EditorStore }) {
     return true;
   };
 
-  // テキスト編集の確定（変更があれば store.edit を実行）
+  // テキスト編集の確定
   const commitTextEdit = async () => {
     const current = editingText();
     if (!current) return;
@@ -741,7 +976,85 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!pt) return;
 
     const target = e.target as Element;
-    const handleAttr = target.getAttribute("data-resize-handle") as HandleDir | null;
+
+    // 1. 頂点・制御点ハンドルのドラッグ判定
+    const vertexCmdAttr = target.getAttribute("data-vertex-cmd");
+    const vertexOffsetAttr = target.getAttribute("data-vertex-offset");
+    if (
+      vertexCmdAttr !== null &&
+      vertexOffsetAttr !== null &&
+      editingVertexId()
+    ) {
+      const nodeId = editingVertexId()!;
+      const node = latestState.scene?.nodes?.find((n: any) => n.id === nodeId);
+      if (node && node.kind === "path") {
+        e.preventDefault();
+        scrollContainer.setPointerCapture(e.pointerId);
+        const cloned = JSON.parse(JSON.stringify(node.commands));
+        gesture = {
+          mode: "vertex",
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [nodeId],
+          initialSelected: new Set([nodeId]),
+          dx: 0,
+          dy: 0,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          angleDeg: 0,
+          uniform: false,
+          moved: false,
+          vertexNodeId: nodeId,
+          cmdIndex: Number(vertexCmdAttr),
+          coordOffset: Number(vertexOffsetAttr),
+          baseCommands: cloned,
+          workingCommands: JSON.parse(JSON.stringify(cloned)),
+        };
+        return;
+      }
+    }
+
+    // 2. 回転ハンドルのドラッグ判定
+    const isRotateHandle = target.getAttribute("data-rotate-handle") === "true";
+    if (isRotateHandle) {
+      const bounds = getSelectionBounds(latestState.selectedIds);
+      if (!bounds) return;
+      const originX = bounds.x + bounds.width / 2;
+      const originY = bounds.y + bounds.height / 2;
+      e.preventDefault();
+      scrollContainer.setPointerCapture(e.pointerId);
+      gesture = {
+        mode: "rotate",
+        pointerId: e.pointerId,
+        start: pt,
+        current: pt,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        bounds,
+        ids: [...latestState.selectedIds],
+        initialSelected: new Set(latestState.selectedIds),
+        dx: 0,
+        dy: 0,
+        originX,
+        originY,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        uniform: false,
+        moved: false,
+      };
+      return;
+    }
+
+    const handleAttr = target.getAttribute(
+      "data-resize-handle",
+    ) as HandleDir | null;
 
     if (!handleAttr) {
       const hit =
@@ -752,12 +1065,21 @@ export default function Canvas(props: { store: EditorStore }) {
           ?.getAttribute("data-object-id") ??
         null;
 
-      // 400ms 以内に同じオブジェクトを再クリックしたらダブルクリックと判定
+      // ダブルクリック判定（テキストなら文字編集、図形なら頂点編集モードへ）
       const now = Date.now();
       if (hit && hit === lastClickId && now - lastClickTime < 400) {
         lastClickTime = 0;
         lastClickId = null;
-        if (startTextEdit(hit)) {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === hit);
+        if (node?.kind === "text") {
+          if (startTextEdit(hit)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        } else if (node?.kind === "path") {
+          props.store.selectObject(hit, false);
+          setEditingVertexId(hit);
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -766,8 +1088,10 @@ export default function Canvas(props: { store: EditorStore }) {
       lastClickTime = now;
       lastClickId = hit;
 
-
-
+      // 頂点編集モード中に別の場所をクリックしたら解除
+      if (editingVertexId() && hit !== editingVertexId()) {
+        setEditingVertexId(null);
+      }
 
       if (!hit) {
         const base = e.shiftKey
@@ -792,6 +1116,7 @@ export default function Canvas(props: { store: EditorStore }) {
           originY: pt.y,
           scaleX: 1,
           scaleY: 1,
+          angleDeg: 0,
           uniform: false,
           moved: false,
         };
@@ -807,7 +1132,6 @@ export default function Canvas(props: { store: EditorStore }) {
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
 
-    // ドラッグ方向に応じた固定点（反対側の角・辺）を計算
     let originX = bounds.x;
     let originY = bounds.y;
     if (handleAttr) {
@@ -834,10 +1158,12 @@ export default function Canvas(props: { store: EditorStore }) {
       originY,
       scaleX: 1,
       scaleY: 1,
+      angleDeg: 0,
       uniform: false,
       moved: false,
     };
   };
+
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return;
     const pt = pointFromEvent(e);
@@ -856,6 +1182,77 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
     }
 
+    // 頂点・制御点の移動プレビュー
+    if (
+      gesture.mode === "vertex" &&
+      gesture.vertexNodeId &&
+      gesture.baseCommands &&
+      gesture.cmdIndex !== undefined &&
+      gesture.coordOffset !== undefined
+    ) {
+      const nextCommands = JSON.parse(JSON.stringify(gesture.baseCommands));
+      const targetCmd = nextCommands[gesture.cmdIndex];
+      const baseX = gesture.baseCommands[gesture.cmdIndex][gesture.coordOffset];
+      const baseY =
+        gesture.baseCommands[gesture.cmdIndex][gesture.coordOffset + 1];
+
+      targetCmd[gesture.coordOffset] = Number(
+        (baseX + (pt.x - gesture.start.x)).toFixed(2),
+      );
+      targetCmd[gesture.coordOffset + 1] = Number(
+        (baseY + (pt.y - gesture.start.y)).toFixed(2),
+      );
+
+      // 閉じたパス（Z あり）の始点 M を動かした場合、終点が同じ座標なら連動して閉じる
+      if (gesture.cmdIndex === 0 && nextCommands.at(-1)?.[0] === "Z") {
+        const prevEnd = nextCommands[nextCommands.length - 2];
+        if (prevEnd && prevEnd.length >= 3) {
+          const endXIdx = prevEnd.length - 2;
+          const endYIdx = prevEnd.length - 1;
+          const origPrevEnd =
+            gesture.baseCommands[gesture.baseCommands.length - 2];
+          if (
+            Math.abs(origPrevEnd[endXIdx] - baseX) < 1e-3 &&
+            Math.abs(origPrevEnd[endYIdx] - baseY) < 1e-3
+          ) {
+            prevEnd[endXIdx] = targetCmd[1];
+            prevEnd[endYIdx] = targetCmd[2];
+          }
+        }
+      }
+
+      gesture.workingCommands = nextCommands;
+      elementMap
+        .get(gesture.vertexNodeId)
+        ?.setAttribute(
+          "d",
+          nextCommands.map((c: any[]) => c.join(" ")).join(" "),
+        );
+      drawVertexEditor(gesture.vertexNodeId, zoomScale());
+      return;
+    }
+
+    // 回転プレビュー（上方向を 0° 基準にして角度計算）
+    if (gesture.mode === "rotate") {
+      const rad = Math.atan2(pt.y - gesture.originY, pt.x - gesture.originX);
+      let deg = (rad * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+      if (e.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      }
+      gesture.angleDeg = deg % 360;
+
+      const rotTransform = `rotate(${gesture.angleDeg} ${gesture.originX} ${gesture.originY})`;
+      for (const id of gesture.ids) {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+        if (node?.kind === "path") {
+          elementMap.get(id)?.setAttribute("transform", rotTransform);
+        }
+      }
+      drawSelection(latestState.selectedIds, zoomScale());
+      return;
+    }
+
     gesture.dx = pt.x - gesture.start.x;
     gesture.dy = pt.y - gesture.start.y;
 
@@ -868,15 +1265,27 @@ export default function Canvas(props: { store: EditorStore }) {
       let sy = 1;
 
       if (dir.includes("e") && width > 0) {
-        sx = Math.max(minSize / width, Math.min(100, (width + gesture.dx) / width));
+        sx = Math.max(
+          minSize / width,
+          Math.min(100, (width + gesture.dx) / width),
+        );
       } else if (dir.includes("w") && width > 0) {
-        sx = Math.max(minSize / width, Math.min(100, (width - gesture.dx) / width));
+        sx = Math.max(
+          minSize / width,
+          Math.min(100, (width - gesture.dx) / width),
+        );
       }
 
       if (dir.includes("s") && height > 0) {
-        sy = Math.max(minSize / height, Math.min(100, (height + gesture.dy) / height));
+        sy = Math.max(
+          minSize / height,
+          Math.min(100, (height + gesture.dy) / height),
+        );
       } else if (dir.includes("n") && height > 0) {
-        sy = Math.max(minSize / height, Math.min(100, (height - gesture.dy) / height));
+        sy = Math.max(
+          minSize / height,
+          Math.min(100, (height - gesture.dy) / height),
+        );
       }
 
       const isCorner =
@@ -951,6 +1360,42 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
     }
 
+    if (
+      completed.mode === "vertex" &&
+      completed.vertexNodeId &&
+      completed.workingCommands
+    ) {
+      props.store.edit([
+        {
+          type: "setCommands",
+          id: completed.vertexNodeId,
+          commands: completed.workingCommands,
+        },
+      ]);
+      return;
+    }
+
+    if (completed.mode === "rotate") {
+      const pathIds = completed.ids.filter((id) => {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+        return node?.kind === "path";
+      });
+      if (pathIds.length && Math.abs(completed.angleDeg) > 0.01) {
+        props.store.edit([
+          {
+            type: "rotate",
+            ids: pathIds,
+            originX: completed.originX,
+            originY: completed.originY,
+            angle: completed.angleDeg,
+          },
+        ]);
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale());
+      }
+      return;
+    }
+
     if (completed.mode === "translate") {
       props.store.edit([
         {
@@ -984,64 +1429,6 @@ export default function Canvas(props: { store: EditorStore }) {
     }
   };
 
-
-  // ダブルクリックでテキストのインライン編集を開始
-  const onDoubleClick = (e: MouseEvent) => {
-    if (props.store.busy() || !svgRoot || !slideSurface) return;
-
-    const target = e.target as Element;
-    const hitId =
-      target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
-      null;
-    if (!hitId) return;
-
-    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
-    if (!node || node.kind !== "text") return;
-
-    const el = elementMap.get(hitId);
-    if (!el) return;
-
-    // SVG要素の画面上の位置を取得し、slideSurface 基準の相対座標へ変換
-    const surfaceRect = slideSurface.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const z = zoomScale();
-
-    const scaledFontSize = node.fontSize * z;
-    const inputHeight = Math.max(24, elRect.height + 8);
-    const inputWidth = Math.max(140, elRect.width + 48);
-
-    // text-anchor に合わせて入力欄の左端位置を調整
-    let left = elRect.left - surfaceRect.left - 4;
-    if (node.anchor === "middle") {
-      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
-    } else if (node.anchor === "end") {
-      left = elRect.right - surfaceRect.left - inputWidth + 4;
-    }
-
-    const top = elRect.top - surfaceRect.top - 4;
-
-    setEditingText({
-      id: node.id,
-      value: node.text,
-      left,
-      top,
-      width: inputWidth,
-      height: inputHeight,
-      fontSize: scaledFontSize,
-      fontFamily: node.fontFamily,
-      fontWeight: node.fontWeight,
-      fontStyle: node.fontStyle,
-      color: `#${node.fill.color}`,
-      anchor: node.anchor,
-    });
-
-    // DOM描画後に自動フォーカス＆全選択
-    requestAnimationFrame(() => {
-      inlineInputRef?.focus();
-      inlineInputRef?.select();
-    });
-  };
-
   return (
     <div
       ref={scrollContainer}
@@ -1071,6 +1458,9 @@ export default function Canvas(props: { store: EditorStore }) {
               "font-weight": String(editingText()!.fontWeight),
               "font-style": editingText()!.fontStyle,
               color: editingText()!.color,
+              "background-color": isLightHex(editingText()!.color)
+                ? "#1e293b"
+                : "#ffffff",
               "text-align":
                 editingText()!.anchor === "middle"
                   ? "center"
@@ -1100,7 +1490,6 @@ export default function Canvas(props: { store: EditorStore }) {
       </div>
     </div>
   );
-
 }
 
 ```
@@ -1218,20 +1607,60 @@ function buildDashArray(
 
 export default function PropertyPanel(props: { store: EditorStore }) {
   const selected = () => props.store.selectedNodes();
+  const isMulti = createMemo(() => selected().length > 1);
   const singleNode = createMemo(() =>
     selected().length === 1 ? selected()[0] : null,
   );
 
-  const updateSingle = (changes: Record<string, any>) => {
-    const node = singleNode();
-    if (!node) return;
-    props.store.edit([{ type: "update", id: node.id, changes }]);
+  // 選択中のノードを種類別に分類
+  const textNodes = createMemo(() =>
+    selected().filter((n: any) => n.kind === "text"),
+  );
+  const pathNodes = createMemo(() =>
+    selected().filter((n: any) => n.kind === "path"),
+  );
+
+  // 代表値（最初の該当ノード）を取得
+  const repText = createMemo(() => textNodes()[0] ?? null);
+  const repPath = createMemo(() => pathNodes()[0] ?? null);
+  const repFillNode = createMemo(
+    () => selected().find((n: any) => n.fill) ?? selected()[0] ?? null,
+  );
+  const repStrokeNode = createMemo(
+    () => pathNodes().find((n: any) => n.stroke) ?? repPath(),
+  );
+  const repShadowNode = createMemo(
+    () => pathNodes().find((n: any) => n.shadow) ?? repPath(),
+  );
+
+  // 対象ノード群へ一括で update オペレーションを発行
+  const updateTargets = (
+    targets: any[],
+    buildChanges: (node: any) => Record<string, any> | null,
+  ) => {
+    const ops = targets
+      .map((node) => {
+        const changes = buildChanges(node);
+        if (!changes || Object.keys(changes).length === 0) return null;
+        return { type: "update", id: node.id, changes };
+      })
+      .filter(Boolean);
+    if (ops.length > 0) {
+      props.store.edit(ops);
+    }
   };
 
   return (
     <aside class="panel properties-panel">
       <div class="panel-heading">
-        <h2>プロパティ</h2>
+        <h2>
+          プロパティ
+          <Show when={isMulti()}>
+            <span class="selection-label" style={{ "margin-left": "8px" }}>
+              ({selected().length}件一括)
+            </span>
+          </Show>
+        </h2>
       </div>
 
       <div class="properties-content">
@@ -1243,366 +1672,390 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             </p>
           }
         >
-          <Show when={singleNode()}>
-            {(node) => (
-              <>
-                <Show when={node().kind === "text"}>
-                  <section class="property-section">
-                    <h3>テキスト</h3>
-                    <label class="field field-full">
-                      <span>内容</span>
-                      <input
-                        type="text"
-                        value={node().text}
-                        onChange={(e) => {
-                          const val = e.currentTarget.value;
-                          if (val.trim()) updateSingle({ text: val });
-                        }}
-                      />
-                    </label>
-                    <label class="field field-full">
-                      <span>フォント</span>
-                      <select
-                        value={node().fontFamily}
-                        onChange={(e) =>
-                          updateSingle({ fontFamily: e.currentTarget.value })
+          <Show when={isMulti()}>
+            <p class="multi-selection-note">
+              {selected().length}個のオブジェクトを選択中（図形 {pathNodes().length} / テキスト{" "}
+              {textNodes().length}）。変更は該当する全要素に一括適用されます。
+            </p>
+          </Show>
+
+          {/* テキストプロパティ（テキスト要素が1つ以上選択されている場合） */}
+          <Show when={repText()}>
+            <section class="property-section">
+              <h3>
+                テキスト
+                <Show when={isMulti()}> ({textNodes().length}件)</Show>
+              </h3>
+
+              {/* 文字列内容は単一選択時のみ編集可能 */}
+              <Show when={singleNode()}>
+                {(node) => (
+                  <label class="field field-full">
+                    <span>内容</span>
+                    <input
+                      type="text"
+                      value={node().text}
+                      onChange={(e) => {
+                        const val = e.currentTarget.value;
+                        if (val.trim()) {
+                          updateTargets([node()], () => ({ text: val }));
                         }
-                      >
-                        <For
-                          each={[
-                            ...new Set([
-                              node().fontFamily,
-                              ...props.store.fonts().map((f) => f.family),
-                            ]),
-                          ]}
-                        >
-                          {(fam) => <option value={fam}>{fam}</option>}
-                        </For>
-                      </select>
-                    </label>
-                    <div class="property-grid">
-                      <label class="field">
-                        <span>サイズ</span>
-                        <input
-                          type="number"
-                          step="any"
-                          min="0.1"
-                          value={node().fontSize}
-                          onChange={(e) => {
-                            const v = Number(e.currentTarget.value);
-                            if (v > 0) updateSingle({ fontSize: v });
-                          }}
-                        />
-                      </label>
-                      <label class="field">
-                        <span>配置</span>
-                        <select
-                          value={node().anchor}
-                          onChange={(e) =>
-                            updateSingle({ anchor: e.currentTarget.value })
-                          }
-                        >
-                          <option value="start">左揃え</option>
-                          <option value="middle">中央</option>
-                          <option value="end">右揃え</option>
-                        </select>
-                      </label>
-                    </div>
-                  </section>
-                </Show>
+                      }}
+                    />
+                  </label>
+                )}
+              </Show>
 
-                <section class="property-section">
-                  <div class="paint-heading">
-                    <h3>塗り (Fill)</h3>
-                    <Show when={node().kind === "path"}>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().fill)}
-                          onChange={(e) =>
-                            updateSingle({
-                              fill: e.currentTarget.checked
-                                ? { color: "EFF6FF", opacity: 1 }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </Show>
-                  </div>
-                  <Show when={node().fill}>
-                    {(fill) => (
-                      <div class="paint-row">
-                        <input
-                          type="color"
-                          class="paint-swatch"
-                          value={`#${fill().color}`}
-                          onChange={(e) =>
-                            updateSingle({
-                              fill: {
-                                ...fill(),
-                                color: e.currentTarget.value
-                                  .slice(1)
-                                  .toUpperCase(),
-                              },
-                            })
-                          }
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={Math.round(fill().opacity * 100)}
-                          onChange={(e) => {
-                            const op = Math.max(
-                              0,
-                              Math.min(100, Number(e.currentTarget.value) || 0),
-                            );
-                            updateSingle({
-                              fill: { ...fill(), opacity: op / 100 },
-                            });
-                          }}
-                        />
-                        <span>%</span>
-                      </div>
-                    )}
-                  </Show>
-                </section>
-                <Show when={node().kind === "path"}>
-                  <section class="property-section">
-                    <div class="paint-heading">
-                      <h3>枠線 (Stroke)</h3>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().stroke)}
-                          onChange={(e) =>
-                            updateSingle({
-                              stroke: e.currentTarget.checked
-                                ? {
-                                    color: "2563EB",
-                                    opacity: 1,
-                                    width: 2,
-                                    linecap: "round",
-                                    linejoin: "round",
-                                    miterlimit: 4,
-                                  }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </div>
-                    <Show when={node().stroke}>
-                      {(stroke) => (
-                        <>
-                          <div class="paint-row">
-                            <input
-                              type="color"
-                              class="paint-swatch"
-                              value={`#${stroke().color}`}
-                              onChange={(e) =>
-                                updateSingle({
-                                  stroke: {
-                                    ...stroke(),
-                                    color: e.currentTarget.value
-                                      .slice(1)
-                                      .toUpperCase(),
-                                  },
-                                })
-                              }
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              value={Math.round(stroke().opacity * 100)}
-                              onChange={(e) => {
-                                const op = Math.max(
-                                  0,
-                                  Math.min(
-                                    100,
-                                    Number(e.currentTarget.value) || 0,
-                                  ),
-                                );
-                                updateSingle({
-                                  stroke: { ...stroke(), opacity: op / 100 },
-                                });
-                              }}
-                            />
-                            <span>%</span>
-                          </div>
-                          <div class="property-grid">
-                            <label class="field">
-                              <span>太さ (px)</span>
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0.5"
-                                max="100"
-                                value={stroke().width}
-                                onChange={(e) => {
-                                  const w = Math.max(
-                                    0.5,
-                                    Number(e.currentTarget.value) || 1,
-                                  );
-                                  const preset = detectDashPreset(stroke().dash);
-                                  const nextStroke: any = {
-                                    ...stroke(),
-                                    width: w,
-                                  };
-                                  const dash = buildDashArray(preset, w);
-                                  if (dash) nextStroke.dash = dash;
-                                  else delete nextStroke.dash;
-                                  updateSingle({ stroke: nextStroke });
-                                }}
-                              />
-                            </label>
-                            <label class="field">
-                              <span>線種</span>
-                              <select
-                                value={detectDashPreset(stroke().dash)}
-                                onChange={(e) => {
-                                  const preset = e.currentTarget
-                                    .value as DashPreset;
-                                  const nextStroke: any = { ...stroke() };
-                                  const dash = buildDashArray(
-                                    preset,
-                                    stroke().width,
-                                  );
-                                  if (dash) nextStroke.dash = dash;
-                                  else delete nextStroke.dash;
-                                  updateSingle({ stroke: nextStroke });
-                                }}
-                              >
-                                <option value="solid">実線</option>
-                                <option value="dash">破線</option>
-                                <option value="dot">点線</option>
-                                <option value="dash-dot">一点鎖線</option>
-                              </select>
-                            </label>
-                          </div>
-                        </>
-                      )}
-                    </Show>
-                  </section>
+              <label class="field field-full">
+                <span>フォント</span>
+                <select
+                  value={repText()!.fontFamily}
+                  onChange={(e) => {
+                    const fontFamily = e.currentTarget.value;
+                    updateTargets(textNodes(), () => ({ fontFamily }));
+                  }}
+                >
+                  <For
+                    each={[
+                      ...new Set([
+                        repText()!.fontFamily,
+                        ...props.store.fonts().map((f) => f.family),
+                      ]),
+                    ]}
+                  >
+                    {(fam) => <option value={fam}>{fam}</option>}
+                  </For>
+                </select>
+              </label>
 
-                  <section class="property-section">
-                    <div class="paint-heading">
-                      <h3>影 (Drop Shadow)</h3>
-                      <label class="toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(node().shadow)}
-                          onChange={(e) =>
-                            updateSingle({
-                              shadow: e.currentTarget.checked
-                                ? {
-                                    color: "0F172A",
-                                    opacity: 0.22,
-                                    blur: 8,
-                                    distance: 4,
-                                    angle: 45,
-                                  }
-                                : null,
-                            })
-                          }
-                        />
-                        <span>有効</span>
-                      </label>
-                    </div>
-                    <Show when={node().shadow}>
-                      {(shadow) => (
-                        <>
-                          <div class="paint-row">
-                            <input
-                              type="color"
-                              class="paint-swatch"
-                              value={`#${shadow().color}`}
-                              onChange={(e) =>
-                                updateSingle({
-                                  shadow: {
-                                    ...shadow(),
-                                    color: e.currentTarget.value
-                                      .slice(1)
-                                      .toUpperCase(),
-                                  },
-                                })
-                              }
-                            />
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              value={Math.round(shadow().opacity * 100)}
-                              onChange={(e) => {
-                                const op = Math.max(
-                                  0,
-                                  Math.min(
-                                    100,
-                                    Number(e.currentTarget.value) || 0,
-                                  ),
-                                );
-                                updateSingle({
-                                  shadow: { ...shadow(), opacity: op / 100 },
-                                });
-                              }}
-                            />
-                            <span>%</span>
-                          </div>
-                          <div class="property-grid">
-                            <label class="field">
-                              <span>ぼかし (px)</span>
-                              <input
-                                type="number"
-                                step="1"
-                                min="0"
-                                max="100"
-                                value={shadow().blur}
-                                onChange={(e) =>
-                                  updateSingle({
-                                    shadow: {
-                                      ...shadow(),
-                                      blur: Math.max(
-                                        0,
-                                        Number(e.currentTarget.value) || 0,
-                                      ),
-                                    },
-                                  })
-                                }
-                              />
-                            </label>
-                            <label class="field">
-                              <span>距離 (px)</span>
-                              <input
-                                type="number"
-                                step="1"
-                                min="0"
-                                max="200"
-                                value={shadow().distance}
-                                onChange={(e) =>
-                                  updateSingle({
-                                    shadow: {
-                                      ...shadow(),
-                                      distance: Math.max(
-                                        0,
-                                        Number(e.currentTarget.value) || 0,
-                                      ),
-                                    },
-                                  })
-                                }
-                              />
-                            </label>
-                          </div>
-                        </>
-                      )}
-                    </Show>
-                  </section>
-                </Show>
-              </>
-            )}
+              <div class="property-grid">
+                <label class="field">
+                  <span>サイズ</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.1"
+                    value={repText()!.fontSize}
+                    onChange={(e) => {
+                      const v = Number(e.currentTarget.value);
+                      if (v > 0) {
+                        updateTargets(textNodes(), () => ({ fontSize: v }));
+                      }
+                    }}
+                  />
+                </label>
+                <label class="field">
+                  <span>配置</span>
+                  <select
+                    value={repText()!.anchor}
+                    onChange={(e) => {
+                      const anchor = e.currentTarget.value;
+                      updateTargets(textNodes(), () => ({ anchor }));
+                    }}
+                  >
+                    <option value="start">左揃え</option>
+                    <option value="middle">中央</option>
+                    <option value="end">右揃え</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+          </Show>
+
+          {/* 塗り (Fill)：全選択オブジェクト共通 */}
+          <section class="property-section">
+            <div class="paint-heading">
+              <h3>塗り (Fill)</h3>
+              {/* 図形が含まれる場合のみ有効/無効トグルを表示（テキストは常に塗り必須） */}
+              <Show when={pathNodes().length > 0}>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.fill))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        fill: checked ? { color: "EFF6FF", opacity: 1 } : null,
+                      }));
+                    }}
+                  />
+                  <span>図形の塗り有効</span>
+                </label>
+              </Show>
+            </div>
+
+            <Show when={repFillNode()?.fill}>
+              <div class="paint-row">
+                <input
+                  type="color"
+                  class="paint-swatch"
+                  value={`#${repFillNode()!.fill.color}`}
+                  onChange={(e) => {
+                    const color = e.currentTarget.value.slice(1).toUpperCase();
+                    updateTargets(selected(), (node) => {
+                      // 塗りが有効な要素、またはテキスト要素の色を一括変更
+                      if (node.fill) {
+                        return { fill: { ...node.fill, color } };
+                      }
+                      if (node.kind === "path") {
+                        return { fill: { color, opacity: 1 } };
+                      }
+                      return null;
+                    });
+                  }}
+                />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={Math.round(repFillNode()!.fill.opacity * 100)}
+                  onChange={(e) => {
+                    const op = Math.max(
+                      0,
+                      Math.min(100, Number(e.currentTarget.value) || 0),
+                    );
+                    updateTargets(selected(), (node) =>
+                      node.fill
+                        ? { fill: { ...node.fill, opacity: op / 100 } }
+                        : null,
+                    );
+                  }}
+                />
+                <span>%</span>
+              </div>
+            </Show>
+          </section>
+
+          {/* 枠線・ドロップシャドウ（図形が1つ以上選択されている場合） */}
+          <Show when={repPath()}>
+            <section class="property-section">
+              <div class="paint-heading">
+                <h3>
+                  枠線 (Stroke)
+                  <Show when={isMulti()}> ({pathNodes().length}件)</Show>
+                </h3>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.stroke))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        stroke: checked
+                          ? {
+                              color: "2563EB",
+                              opacity: 1,
+                              width: 2,
+                              linecap: "round",
+                              linejoin: "round",
+                              miterlimit: 4,
+                            }
+                          : null,
+                      }));
+                    }}
+                  />
+                  <span>有効</span>
+                </label>
+              </div>
+
+              <Show when={repStrokeNode()?.stroke}>
+                <div class="paint-row">
+                  <input
+                    type="color"
+                    class="paint-swatch"
+                    value={`#${repStrokeNode()!.stroke.color}`}
+                    onChange={(e) => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      updateTargets(pathNodes(), (node) =>
+                        node.stroke
+                          ? { stroke: { ...node.stroke, color } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={Math.round(repStrokeNode()!.stroke.opacity * 100)}
+                    onChange={(e) => {
+                      const op = Math.max(
+                        0,
+                        Math.min(100, Number(e.currentTarget.value) || 0),
+                      );
+                      updateTargets(pathNodes(), (node) =>
+                        node.stroke
+                          ? { stroke: { ...node.stroke, opacity: op / 100 } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <span>%</span>
+                </div>
+                <div class="property-grid">
+                  <label class="field">
+                    <span>太さ (px)</span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      max="100"
+                      value={repStrokeNode()!.stroke.width}
+                      onChange={(e) => {
+                        const w = Math.max(
+                          0.5,
+                          Number(e.currentTarget.value) || 1,
+                        );
+                        updateTargets(pathNodes(), (node) => {
+                          if (!node.stroke) return null;
+                          const preset = detectDashPreset(node.stroke.dash);
+                          const nextStroke: any = { ...node.stroke, width: w };
+                          const dash = buildDashArray(preset, w);
+                          if (dash) nextStroke.dash = dash;
+                          else delete nextStroke.dash;
+                          return { stroke: nextStroke };
+                        });
+                      }}
+                    />
+                  </label>
+                  <label class="field">
+                    <span>線種</span>
+                    <select
+                      value={detectDashPreset(repStrokeNode()!.stroke.dash)}
+                      onChange={(e) => {
+                        const preset = e.currentTarget.value as DashPreset;
+                        updateTargets(pathNodes(), (node) => {
+                          if (!node.stroke) return null;
+                          const nextStroke: any = { ...node.stroke };
+                          const dash = buildDashArray(
+                            preset,
+                            node.stroke.width,
+                          );
+                          if (dash) nextStroke.dash = dash;
+                          else delete nextStroke.dash;
+                          return { stroke: nextStroke };
+                        });
+                      }}
+                    >
+                      <option value="solid">実線</option>
+                      <option value="dash">破線</option>
+                      <option value="dot">点線</option>
+                      <option value="dash-dot">一点鎖線</option>
+                    </select>
+                  </label>
+                </div>
+              </Show>
+            </section>
+
+            <section class="property-section">
+              <div class="paint-heading">
+                <h3>
+                  影 (Drop Shadow)
+                  <Show when={isMulti()}> ({pathNodes().length}件)</Show>
+                </h3>
+                <label class="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={pathNodes().some((n: any) => Boolean(n.shadow))}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      updateTargets(pathNodes(), () => ({
+                        shadow: checked
+                          ? {
+                              color: "0F172A",
+                              opacity: 0.22,
+                              blur: 8,
+                              distance: 4,
+                              angle: 45,
+                            }
+                          : null,
+                      }));
+                    }}
+                  />
+                  <span>有効</span>
+                </label>
+              </div>
+
+              <Show when={repShadowNode()?.shadow}>
+                <div class="paint-row">
+                  <input
+                    type="color"
+                    class="paint-swatch"
+                    value={`#${repShadowNode()!.shadow.color}`}
+                    onChange={(e) => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      updateTargets(pathNodes(), (node) =>
+                        node.shadow
+                          ? { shadow: { ...node.shadow, color } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={Math.round(repShadowNode()!.shadow.opacity * 100)}
+                    onChange={(e) => {
+                      const op = Math.max(
+                        0,
+                        Math.min(100, Number(e.currentTarget.value) || 0),
+                      );
+                      updateTargets(pathNodes(), (node) =>
+                        node.shadow
+                          ? { shadow: { ...node.shadow, opacity: op / 100 } }
+                          : null,
+                      );
+                    }}
+                  />
+                  <span>%</span>
+                </div>
+                <div class="property-grid">
+                  <label class="field">
+                    <span>ぼかし (px)</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      value={repShadowNode()!.shadow.blur}
+                      onChange={(e) => {
+                        const blur = Math.max(
+                          0,
+                          Number(e.currentTarget.value) || 0,
+                        );
+                        updateTargets(pathNodes(), (node) =>
+                          node.shadow
+                            ? { shadow: { ...node.shadow, blur } }
+                            : null,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label class="field">
+                    <span>距離 (px)</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="200"
+                      value={repShadowNode()!.shadow.distance}
+                      onChange={(e) => {
+                        const distance = Math.max(
+                          0,
+                          Number(e.currentTarget.value) || 0,
+                        );
+                        updateTargets(pathNodes(), (node) =>
+                          node.shadow
+                            ? { shadow: { ...node.shadow, distance } }
+                            : null,
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              </Show>
+            </section>
           </Show>
 
           <section class="property-section">
@@ -2924,10 +3377,13 @@ function operationsCheck(operations) {
     translate: ["type", "ids", "dx", "dy"],
     scale: ["type", "ids", "originX", "originY", "scale"],
     scaleXY: ["type", "ids", "originX", "originY", "scaleX", "scaleY"],
+    rotate: ["type", "ids", "originX", "originY", "angle"],
+    setCommands: ["type", "id", "commands"],
     update: ["type", "id", "changes"],
     reorder: ["type", "ids", "placement"],
     delete: ["type", "ids"],
   };
+
 
   for (const operation of operations) {
     if (
@@ -2979,6 +3435,33 @@ function operationsCheck(operations) {
       if (Object.hasOwn(operation.changes, "shadow"))
         shadow(operation.changes.shadow, "changes.shadow");
     }
+    if (operation.type === "rotate") {
+      number(operation.originX, "originX");
+      number(operation.originY, "originY");
+      number(operation.angle, "angle", -36000, 36000);
+    }
+    if (operation.type === "setCommands") {
+      string(operation.id, "id", 1024);
+      if (
+        !Array.isArray(operation.commands) ||
+        operation.commands[0]?.[0] !== "M"
+      ) {
+        fail("INVALID_OPERATION", "setCommands requires commands starting with M.");
+      }
+      for (const command of operation.commands) {
+        if (
+          !Array.isArray(command) ||
+          typeof command[0] !== "string" ||
+          { M: 3, L: 3, C: 7, Q: 5, Z: 1 }[command[0]] !== command.length
+        ) {
+          fail("INVALID_OPERATION", "Invalid path command in setCommands.");
+        }
+        for (let i = 1; i < command.length; i++) {
+          number(command[i], "command coordinate");
+        }
+      }
+    }
+
   }
 }
 
@@ -3187,9 +3670,9 @@ export async function applyEditorEdits(value, request, options = {}) {
   const edit = requestCheck(document, request, true);
   const scene = cloneJson(document.scene);
   for (const operation of edit.operations) {
-    const ids = new Set(
-      operation.type === "update" ? [operation.id] : operation.ids,
-    );
+    const isSingleTarget =
+      operation.type === "update" || operation.type === "setCommands";
+    const ids = new Set(isSingleTarget ? [operation.id] : operation.ids);
     const selected = scene.nodes.filter((node) => ids.has(node.id));
     if (selected.length !== ids.size) {
       fail(
@@ -3236,6 +3719,40 @@ export async function applyEditorEdits(value, request, options = {}) {
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];
         continue;
       }
+      if (operation.type === "setCommands") {
+        if (node.kind !== "path") {
+          fail("INVALID_OPERATION", "setCommands can only update path nodes.");
+        }
+        node.commands = cloneJson(operation.commands);
+        continue;
+      }
+
+      if (operation.type === "rotate") {
+        if (node.kind !== "path") {
+          // テキストは回転非対応仕様のためスキップ（複数選択時も図形だけ安全に回転）
+          continue;
+        }
+        const rad = (operation.angle * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const { originX, originY } = operation;
+
+        node.commands = node.commands.map((command) => {
+          if (command[0] === "Z") return ["Z"];
+          const next = [command[0]];
+          for (let i = 1; i < command.length; i += 2) {
+            const dx = command[i] - originX;
+            const dy = command[i + 1] - originY;
+            next.push(
+              originX + dx * cos - dy * sin,
+              originY + dx * sin + dy * cos,
+            );
+          }
+          return next;
+        });
+        continue;
+      }
+
       //const scaling = operation.type === "scale";
       const isUniformScale = operation.type === "scale";
       const isNonUniformScale = operation.type === "scaleXY";
@@ -9343,6 +9860,7 @@ summary.button-outline:hover {
 }
 
 
+
 /* キャンバス上のテキスト直接編集オーバーレイ */
 .inline-text-editor {
   position: absolute;
@@ -9350,14 +9868,70 @@ summary.button-outline:hover {
   padding: 2px 6px;
   border: 1.5px solid var(--accent);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  background-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   outline: none;
   line-height: 1.2;
 }
 
-:root[data-theme="dark"] .inline-text-editor {
-  background: rgba(28, 31, 36, 0.94);
+/* 回転ハンドル・角度ラベル */
+.rotation-stem {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.rotation-handle {
+  fill: #ffffff;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+  pointer-events: all;
+}
+
+.rotation-handle:active {
+  cursor: grabbing;
+  fill: var(--accent);
+}
+
+.rotation-angle-label {
+  fill: var(--accent);
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+
+/* 図形頂点・制御点（可動点）ハンドル */
+.vertex-guide-line {
+  stroke: #3b82f6;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vertex-anchor-handle {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+  pointer-events: all;
+}
+
+.vertex-anchor-handle:hover {
+  fill: #dbeafe;
+}
+
+.vertex-control-handle {
+  fill: #3b82f6;
+  stroke: #ffffff;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+  pointer-events: all;
 }
 
 

@@ -16,11 +16,24 @@ const HANDLE_CURSORS: Record<HandleDir, string> = {
   w: "ew-resize",
 };
 
+const isLightHex = (hex: string) => {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 200;
+};
+
 export default function Canvas(props: { store: EditorStore }) {
   let scrollContainer!: HTMLDivElement;
   let slideSurface!: HTMLDivElement;
 
   const [zoomScale, setZoomScale] = createSignal(1);
+  // 頂点（可動点）編集中のパスID
+  const [editingVertexId, setEditingVertexId] = createSignal<string | null>(
+    null,
+  );
 
   const [editingText, setEditingText] = createSignal<{
     id: string;
@@ -51,10 +64,11 @@ export default function Canvas(props: { store: EditorStore }) {
     scene: null as any,
     zoom: "fit",
     selectedIds: new Set<string>(),
+    editingVertexId: null as string | null,
   };
 
   let gesture: {
-    mode: "translate" | "scale" | "marquee";
+    mode: "translate" | "scale" | "rotate" | "vertex" | "marquee";
     handleDir?: HandleDir;
     pointerId: number;
     start: DOMPoint;
@@ -70,8 +84,15 @@ export default function Canvas(props: { store: EditorStore }) {
     originY: number;
     scaleX: number;
     scaleY: number;
+    angleDeg: number;
     uniform: boolean;
     moved: boolean;
+    // 頂点ドラッグ用
+    vertexNodeId?: string;
+    cmdIndex?: number;
+    coordOffset?: number;
+    baseCommands?: any[][];
+    workingCommands?: any[][];
   } | null = null;
 
   const getSelectionBounds = (selectedIds: Set<string>) => {
@@ -100,7 +121,8 @@ export default function Canvas(props: { store: EditorStore }) {
     width: number;
     height: number;
   }) => {
-    if (!gesture?.moved || gesture.mode === "marquee") return box;
+    if (!gesture?.moved || gesture.mode === "marquee" || gesture.mode === "rotate")
+      return box;
     if (gesture.mode === "translate") {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
     }
@@ -112,20 +134,173 @@ export default function Canvas(props: { store: EditorStore }) {
     };
   };
 
+  // 頂点・ベジェ制御点オーバーレイの描画
+  const drawVertexEditor = (nodeId: string, currentZoom: number) => {
+    if (!overlayGroup) return;
+    overlayGroup.replaceChildren();
+
+    const node = latestState.scene?.nodes?.find((n: any) => n.id === nodeId);
+    if (!node || node.kind !== "path") return;
+
+    const commands: any[][] =
+      gesture?.mode === "vertex" &&
+      gesture.vertexNodeId === nodeId &&
+      gesture.workingCommands
+        ? gesture.workingCommands
+        : node.commands;
+
+    const anchorSize = 8 / currentZoom;
+    const halfAnchor = anchorSize / 2;
+    const ctrlRadius = 4.2 / currentZoom;
+
+    let curX = 0;
+    let curY = 0;
+
+    // 制御線（ベジェハンドルライン）を先に描画
+    for (let ci = 0; ci < commands.length; ci++) {
+      const cmd = commands[ci];
+      const type = cmd[0];
+      if (type === "M" || type === "L") {
+        curX = cmd[1];
+        curY = cmd[2];
+      } else if (type === "Q") {
+        const [, cx, cy, ex, ey] = cmd;
+        const line1 = document.createElementNS(SVG_NS, "line");
+        line1.setAttribute("x1", String(curX));
+        line1.setAttribute("y1", String(curY));
+        line1.setAttribute("x2", String(cx));
+        line1.setAttribute("y2", String(cy));
+        line1.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line1);
+
+        const line2 = document.createElementNS(SVG_NS, "line");
+        line2.setAttribute("x1", String(cx));
+        line2.setAttribute("y1", String(cy));
+        line2.setAttribute("x2", String(ex));
+        line2.setAttribute("y2", String(ey));
+        line2.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line2);
+
+        curX = ex;
+        curY = ey;
+      } else if (type === "C") {
+        const [, x1, y1, x2, y2, ex, ey] = cmd;
+        const line1 = document.createElementNS(SVG_NS, "line");
+        line1.setAttribute("x1", String(curX));
+        line1.setAttribute("y1", String(curY));
+        line1.setAttribute("x2", String(x1));
+        line1.setAttribute("y2", String(y1));
+        line1.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line1);
+
+        const line2 = document.createElementNS(SVG_NS, "line");
+        line2.setAttribute("x1", String(x2));
+        line2.setAttribute("y1", String(y2));
+        line2.setAttribute("x2", String(ex));
+        line2.setAttribute("y2", String(ey));
+        line2.setAttribute("class", "vertex-guide-line");
+        overlayGroup.append(line2);
+
+        curX = ex;
+        curY = ey;
+      }
+    }
+
+    // ハンドル（制御点＝丸、アンカー頂点＝四角）を描画
+    for (let ci = 0; ci < commands.length; ci++) {
+      const cmd = commands[ci];
+      const type = cmd[0];
+      if (type === "Z") continue;
+
+      if (type === "Q") {
+        // 制御点 (1, 2)
+        const ctrl = document.createElementNS(SVG_NS, "circle");
+        ctrl.setAttribute("cx", String(cmd[1]));
+        ctrl.setAttribute("cy", String(cmd[2]));
+        ctrl.setAttribute("r", String(ctrlRadius));
+        ctrl.setAttribute("class", "vertex-control-handle");
+        ctrl.setAttribute("data-vertex-cmd", String(ci));
+        ctrl.setAttribute("data-vertex-offset", "1");
+        overlayGroup.append(ctrl);
+
+        // 終点 (3, 4)
+        const end = document.createElementNS(SVG_NS, "rect");
+        end.setAttribute("x", String(cmd[3] - halfAnchor));
+        end.setAttribute("y", String(cmd[4] - halfAnchor));
+        end.setAttribute("width", String(anchorSize));
+        end.setAttribute("height", String(anchorSize));
+        end.setAttribute("class", "vertex-anchor-handle");
+        end.setAttribute("data-vertex-cmd", String(ci));
+        end.setAttribute("data-vertex-offset", "3");
+        overlayGroup.append(end);
+      } else if (type === "C") {
+        // 制御点1 (1, 2) & 制御点2 (3, 4)
+        for (const offset of [1, 3]) {
+          const ctrl = document.createElementNS(SVG_NS, "circle");
+          ctrl.setAttribute("cx", String(cmd[offset]));
+          ctrl.setAttribute("cy", String(cmd[offset + 1]));
+          ctrl.setAttribute("r", String(ctrlRadius));
+          ctrl.setAttribute("class", "vertex-control-handle");
+          ctrl.setAttribute("data-vertex-cmd", String(ci));
+          ctrl.setAttribute("data-vertex-offset", String(offset));
+          overlayGroup.append(ctrl);
+        }
+
+        // 終点 (5, 6)
+        const end = document.createElementNS(SVG_NS, "rect");
+        end.setAttribute("x", String(cmd[5] - halfAnchor));
+        end.setAttribute("y", String(cmd[6] - halfAnchor));
+        end.setAttribute("width", String(anchorSize));
+        end.setAttribute("height", String(anchorSize));
+        end.setAttribute("class", "vertex-anchor-handle");
+        end.setAttribute("data-vertex-cmd", String(ci));
+        end.setAttribute("data-vertex-offset", "5");
+        overlayGroup.append(end);
+      } else {
+        // M / L 頂点 (1, 2)
+        const pt = document.createElementNS(SVG_NS, "rect");
+        pt.setAttribute("x", String(cmd[1] - halfAnchor));
+        pt.setAttribute("y", String(cmd[2] - halfAnchor));
+        pt.setAttribute("width", String(anchorSize));
+        pt.setAttribute("height", String(anchorSize));
+        pt.setAttribute("class", "vertex-anchor-handle");
+        pt.setAttribute("data-vertex-cmd", String(ci));
+        pt.setAttribute("data-vertex-offset", "1");
+        overlayGroup.append(pt);
+      }
+    }
+  };
+
   const drawSelection = (selectedIds: Set<string>, currentZoom: number) => {
     if (!overlayGroup) return;
+
+    const vId = editingVertexId();
+    if (vId && selectedIds.has(vId) && selectedIds.size === 1) {
+      drawVertexEditor(vId, currentZoom);
+      return;
+    }
+
     overlayGroup.replaceChildren();
     const bounds = getSelectionBounds(selectedIds);
     if (!bounds) return;
 
     const current = transformBox(bounds);
+
+    const group = document.createElementNS(SVG_NS, "g");
+    if (gesture?.mode === "rotate" && gesture.moved) {
+      group.setAttribute(
+        "transform",
+        `rotate(${gesture.angleDeg} ${gesture.originX} ${gesture.originY})`,
+      );
+    }
+
     const rect = document.createElementNS(SVG_NS, "rect");
     rect.setAttribute("x", String(current.x));
     rect.setAttribute("y", String(current.y));
     rect.setAttribute("width", String(current.width));
     rect.setAttribute("height", String(current.height));
     rect.setAttribute("class", "selection-outline");
-    overlayGroup.append(rect);
+    group.append(rect);
 
     const hs = 8 / currentZoom;
     const half = hs / 2;
@@ -156,8 +331,50 @@ export default function Canvas(props: { store: EditorStore }) {
       handle.setAttribute("class", "selection-handle");
       handle.setAttribute("data-resize-handle", h.dir);
       handle.style.cursor = HANDLE_CURSORS[h.dir];
-      overlayGroup.append(handle);
+      group.append(handle);
     }
+
+    // 選択対象に図形（path）が含まれている場合は回転ハンドルを表示
+    const hasRotatablePath = [...selectedIds].some((id) => {
+      const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+      return node?.kind === "path";
+    });
+
+    if (hasRotatablePath) {
+      const stemLen = 22 / currentZoom;
+      const rotCy = y0 - stemLen;
+      const rotR = 5.2 / currentZoom;
+
+      const stem = document.createElementNS(SVG_NS, "line");
+      stem.setAttribute("x1", String(xMid));
+      stem.setAttribute("y1", String(y0));
+      stem.setAttribute("x2", String(xMid));
+      stem.setAttribute("y2", String(rotCy));
+      stem.setAttribute("class", "rotation-stem");
+      group.append(stem);
+
+      const rotHandle = document.createElementNS(SVG_NS, "circle");
+      rotHandle.setAttribute("cx", String(xMid));
+      rotHandle.setAttribute("cy", String(rotCy));
+      rotHandle.setAttribute("r", String(rotR));
+      rotHandle.setAttribute("class", "rotation-handle");
+      rotHandle.setAttribute("data-rotate-handle", "true");
+      group.append(rotHandle);
+
+      // 回転ドラッグ中は現在角度のバッジを表示
+      if (gesture?.mode === "rotate" && gesture.moved) {
+        const label = document.createElementNS(SVG_NS, "text");
+        label.setAttribute("x", String(xMid));
+        label.setAttribute("y", String(rotCy - 10 / currentZoom));
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("font-size", String(11 / currentZoom));
+        label.setAttribute("class", "rotation-angle-label");
+        label.textContent = `${Math.round(gesture.angleDeg)}°`;
+        group.append(label);
+      }
+    }
+
+    overlayGroup.append(group);
   };
 
   const drawMarquee = () => {
@@ -176,6 +393,7 @@ export default function Canvas(props: { store: EditorStore }) {
     rect.setAttribute("class", "marquee-selection");
     overlayGroup.append(rect);
   };
+
   const resizeCanvas = (
     scene: any,
     mode: string,
@@ -193,7 +411,6 @@ export default function Canvas(props: { store: EditorStore }) {
         scrollContainer.clientHeight -
         parseFloat(style.paddingTop) -
         parseFloat(style.paddingBottom);
-      // コンテナ計測前の 0px を防ぐ
       if (availW > 50 && availH > 50) {
         z = Math.max(
           0.03,
@@ -220,12 +437,12 @@ export default function Canvas(props: { store: EditorStore }) {
           boxMap.set(id, { x: b.x, y: b.y, width: b.width, height: b.height });
         }
       } catch {
-        // 計測不能な要素はスキップ
+        // skip
       }
     }
   };
 
-  // シーンデータ更新時に正しい SVG 名前空間で DOM を直接構築
+  // シーンデータ更新時に SVG DOM を再構築
   createEffect(
     () => props.store.doc()?.scene,
     (scene) => {
@@ -339,15 +556,24 @@ export default function Canvas(props: { store: EditorStore }) {
       });
     },
   );
-  // シーン・選択状態・ズーム倍率の更新に応じてサイズと選択枠を再描画
+
+  // シーン・選択状態・ズーム・頂点編集モードの変更時に選択枠を再描画
   createEffect(
     () => ({
       scene: props.store.doc()?.scene,
       selectedIds: props.store.selectedIds(),
       zoom: props.store.zoom(),
+      editingVertexId: editingVertexId(),
     }),
     (state) => {
       latestState = state;
+      if (
+        state.editingVertexId &&
+        (!state.selectedIds.has(state.editingVertexId) ||
+          state.selectedIds.size !== 1)
+      ) {
+        setEditingVertexId(null);
+      }
       resizeCanvas(state.scene, state.zoom, state.selectedIds);
     },
   );
@@ -378,11 +604,20 @@ export default function Canvas(props: { store: EditorStore }) {
       props.store.setZoom(String(next));
     };
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && editingVertexId()) {
+        e.stopPropagation();
+        setEditingVertexId(null);
+      }
+    };
+
     scrollContainer.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
       observer.disconnect();
       scrollContainer.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   });
 
@@ -395,7 +630,7 @@ export default function Canvas(props: { store: EditorStore }) {
   let lastClickTime = 0;
   let lastClickId: string | null = null;
 
-  // テキストのインライン編集を開始する共通関数
+  // テキストのインライン編集を開始
   const startTextEdit = (hitId: string) => {
     if (props.store.busy() || !svgRoot || !slideSurface) return false;
 
@@ -444,7 +679,7 @@ export default function Canvas(props: { store: EditorStore }) {
     return true;
   };
 
-  // テキスト編集の確定（変更があれば store.edit を実行）
+  // テキスト編集の確定
   const commitTextEdit = async () => {
     const current = editingText();
     if (!current) return;
@@ -473,7 +708,85 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!pt) return;
 
     const target = e.target as Element;
-    const handleAttr = target.getAttribute("data-resize-handle") as HandleDir | null;
+
+    // 1. 頂点・制御点ハンドルのドラッグ判定
+    const vertexCmdAttr = target.getAttribute("data-vertex-cmd");
+    const vertexOffsetAttr = target.getAttribute("data-vertex-offset");
+    if (
+      vertexCmdAttr !== null &&
+      vertexOffsetAttr !== null &&
+      editingVertexId()
+    ) {
+      const nodeId = editingVertexId()!;
+      const node = latestState.scene?.nodes?.find((n: any) => n.id === nodeId);
+      if (node && node.kind === "path") {
+        e.preventDefault();
+        scrollContainer.setPointerCapture(e.pointerId);
+        const cloned = JSON.parse(JSON.stringify(node.commands));
+        gesture = {
+          mode: "vertex",
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [nodeId],
+          initialSelected: new Set([nodeId]),
+          dx: 0,
+          dy: 0,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          angleDeg: 0,
+          uniform: false,
+          moved: false,
+          vertexNodeId: nodeId,
+          cmdIndex: Number(vertexCmdAttr),
+          coordOffset: Number(vertexOffsetAttr),
+          baseCommands: cloned,
+          workingCommands: JSON.parse(JSON.stringify(cloned)),
+        };
+        return;
+      }
+    }
+
+    // 2. 回転ハンドルのドラッグ判定
+    const isRotateHandle = target.getAttribute("data-rotate-handle") === "true";
+    if (isRotateHandle) {
+      const bounds = getSelectionBounds(latestState.selectedIds);
+      if (!bounds) return;
+      const originX = bounds.x + bounds.width / 2;
+      const originY = bounds.y + bounds.height / 2;
+      e.preventDefault();
+      scrollContainer.setPointerCapture(e.pointerId);
+      gesture = {
+        mode: "rotate",
+        pointerId: e.pointerId,
+        start: pt,
+        current: pt,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        bounds,
+        ids: [...latestState.selectedIds],
+        initialSelected: new Set(latestState.selectedIds),
+        dx: 0,
+        dy: 0,
+        originX,
+        originY,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        uniform: false,
+        moved: false,
+      };
+      return;
+    }
+
+    const handleAttr = target.getAttribute(
+      "data-resize-handle",
+    ) as HandleDir | null;
 
     if (!handleAttr) {
       const hit =
@@ -484,12 +797,21 @@ export default function Canvas(props: { store: EditorStore }) {
           ?.getAttribute("data-object-id") ??
         null;
 
-      // 400ms 以内に同じオブジェクトを再クリックしたらダブルクリックと判定
+      // ダブルクリック判定（テキストなら文字編集、図形なら頂点編集モードへ）
       const now = Date.now();
       if (hit && hit === lastClickId && now - lastClickTime < 400) {
         lastClickTime = 0;
         lastClickId = null;
-        if (startTextEdit(hit)) {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === hit);
+        if (node?.kind === "text") {
+          if (startTextEdit(hit)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        } else if (node?.kind === "path") {
+          props.store.selectObject(hit, false);
+          setEditingVertexId(hit);
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -498,8 +820,10 @@ export default function Canvas(props: { store: EditorStore }) {
       lastClickTime = now;
       lastClickId = hit;
 
-
-
+      // 頂点編集モード中に別の場所をクリックしたら解除
+      if (editingVertexId() && hit !== editingVertexId()) {
+        setEditingVertexId(null);
+      }
 
       if (!hit) {
         const base = e.shiftKey
@@ -524,6 +848,7 @@ export default function Canvas(props: { store: EditorStore }) {
           originY: pt.y,
           scaleX: 1,
           scaleY: 1,
+          angleDeg: 0,
           uniform: false,
           moved: false,
         };
@@ -539,7 +864,6 @@ export default function Canvas(props: { store: EditorStore }) {
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
 
-    // ドラッグ方向に応じた固定点（反対側の角・辺）を計算
     let originX = bounds.x;
     let originY = bounds.y;
     if (handleAttr) {
@@ -566,10 +890,12 @@ export default function Canvas(props: { store: EditorStore }) {
       originY,
       scaleX: 1,
       scaleY: 1,
+      angleDeg: 0,
       uniform: false,
       moved: false,
     };
   };
+
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return;
     const pt = pointFromEvent(e);
@@ -588,6 +914,77 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
     }
 
+    // 頂点・制御点の移動プレビュー
+    if (
+      gesture.mode === "vertex" &&
+      gesture.vertexNodeId &&
+      gesture.baseCommands &&
+      gesture.cmdIndex !== undefined &&
+      gesture.coordOffset !== undefined
+    ) {
+      const nextCommands = JSON.parse(JSON.stringify(gesture.baseCommands));
+      const targetCmd = nextCommands[gesture.cmdIndex];
+      const baseX = gesture.baseCommands[gesture.cmdIndex][gesture.coordOffset];
+      const baseY =
+        gesture.baseCommands[gesture.cmdIndex][gesture.coordOffset + 1];
+
+      targetCmd[gesture.coordOffset] = Number(
+        (baseX + (pt.x - gesture.start.x)).toFixed(2),
+      );
+      targetCmd[gesture.coordOffset + 1] = Number(
+        (baseY + (pt.y - gesture.start.y)).toFixed(2),
+      );
+
+      // 閉じたパス（Z あり）の始点 M を動かした場合、終点が同じ座標なら連動して閉じる
+      if (gesture.cmdIndex === 0 && nextCommands.at(-1)?.[0] === "Z") {
+        const prevEnd = nextCommands[nextCommands.length - 2];
+        if (prevEnd && prevEnd.length >= 3) {
+          const endXIdx = prevEnd.length - 2;
+          const endYIdx = prevEnd.length - 1;
+          const origPrevEnd =
+            gesture.baseCommands[gesture.baseCommands.length - 2];
+          if (
+            Math.abs(origPrevEnd[endXIdx] - baseX) < 1e-3 &&
+            Math.abs(origPrevEnd[endYIdx] - baseY) < 1e-3
+          ) {
+            prevEnd[endXIdx] = targetCmd[1];
+            prevEnd[endYIdx] = targetCmd[2];
+          }
+        }
+      }
+
+      gesture.workingCommands = nextCommands;
+      elementMap
+        .get(gesture.vertexNodeId)
+        ?.setAttribute(
+          "d",
+          nextCommands.map((c: any[]) => c.join(" ")).join(" "),
+        );
+      drawVertexEditor(gesture.vertexNodeId, zoomScale());
+      return;
+    }
+
+    // 回転プレビュー（上方向を 0° 基準にして角度計算）
+    if (gesture.mode === "rotate") {
+      const rad = Math.atan2(pt.y - gesture.originY, pt.x - gesture.originX);
+      let deg = (rad * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+      if (e.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      }
+      gesture.angleDeg = deg % 360;
+
+      const rotTransform = `rotate(${gesture.angleDeg} ${gesture.originX} ${gesture.originY})`;
+      for (const id of gesture.ids) {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+        if (node?.kind === "path") {
+          elementMap.get(id)?.setAttribute("transform", rotTransform);
+        }
+      }
+      drawSelection(latestState.selectedIds, zoomScale());
+      return;
+    }
+
     gesture.dx = pt.x - gesture.start.x;
     gesture.dy = pt.y - gesture.start.y;
 
@@ -600,15 +997,27 @@ export default function Canvas(props: { store: EditorStore }) {
       let sy = 1;
 
       if (dir.includes("e") && width > 0) {
-        sx = Math.max(minSize / width, Math.min(100, (width + gesture.dx) / width));
+        sx = Math.max(
+          minSize / width,
+          Math.min(100, (width + gesture.dx) / width),
+        );
       } else if (dir.includes("w") && width > 0) {
-        sx = Math.max(minSize / width, Math.min(100, (width - gesture.dx) / width));
+        sx = Math.max(
+          minSize / width,
+          Math.min(100, (width - gesture.dx) / width),
+        );
       }
 
       if (dir.includes("s") && height > 0) {
-        sy = Math.max(minSize / height, Math.min(100, (height + gesture.dy) / height));
+        sy = Math.max(
+          minSize / height,
+          Math.min(100, (height + gesture.dy) / height),
+        );
       } else if (dir.includes("n") && height > 0) {
-        sy = Math.max(minSize / height, Math.min(100, (height - gesture.dy) / height));
+        sy = Math.max(
+          minSize / height,
+          Math.min(100, (height - gesture.dy) / height),
+        );
       }
 
       const isCorner =
@@ -683,6 +1092,42 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
     }
 
+    if (
+      completed.mode === "vertex" &&
+      completed.vertexNodeId &&
+      completed.workingCommands
+    ) {
+      props.store.edit([
+        {
+          type: "setCommands",
+          id: completed.vertexNodeId,
+          commands: completed.workingCommands,
+        },
+      ]);
+      return;
+    }
+
+    if (completed.mode === "rotate") {
+      const pathIds = completed.ids.filter((id) => {
+        const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+        return node?.kind === "path";
+      });
+      if (pathIds.length && Math.abs(completed.angleDeg) > 0.01) {
+        props.store.edit([
+          {
+            type: "rotate",
+            ids: pathIds,
+            originX: completed.originX,
+            originY: completed.originY,
+            angle: completed.angleDeg,
+          },
+        ]);
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale());
+      }
+      return;
+    }
+
     if (completed.mode === "translate") {
       props.store.edit([
         {
@@ -716,74 +1161,6 @@ export default function Canvas(props: { store: EditorStore }) {
     }
   };
 
-
-  // ダブルクリックでテキストのインライン編集を開始
-  const onDoubleClick = (e: MouseEvent) => {
-    if (props.store.busy() || !svgRoot || !slideSurface) return;
-
-    const target = e.target as Element;
-    const hitId =
-      target.closest("[data-object-id]")?.getAttribute("data-object-id") ??
-      null;
-    if (!hitId) return;
-
-    const node = latestState.scene?.nodes?.find((n: any) => n.id === hitId);
-    if (!node || node.kind !== "text") return;
-
-    const el = elementMap.get(hitId);
-    if (!el) return;
-
-    // SVG要素の画面上の位置を取得し、slideSurface 基準の相対座標へ変換
-    const surfaceRect = slideSurface.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const z = zoomScale();
-
-    const scaledFontSize = node.fontSize * z;
-    const inputHeight = Math.max(24, elRect.height + 8);
-    const inputWidth = Math.max(140, elRect.width + 48);
-
-    // text-anchor に合わせて入力欄の左端位置を調整
-    let left = elRect.left - surfaceRect.left - 4;
-    if (node.anchor === "middle") {
-      left = elRect.left - surfaceRect.left + elRect.width / 2 - inputWidth / 2;
-    } else if (node.anchor === "end") {
-      left = elRect.right - surfaceRect.left - inputWidth + 4;
-    }
-
-    const top = elRect.top - surfaceRect.top - 4;
-
-    setEditingText({
-      id: node.id,
-      value: node.text,
-      left,
-      top,
-      width: inputWidth,
-      height: inputHeight,
-      fontSize: scaledFontSize,
-      fontFamily: node.fontFamily,
-      fontWeight: node.fontWeight,
-      fontStyle: node.fontStyle,
-      color: `#${node.fill.color}`,
-      anchor: node.anchor,
-    });
-
-    // DOM描画後に自動フォーカス＆全選択
-    requestAnimationFrame(() => {
-      inlineInputRef?.focus();
-      inlineInputRef?.select();
-    });
-  };
-
-  // 色の明るさ（輝度）を判定するヘルパー（Canvas.tsx 内に追加）
-  const isLightHex = (hex: string) => {
-    const clean = hex.replace("#", "");
-    if (clean.length !== 6) return false;
-    const r = parseInt(clean.slice(0, 2), 16);
-    const g = parseInt(clean.slice(2, 4), 16);
-    const b = parseInt(clean.slice(4, 6), 16);
-    return (r * 299 + g * 587 + b * 114) / 1000 > 200;
-  };
-
   return (
     <div
       ref={scrollContainer}
@@ -803,7 +1180,6 @@ export default function Canvas(props: { store: EditorStore }) {
             type="text"
             class="inline-text-editor"
             value={editingText()!.value}
-
             style={{
               left: `${editingText()!.left}px`,
               top: `${editingText()!.top}px`,
@@ -824,7 +1200,6 @@ export default function Canvas(props: { store: EditorStore }) {
                     ? "right"
                     : "left",
             }}
-
             onInput={(e) => {
               const val = e.currentTarget.value;
               setEditingText((prev) =>
@@ -847,5 +1222,4 @@ export default function Canvas(props: { store: EditorStore }) {
       </div>
     </div>
   );
-
 }

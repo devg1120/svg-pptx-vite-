@@ -1399,4 +1399,63 @@ summary.button-outline:hover {
   line-height: 1.2;
 }
 
+/* 回転ハンドル・角度ラベル */
+.rotation-stem {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.rotation-handle {
+  fill: #ffffff;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+  pointer-events: all;
+}
+
+.rotation-handle:active {
+  cursor: grabbing;
+  fill: var(--accent);
+}
+
+.rotation-angle-label {
+  fill: var(--accent);
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+
+/* 図形頂点・制御点（可動点）ハンドル */
+.vertex-guide-line {
+  stroke: #3b82f6;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vertex-anchor-handle {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+  pointer-events: all;
+}
+
+.vertex-anchor-handle:hover {
+  fill: #dbeafe;
+}
+
+.vertex-control-handle {
+  fill: #3b82f6;
+  stroke: #ffffff;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+  pointer-events: all;
+}
 

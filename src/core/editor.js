@@ -603,10 +603,13 @@ function operationsCheck(operations) {
     translate: ["type", "ids", "dx", "dy"],
     scale: ["type", "ids", "originX", "originY", "scale"],
     scaleXY: ["type", "ids", "originX", "originY", "scaleX", "scaleY"],
+    rotate: ["type", "ids", "originX", "originY", "angle"],
+    setCommands: ["type", "id", "commands"],
     update: ["type", "id", "changes"],
     reorder: ["type", "ids", "placement"],
     delete: ["type", "ids"],
   };
+
 
   for (const operation of operations) {
     if (
@@ -618,7 +621,11 @@ function operationsCheck(operations) {
         "operation.type must name a supported editor operation.",
       );
     object(operation, "operation", keys[operation.type]);
-    if (operation.type !== "update") idsCheck(operation.ids);
+    //if (operation.type !== "update") idsCheck(operation.ids);
+    if (operation.type !== "update" && operation.type !== "setCommands") {
+      idsCheck(operation.ids);
+    }
+
     if (operation.type === "translate") {
       number(operation.dx, "dx");
       number(operation.dy, "dy");
@@ -658,6 +665,33 @@ function operationsCheck(operations) {
       if (Object.hasOwn(operation.changes, "shadow"))
         shadow(operation.changes.shadow, "changes.shadow");
     }
+    if (operation.type === "rotate") {
+      number(operation.originX, "originX");
+      number(operation.originY, "originY");
+      number(operation.angle, "angle", -36000, 36000);
+    }
+    if (operation.type === "setCommands") {
+      string(operation.id, "id", 1024);
+      if (
+        !Array.isArray(operation.commands) ||
+        operation.commands[0]?.[0] !== "M"
+      ) {
+        fail("INVALID_OPERATION", "setCommands requires commands starting with M.");
+      }
+      for (const command of operation.commands) {
+        if (
+          !Array.isArray(command) ||
+          typeof command[0] !== "string" ||
+          { M: 3, L: 3, C: 7, Q: 5, Z: 1 }[command[0]] !== command.length
+        ) {
+          fail("INVALID_OPERATION", "Invalid path command in setCommands.");
+        }
+        for (let i = 1; i < command.length; i++) {
+          number(command[i], "command coordinate");
+        }
+      }
+    }
+
   }
 }
 
@@ -866,9 +900,9 @@ export async function applyEditorEdits(value, request, options = {}) {
   const edit = requestCheck(document, request, true);
   const scene = cloneJson(document.scene);
   for (const operation of edit.operations) {
-    const ids = new Set(
-      operation.type === "update" ? [operation.id] : operation.ids,
-    );
+    const isSingleTarget =
+      operation.type === "update" || operation.type === "setCommands";
+    const ids = new Set(isSingleTarget ? [operation.id] : operation.ids);
     const selected = scene.nodes.filter((node) => ids.has(node.id));
     if (selected.length !== ids.size) {
       fail(
@@ -915,6 +949,40 @@ export async function applyEditorEdits(value, request, options = {}) {
           node.stroke.dash = [...node.stroke.dash, ...node.stroke.dash];
         continue;
       }
+      if (operation.type === "setCommands") {
+        if (node.kind !== "path") {
+          fail("INVALID_OPERATION", "setCommands can only update path nodes.");
+        }
+        node.commands = cloneJson(operation.commands);
+        continue;
+      }
+
+      if (operation.type === "rotate") {
+        if (node.kind !== "path") {
+          // テキストは回転非対応仕様のためスキップ（複数選択時も図形だけ安全に回転）
+          continue;
+        }
+        const rad = (operation.angle * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const { originX, originY } = operation;
+
+        node.commands = node.commands.map((command) => {
+          if (command[0] === "Z") return ["Z"];
+          const next = [command[0]];
+          for (let i = 1; i < command.length; i += 2) {
+            const dx = command[i] - originX;
+            const dy = command[i + 1] - originY;
+            next.push(
+              originX + dx * cos - dy * sin,
+              originY + dx * sin + dy * cos,
+            );
+          }
+          return next;
+        });
+        continue;
+      }
+
       //const scaling = operation.type === "scale";
       const isUniformScale = operation.type === "scale";
       const isNonUniformScale = operation.type === "scaleXY";
