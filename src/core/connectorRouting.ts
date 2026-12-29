@@ -22,6 +22,28 @@ export interface BoxBounds {
   height: number;
 }
 
+export interface LineSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+// コネクターの経由点配列から線分リストを抽出
+export function extractSegments(points: [number, number][]): LineSegment[] {
+  const segs: LineSegment[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    segs.push({
+      x1: points[i][0],
+      y1: points[i][1],
+      x2: points[i + 1][0],
+      y2: points[i + 1][1],
+    });
+  }
+  return segs;
+}
+
+
 // 図形のバウンディングボックスから上下左右の4接続ポート座標を計算
 export function getNodePorts(
   box: BoxBounds,
@@ -333,10 +355,15 @@ export function computeConnectorPoints(
 }
 
 
-// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成
+// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
+  options?: {
+    lineJump?: boolean;
+    otherSegments?: LineSegment[];
+    jumpRadius?: number;
+  },
 ): any[][] {
   if (points.length < 2) {
     return [
@@ -345,9 +372,89 @@ export function buildConnectorCommands(
     ];
   }
 
+  const lineJump = Boolean(options?.lineJump);
+  const otherSegments = options?.otherSegments ?? [];
+  const r = options?.jumpRadius ?? 6;
+  // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
+  const k = 0.55228475 * r;
+
   const commands: any[][] = [["M", points[0][0], points[0][1]]];
-  for (let i = 1; i < points.length; i++) {
-    commands.push(["L", points[i][0], points[i][1]]);
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[i + 1];
+    const isHorizontal = Math.abs(y1 - y2) < 0.5 && Math.abs(x1 - x2) > r * 2.5;
+
+    if (lineJump && isHorizontal && otherSegments.length > 0) {
+      const minX = Math.min(x1, x2);
+      const maxX = Math.max(x1, x2);
+      const y = y1;
+      const dir = x2 >= x1 ? 1 : -1;
+
+      // この水平線分と直交する他のコネクターの垂直線分を検索
+      const jumpXs: number[] = [];
+      for (const seg of otherSegments) {
+        const isOtherVertical =
+          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1;
+        if (!isOtherVertical) continue;
+
+        const vx = seg.x1;
+        const vMinY = Math.min(seg.y1, seg.y2);
+        const vMaxY = Math.max(seg.y1, seg.y2);
+
+        // 端点や角に近すぎない交点のみを飛び越し対象にする
+        if (
+          vx > minX + r + 3 &&
+          vx < maxX - r - 3 &&
+          y > vMinY + 2 &&
+          y < vMaxY - 2
+        ) {
+          jumpXs.push(vx);
+        }
+      }
+
+      if (jumpXs.length > 0) {
+        // 進行方向順にソートし、近接しすぎる交点を整理
+        jumpXs.sort((a, b) => (dir === 1 ? a - b : b - a));
+        const filteredXs: number[] = [];
+        for (const jx of jumpXs) {
+          const last = filteredXs.at(-1);
+          if (last === undefined || Math.abs(jx - last) > r * 2.2) {
+            filteredXs.push(jx);
+          }
+        }
+
+        for (const jx of filteredXs) {
+          const startArcX = Number((jx - dir * r).toFixed(2));
+          const endArcX = Number((jx + dir * r).toFixed(2));
+          const topY = Number((y - r).toFixed(2));
+
+          // 交点手前まで直線
+          commands.push(["L", startArcX, y]);
+          // 上向きの半円ブリッジ（2つの3次ベジェ曲線で左右対称に描画）
+          commands.push([
+            "C",
+            startArcX,
+            Number((y - k).toFixed(2)),
+            Number((jx - dir * k).toFixed(2)),
+            topY,
+            Number(jx.toFixed(2)),
+            topY,
+          ]);
+          commands.push([
+            "C",
+            Number((jx + dir * k).toFixed(2)),
+            topY,
+            endArcX,
+            Number((y - k).toFixed(2)),
+            endArcX,
+            y,
+          ]);
+        }
+      }
+    }
+
+    commands.push(["L", x2, y2]);
   }
 
   // 最後の線分の向きに合わせて矢印ヘッドを追加
@@ -362,12 +469,12 @@ export function buildConnectorCommands(
 
   const angle = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]);
   const spread = Math.PI / 6.5;
-  const x1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2));
-  const y1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2));
-  const x2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2));
-  const y2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2));
+  const ax1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2));
+  const ay1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2));
+  const ax2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2));
+  const ay2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2));
 
-  commands.push(["M", x1, y1], ["L", tip[0], tip[1]], ["L", x2, y2]);
+  commands.push(["M", ax1, ay1], ["L", tip[0], tip[1]], ["L", ax2, ay2]);
   return commands;
 }
 

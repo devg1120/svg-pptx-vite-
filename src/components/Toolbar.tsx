@@ -652,6 +652,42 @@ export default function Toolbar(props: { store: EditorStore }) {
               />
             </svg>
           </button>
+
+
+          <button
+            type="button"
+            class={`button button-outline shape-icon-button${
+              props.store.lineJump() ? " is-active" : ""
+            }`}
+            title={
+              props.store.lineJump()
+                ? "コネクター交差の飛び越し記法：ON（クリックでOFF）"
+                : "コネクター交差の飛び越し記法：OFF（クリックでON）"
+            }
+            aria-pressed={props.store.lineJump()}
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.toggleLineJump()}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <line
+                x1="8"
+                y1="2"
+                x2="8"
+                y2="14"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M2 9h3.2a2.8 2.8 0 0 1 5.6 0H14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+          </button>
+
         </div>
 
         <div class="toolbar-group">
