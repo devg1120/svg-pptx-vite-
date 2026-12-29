@@ -5,7 +5,6 @@ import {
   type EditorStore,
 } from "../state/editorStore";
 
-
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement;
   let fontInput!: HTMLInputElement;
@@ -181,7 +180,6 @@ export default function Toolbar(props: { store: EditorStore }) {
             フォント追加 ({props.store.fonts().length})
           </button>
 
-
           <details ref={exportDetails} class="export-menu">
             <summary class="button button-outline">エクスポート ▾</summary>
             <div class="dropdown">
@@ -284,7 +282,11 @@ export default function Toolbar(props: { store: EditorStore }) {
           </button>
 
           <span class="toolbar-divider" />
-          <div class="shape-icon-group" role="group" aria-label="図形とテキストを追加">
+          <div
+            class="shape-icon-group"
+            role="group"
+            aria-label="図形とテキストを追加"
+          >
             {(
               [
                 {
@@ -578,7 +580,6 @@ export default function Toolbar(props: { store: EditorStore }) {
                     </svg>
                   ),
                 },
-
               ] as { kind: AddShapeKind; title: string; svg: any }[]
             ).map((item) => (
               <button
@@ -593,69 +594,65 @@ export default function Toolbar(props: { store: EditorStore }) {
               </button>
             ))}
           </div>
-
         </div>
 
-	          {/* 既存の図形・テキスト追加ボタングループ（</div> の直後に以下を追記） */}
-          <span class="toolbar-divider" />
-          <div class="shape-icon-group" role="group" aria-label="コネクター接続">
-            <button
-              type="button"
-              class={`button button-outline shape-icon-button${
-                props.store.connectorMode() === "straight" ? " is-active" : ""
-              }`}
-              title="直線コネクター接続（図形の接続点間をドラッグ）"
-              aria-pressed={props.store.connectorMode() === "straight"}
-              disabled={props.store.busy() || !props.store.doc()}
-              onClick={() =>
-                props.store.setConnectorMode((prev) =>
-                  prev === "straight" ? null : "straight",
-                )
-              }
-            >
-              <svg viewBox="0 0 16 16" width="14" height="14">
-                <circle cx="3" cy="13" r="1.8" fill="currentColor" />
-                <path
-                  d="M4.2 11.8L12.5 3.5M9 3.5h3.5V7"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                />
-              </svg>
-            </button>
+        {/* 既存の図形・テキスト追加ボタングループ（</div> の直後に以下を追記） */}
+        <span class="toolbar-divider" />
+        <div class="shape-icon-group" role="group" aria-label="コネクター接続">
+          <button
+            type="button"
+            class={`button button-outline shape-icon-button${
+              props.store.connectorMode() === "straight" ? " is-active" : ""
+            }`}
+            title="直線コネクター接続（図形の接続点間をドラッグ）"
+            aria-pressed={props.store.connectorMode() === "straight"}
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() =>
+              props.store.setConnectorMode((prev) =>
+                prev === "straight" ? null : "straight",
+              )
+            }
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <circle cx="3" cy="13" r="1.8" fill="currentColor" />
+              <path
+                d="M4.2 11.8L12.5 3.5M9 3.5h3.5V7"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            </svg>
+          </button>
 
-            <button
-              type="button"
-              class={`button button-outline shape-icon-button${
-                props.store.connectorMode() === "elbow" ? " is-active" : ""
-              }`}
-              title="カギ線コネクター接続（直角折れ線で図形を接続）"
-              aria-pressed={props.store.connectorMode() === "elbow"}
-              disabled={props.store.busy() || !props.store.doc()}
-              onClick={() =>
-                props.store.setConnectorMode((prev) =>
-                  prev === "elbow" ? null : "elbow",
-                )
-              }
-            >
-              <svg viewBox="0 0 16 16" width="14" height="14">
-                <circle cx="2.8" cy="4.5" r="1.8" fill="currentColor" />
-                <path
-                  d="M4.5 4.5H8v7h5.2M10.5 9l3 2.5-3 2.5"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                />
-              </svg>
-            </button>
-          </div>
-
-
-
+          <button
+            type="button"
+            class={`button button-outline shape-icon-button${
+              props.store.connectorMode() === "elbow" ? " is-active" : ""
+            }`}
+            title="カギ線コネクター接続（直角折れ線で図形を接続）"
+            aria-pressed={props.store.connectorMode() === "elbow"}
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() =>
+              props.store.setConnectorMode((prev) =>
+                prev === "elbow" ? null : "elbow",
+              )
+            }
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <circle cx="2.8" cy="4.5" r="1.8" fill="currentColor" />
+              <path
+                d="M4.5 4.5H8v7h5.2M10.5 9l3 2.5-3 2.5"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            </svg>
+          </button>
+        </div>
 
         <div class="toolbar-group">
           <Show when={dimensions()}>

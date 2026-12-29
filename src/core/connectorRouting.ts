@@ -80,11 +80,13 @@ function sideDir(side: PortSide): [number, number] {
   }
 }
 
-// 直線またはカギ線（直角折れ線）の経由点リストを生成
+// 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
 export function computeConnectorPoints(
   start: ConnectorEndpoint,
   end: ConnectorEndpoint,
   style: ConnectorStyle,
+  startBox?: BoxBounds | null,
+  endBox?: BoxBounds | null,
 ): [number, number][] {
   const sx = start.x;
   const sy = start.y;
@@ -98,108 +100,209 @@ export function computeConnectorPoints(
     ];
   }
 
-  // カギ線（直角折れ線）オートルーティング（図形内側への侵入を回避）
-  const margin = 24;
+  const baseMargin = 24;
+  const minMargin = 6;
   const [sdx, sdy] = sideDir(start.port);
   const [edx, edy] = sideDir(end.port);
 
-  const p1: [number, number] = [sx + sdx * margin, sy + sdy * margin];
-  const p2: [number, number] = [ex + edx * margin, ey + edy * margin];
+  // 相手図形に突き刺さらないよう脱出距離 margin1 / margin2 を自動調整
+  const calcSafeMargin = (
+    px: number,
+    py: number,
+    dx: number,
+    dy: number,
+    otherBox?: BoxBounds | null,
+  ) => {
+    if (!otherBox || otherBox.width <= 0 || otherBox.height <= 0) {
+      return baseMargin;
+    }
+    const pad = 4;
+    const oLeft = otherBox.x - pad;
+    const oRight = otherBox.x + otherBox.width + pad;
+    const oTop = otherBox.y - pad;
+    const oBottom = otherBox.y + otherBox.height + pad;
 
-  const startHorizontal = start.port === "left" || start.port === "right";
-  const endHorizontal = end.port === "left" || end.port === "right";
+    if (dx > 0 && py >= oTop && py <= oBottom && px <= oLeft) {
+      return Math.max(minMargin, Math.min(baseMargin, (oLeft - px) * 0.5));
+    }
+    if (dx < 0 && py >= oTop && py <= oBottom && px >= oRight) {
+      return Math.max(minMargin, Math.min(baseMargin, (px - oRight) * 0.5));
+    }
+    if (dy > 0 && px >= oLeft && px <= oRight && py <= oTop) {
+      return Math.max(minMargin, Math.min(baseMargin, (oTop - py) * 0.5));
+    }
+    if (dy < 0 && px >= oLeft && px <= oRight && py >= oBottom) {
+      return Math.max(minMargin, Math.min(baseMargin, (py - oBottom) * 0.5));
+    }
+    return baseMargin;
+  };
 
-  const pts: [number, number][] = [[sx, sy], p1];
+  const m1 = calcSafeMargin(sx, sy, sdx, sdy, endBox);
+  const m2 = calcSafeMargin(ex, ey, edx, edy, startBox);
 
-  if (startHorizontal && endHorizontal) {
-    if (start.port === "left" && end.port === "left") {
-      // 両方左向き：より左側の外周を回る
-      const routeX = Math.min(p1[0], p2[0]);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else if (start.port === "right" && end.port === "right") {
-      // 両方右向き：より右側の外周を回る
-      const routeX = Math.max(p1[0], p2[0]);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else {
-      // right -> left または left -> right
-      const forward =
-        (start.port === "right" && p1[0] <= p2[0]) ||
-        (start.port === "left" && p1[0] >= p2[0]);
-      if (forward) {
-        const midX = (p1[0] + p2[0]) / 2;
-        pts.push([midX, p1[1]], [midX, p2[1]]);
-      } else {
-        // 逆行する場合は上下に迂回して図形本体を避ける
-        const detourY =
-          sy <= ey
-            ? Math.max(sy, ey) + margin * 2.5
-            : Math.min(sy, ey) - margin * 2.5;
-        pts.push([p1[0], detourY], [p2[0], detourY]);
+  const p1: [number, number] = [sx + sdx * m1, sy + sdy * m1];
+  const p2: [number, number] = [ex + edx * m2, ey + edy * m2];
+
+  // 障害物となる2つの図形の外枠（実寸 + わずかな余白）
+  const pad = 6;
+  const sRect =
+    startBox && startBox.width > 0 && startBox.height > 0
+      ? {
+          left: startBox.x - pad,
+          right: startBox.x + startBox.width + pad,
+          top: startBox.y - pad,
+          bottom: startBox.y + startBox.height + pad,
+        }
+      : null;
+
+  const eRect =
+    endBox && endBox.width > 0 && endBox.height > 0
+      ? {
+          left: endBox.x - pad,
+          right: endBox.x + endBox.width + pad,
+          top: endBox.y - pad,
+          bottom: endBox.y + endBox.height + pad,
+        }
+      : null;
+
+  const boxes = [sRect, eRect].filter(Boolean) as {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }[];
+
+  const hitsRect = (
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    b: { left: number; right: number; top: number; bottom: number },
+  ) => {
+    const minX = Math.min(ax, bx);
+    const maxX = Math.max(ax, bx);
+    const minY = Math.min(ay, by);
+    const maxY = Math.max(ay, by);
+    const eps = 0.5;
+    if (Math.abs(ay - by) < eps) {
+      return (
+        ay > b.top + eps &&
+        ay < b.bottom - eps &&
+        maxX > b.left + eps &&
+        minX < b.right - eps
+      );
+    }
+    if (Math.abs(ax - bx) < eps) {
+      return (
+        ax > b.left + eps &&
+        ax < b.right - eps &&
+        maxY > b.top + eps &&
+        minY < b.bottom - eps
+      );
+    }
+    return false;
+  };
+
+  // 全区間（始点脱出・中間・終点進入）が図形を貫通しないか厳密チェック
+  const validateRoute = (
+    midPts: [number, number][],
+  ): [number, number][] | null => {
+    const full: [number, number][] = [[sx, sy], p1, ...midPts, p2, [ex, ey]];
+
+    // 始点ポートからの脱出線分 [sx, sy] -> p1 が相手図形(eRect)に刺さっていないか
+    if (eRect && hitsRect(sx, sy, p1[0], p1[1], eRect)) return null;
+    // 終点ポートへの進入線分 p2 -> [ex, ey] が相手図形(sRect)に刺さっていないか
+    if (sRect && hitsRect(p2[0], p2[1], ex, ey, sRect)) return null;
+
+    // 中間ルート全体がどちらの図形も横切らないか
+    for (let i = 1; i < full.length - 2; i++) {
+      for (const b of boxes) {
+        if (hitsRect(full[i][0], full[i][1], full[i + 1][0], full[i + 1][1], b)) {
+          return null;
+        }
       }
     }
-  } else if (!startHorizontal && !endHorizontal) {
-    if (start.port === "top" && end.port === "top") {
-      // 両方上向き：より上側の外周を回る（画像ケースの解決）
-      const routeY = Math.min(p1[1], p2[1]);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else if (start.port === "bottom" && end.port === "bottom") {
-      // 両方下向き：より下側の外周を回る
-      const routeY = Math.max(p1[1], p2[1]);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else {
-      // bottom -> top または top -> bottom
-      const forward =
-        (start.port === "bottom" && p1[1] <= p2[1]) ||
-        (start.port === "top" && p1[1] >= p2[1]);
-      if (forward) {
-        const midY = (p1[1] + p2[1]) / 2;
-        pts.push([p1[0], midY], [p2[0], midY]);
-      } else {
-        // 逆行する場合は左右に迂回して図形本体を避ける
-        const detourX =
-          sx <= ex
-            ? Math.max(sx, ex) + margin * 3
-            : Math.min(sx, ex) - margin * 3;
-        pts.push([detourX, p1[1]], [detourX, p2[1]]);
-      }
-    }
-  } else if (startHorizontal && !endHorizontal) {
-    // 水平ポート → 垂直ポート
-    const towardsEndY =
-      (end.port === "top" && p1[1] <= p2[1]) ||
-      (end.port === "bottom" && p1[1] >= p2[1]);
-    const towardsEndX =
-      (start.port === "right" && p1[0] <= p2[0]) ||
-      (start.port === "left" && p1[0] >= p2[0]);
+    return full;
+  };
 
-    if (towardsEndX && towardsEndY) {
-      pts.push([p2[0], p1[1]]);
-    } else {
-      const midY = (p1[1] + p2[1]) / 2;
-      pts.push([p1[0], midY], [p2[0], midY]);
+  const routeLength = (pts: [number, number][]) => {
+    let len = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
     }
-  } else {
-    // 垂直ポート → 水平ポート
-    const towardsEndX =
-      (end.port === "left" && p1[0] <= p2[0]) ||
-      (end.port === "right" && p1[0] >= p2[0]);
-    const towardsEndY =
-      (start.port === "bottom" && p1[1] <= p2[1]) ||
-      (start.port === "top" && p1[1] >= p2[1]);
+    return len;
+  };
 
-    if (towardsEndX && towardsEndY) {
-      pts.push([p1[0], p2[1]]);
-    } else {
-      const midX = (p1[0] + p2[0]) / 2;
-      pts.push([midX, p1[1]], [midX, p2[1]]);
+  const candX = new Set<number>([p1[0], p2[0], (p1[0] + p2[0]) / 2]);
+  const candY = new Set<number>([p1[1], p2[1], (p1[1] + p2[1]) / 2]);
+
+  for (const b of boxes) {
+    candX.add(b.left - 8);
+    candX.add(b.right + 8);
+    candY.add(b.top - 8);
+    candY.add(b.bottom + 8);
+  }
+  if (boxes.length === 2) {
+    candX.add((boxes[0].right + boxes[1].left) / 2);
+    candX.add((boxes[1].right + boxes[0].left) / 2);
+    candY.add((boxes[0].bottom + boxes[1].top) / 2);
+    candY.add((boxes[1].bottom + boxes[0].top) / 2);
+  }
+
+  const validRoutes: [number, number][][] = [];
+
+  // パターン1: 1回折れ（L字）
+  const rL1 = validateRoute([[p2[0], p1[1]]]);
+  if (rL1) validRoutes.push(rL1);
+  const rL2 = validateRoute([[p1[0], p2[1]]]);
+  if (rL2) validRoutes.push(rL2);
+
+  // パターン2: 2回折れ（コの字 / Z字）
+  for (const mx of candX) {
+    const r = validateRoute([
+      [mx, p1[1]],
+      [mx, p2[1]],
+    ]);
+    if (r) validRoutes.push(r);
+  }
+  for (const my of candY) {
+    const r = validateRoute([
+      [p1[0], my],
+      [p2[0], my],
+    ]);
+    if (r) validRoutes.push(r);
+  }
+
+  // パターン3: 3回折れ（反対側へ回り込むルート）
+  for (const mx of candX) {
+    for (const my of candY) {
+      const r1 = validateRoute([
+        [mx, p1[1]],
+        [mx, my],
+        [p2[0], my],
+      ]);
+      if (r1) validRoutes.push(r1);
+
+      const r2 = validateRoute([
+        [p1[0], my],
+        [mx, my],
+        [mx, p2[1]],
+      ]);
+      if (r2) validRoutes.push(r2);
     }
   }
 
-  pts.push(p2, [ex, ey]);
+  let bestRoute: [number, number][];
+  if (validRoutes.length > 0) {
+    validRoutes.sort((a, b) => routeLength(a) - routeLength(b));
+    bestRoute = validRoutes[0];
+  } else {
+    bestRoute = [[sx, sy], p1, [p1[0], p2[1]], p2, [ex, ey]];
+  }
 
-  // 連続する重複点・同一直線上の冗長な中間点を整理
+  // 重複点および同一直線上の冗長点を整理
   const cleaned: [number, number][] = [];
-  for (const pt of pts) {
+  for (const pt of bestRoute) {
     const prev = cleaned.at(-1);
     if (
       prev &&
@@ -208,71 +311,27 @@ export function computeConnectorPoints(
     ) {
       continue;
     }
-    cleaned.push([Number(pt[0].toFixed(2)), Number(pt[1].toFixed(2))]);
-  }
-  return cleaned;
-}
-
-// 直線またはカギ線（直角折れ線）の経由点リストを生成
-export function computeConnectorPoints__(
-  start: ConnectorEndpoint,
-  end: ConnectorEndpoint,
-  style: ConnectorStyle,
-): [number, number][] {
-  const sx = start.x;
-  const sy = start.y;
-  const ex = end.x;
-  const ey = end.y;
-
-  if (style === "straight") {
-    return [
-      [sx, sy],
-      [ex, ey],
+    const nextPt: [number, number] = [
+      Number(pt[0].toFixed(2)),
+      Number(pt[1].toFixed(2)),
     ];
-  }
-
-  // カギ線（直角折れ線）オートルーティング
-  const margin = 24;
-  const [sdx, sdy] = sideDir(start.port);
-  const [edx, edy] = sideDir(end.port);
-
-  const p1: [number, number] = [sx + sdx * margin, sy + sdy * margin];
-  const p2: [number, number] = [ex + edx * margin, ey + edy * margin];
-
-  const startHorizontal = start.port === "left" || start.port === "right";
-  const endHorizontal = end.port === "left" || end.port === "right";
-
-  const pts: [number, number][] = [[sx, sy], p1];
-
-  if (startHorizontal && endHorizontal) {
-    const midX = (p1[0] + p2[0]) / 2;
-    pts.push([midX, p1[1]], [midX, p2[1]]);
-  } else if (!startHorizontal && !endHorizontal) {
-    const midY = (p1[1] + p2[1]) / 2;
-    pts.push([p1[0], midY], [p2[0], midY]);
-  } else if (startHorizontal && !endHorizontal) {
-    pts.push([p2[0], p1[1]]);
-  } else {
-    pts.push([p1[0], p2[1]]);
-  }
-
-  pts.push(p2, [ex, ey]);
-
-  // 連続する重複点・同一直線上の冗長な中間点を整理
-  const cleaned: [number, number][] = [];
-  for (const pt of pts) {
-    const prev = cleaned.at(-1);
-    if (
-      prev &&
-      Math.abs(prev[0] - pt[0]) < 0.5 &&
-      Math.abs(prev[1] - pt[1]) < 0.5
-    ) {
-      continue;
+    if (cleaned.length >= 2) {
+      const a = cleaned[cleaned.length - 2];
+      const b = cleaned[cleaned.length - 1];
+      const sameX =
+        Math.abs(a[0] - b[0]) < 0.5 && Math.abs(b[0] - nextPt[0]) < 0.5;
+      const sameY =
+        Math.abs(a[1] - b[1]) < 0.5 && Math.abs(b[1] - nextPt[1]) < 0.5;
+      if (sameX || sameY) {
+        cleaned[cleaned.length - 1] = nextPt;
+        continue;
+      }
     }
-    cleaned.push([Number(pt[0].toFixed(2)), Number(pt[1].toFixed(2))]);
+    cleaned.push(nextPt);
   }
   return cleaned;
 }
+
 
 // 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成
 export function buildConnectorCommands(

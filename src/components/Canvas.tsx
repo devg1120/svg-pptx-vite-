@@ -9,7 +9,7 @@ import {
   buildConnectorCommands,
 } from "../core/connectorRouting";
 
-const SVG_NS = "http://www.w3.org/2000/svg" ;
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 type HandleDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -335,15 +335,15 @@ export default function Canvas(props: { store: EditorStore }) {
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
       drawConnectorPorts(currentZoom, exclude, gesture?.snapPort ?? null);
 
-      if (
-        gesture?.mode === "connect" &&
-        gesture.connStart &&
-        gesture.connEnd
-      ) {
+      if (gesture?.mode === "connect" && gesture.connStart && gesture.connEnd) {
         const pts = computeConnectorPoints(
           gesture.connStart,
           gesture.connEnd,
           cMode,
+          gesture.connStart.nodeId
+            ? boxMap.get(gesture.connStart.nodeId)
+            : null,
+          gesture.connEnd.nodeId ? boxMap.get(gesture.connEnd.nodeId) : null,
         );
         const cmds = buildConnectorCommands(pts);
         const preview = document.createElementNS(SVG_NS, "path");
@@ -519,11 +519,7 @@ export default function Canvas(props: { store: EditorStore }) {
     overlayGroup.append(rect);
   };
 
-  const resizeCanvas = (
-    scene: any,
-    mode: string,
-    selectedIds: Set<string>,
-  ) => {
+  const resizeCanvas = (scene: any, mode: string, selectedIds: Set<string>) => {
     if (!scene || !scrollContainer || !slideSurface) return;
     let z = 1;
     if (mode === "fit") {
@@ -843,9 +839,7 @@ export default function Canvas(props: { store: EditorStore }) {
 
     // 0-A. 既存コネクターの端点（緑ハンドル）ドラッグによる繋ぎ直し開始
     const connEndAttr = target.getAttribute("data-conn-end") as
-      | "start"
-      | "end"
-      | null;
+      "start" | "end" | null;
     const connIdAttr = target.getAttribute("data-conn-id");
     if (connEndAttr && connIdAttr) {
       const rec = props.store.connectors()[connIdAttr];
@@ -1105,12 +1099,10 @@ export default function Canvas(props: { store: EditorStore }) {
       }
 
       latestState.selectedIds = nextSelected;
-
     }
 
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
-
 
     let originX = bounds.x;
     let originY = bounds.y;
@@ -1208,19 +1200,23 @@ export default function Canvas(props: { store: EditorStore }) {
             };
         gesture.reconnectEndpoint = nextEp;
 
-        const nextStart =
-          gesture.reconnectEnd === "start" ? nextEp : rec.start;
+        const nextStart = gesture.reconnectEnd === "start" ? nextEp : rec.start;
         const nextEnd = gesture.reconnectEnd === "end" ? nextEp : rec.end;
-        const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+        //const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+        const pts = computeConnectorPoints(
+          nextStart,
+          nextEnd,
+          rec.style,
+          nextStart.nodeId ? boxMap.get(nextStart.nodeId) : null,
+          nextEnd.nodeId ? boxMap.get(nextEnd.nodeId) : null,
+        );
+
         const cmds = buildConnectorCommands(pts);
         gesture.reconnectPreview = cmds;
 
         elementMap
           .get(gesture.reconnectId)
-          ?.setAttribute(
-            "d",
-            cmds.map((c: any[]) => c.join(" ")).join(" "),
-          );
+          ?.setAttribute("d", cmds.map((c: any[]) => c.join(" ")).join(" "));
         drawSelection(latestState.selectedIds, zoomScale());
       }
       return;
@@ -1375,7 +1371,12 @@ export default function Canvas(props: { store: EditorStore }) {
 
     if (completed.mode === "connect") {
       const cMode = props.store.connectorMode();
-      if (cMode && completed.moved && completed.connStart && completed.connEnd) {
+      if (
+        cMode &&
+        completed.moved &&
+        completed.connStart &&
+        completed.connEnd
+      ) {
         props.store.addConnector(cMode, completed.connStart, completed.connEnd);
       } else {
         drawSelection(latestState.selectedIds, zoomScale());
@@ -1547,9 +1548,7 @@ export default function Canvas(props: { store: EditorStore }) {
             }}
             onInput={(e) => {
               const val = e.currentTarget.value;
-              setEditingText((prev) =>
-                prev ? { ...prev, value: val } : null,
-              );
+              setEditingText((prev) => (prev ? { ...prev, value: val } : null));
             }}
             onBlur={() => commitTextEdit()}
             onKeyDown={(e) => {

@@ -101,8 +101,9 @@ export default function PropertyPanel(props: { store: EditorStore }) {
         >
           <Show when={isMulti()}>
             <p class="multi-selection-note">
-              {selected().length}個のオブジェクトを選択中（図形 {pathNodes().length} / テキスト{" "}
-              {textNodes().length}）。変更は該当する全要素に一括適用されます。
+              {selected().length}個のオブジェクトを選択中（図形{" "}
+              {pathNodes().length} / テキスト {textNodes().length}
+              ）。変更は該当する全要素に一括適用されます。
             </p>
           </Show>
 
@@ -292,7 +293,9 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     class="paint-swatch"
                     value={`#${repStrokeNode()!.stroke.color}`}
                     onChange={(e) => {
-                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      const color = e.currentTarget.value
+                        .slice(1)
+                        .toUpperCase();
                       updateTargets(pathNodes(), (node) =>
                         node.stroke
                           ? { stroke: { ...node.stroke, color } }
@@ -410,7 +413,9 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     class="paint-swatch"
                     value={`#${repShadowNode()!.shadow.color}`}
                     onChange={(e) => {
-                      const color = e.currentTarget.value.slice(1).toUpperCase();
+                      const color = e.currentTarget.value
+                        .slice(1)
+                        .toUpperCase();
                       updateTargets(pathNodes(), (node) =>
                         node.shadow
                           ? { shadow: { ...node.shadow, color } }

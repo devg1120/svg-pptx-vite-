@@ -63,7 +63,6 @@ export default function App() {
             store.groupSelected();
           }
         }
-
       } else if (
         store.selectedIds().size &&
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)

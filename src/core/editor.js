@@ -34,8 +34,6 @@ const TEXT_CHANGES = [
 ];
 const SNAPSHOT = ["sourceSvg", "sourceSha256", "scene"];
 
-
-
 const encoder = new TextEncoder();
 const byteLength = (str) => encoder.encode(str).byteLength;
 
@@ -340,7 +338,7 @@ function sceneCheck(scene, registry, options, refresh = false) {
     coordinates = 0;
   for (const node of scene.nodes) {
     const text = node?.kind === "text";
-/*
+    /*
     const required = text
       ? [
           "kind",
@@ -610,7 +608,6 @@ function operationsCheck(operations) {
     delete: ["type", "ids"],
   };
 
-
   for (const operation of operations) {
     if (
       typeof operation?.type !== "string" ||
@@ -649,7 +646,7 @@ function operationsCheck(operations) {
       object(
         operation.changes,
         "changes",
-       [...TEXT_CHANGES, "fill", "stroke", "shadow"],
+        [...TEXT_CHANGES, "fill", "stroke", "shadow"],
         [],
       );
       if (!Object.keys(operation.changes).length)
@@ -676,7 +673,10 @@ function operationsCheck(operations) {
         !Array.isArray(operation.commands) ||
         operation.commands[0]?.[0] !== "M"
       ) {
-        fail("INVALID_OPERATION", "setCommands requires commands starting with M.");
+        fail(
+          "INVALID_OPERATION",
+          "setCommands requires commands starting with M.",
+        );
       }
       for (const command of operation.commands) {
         if (
@@ -691,7 +691,6 @@ function operationsCheck(operations) {
         }
       }
     }
-
   }
 }
 
@@ -1001,8 +1000,7 @@ export async function applyEditorEdits(value, request, options = {}) {
       const transform = (coordinate, axis) =>
         scaling
           ? operation[`origin${axis}`] +
-            (coordinate - operation[`origin${axis}`]) *
-              (axis === "X" ? sx : sy)
+            (coordinate - operation[`origin${axis}`]) * (axis === "X" ? sx : sy)
           : coordinate + operation[axis === "X" ? "dx" : "dy"];
 
       if (node.kind === "path") {
@@ -1026,7 +1024,6 @@ export async function applyEditorEdits(value, request, options = {}) {
           node.fontSize *= avgScale;
         }
       }
-
     }
     sceneCheck(scene, registry, options, true);
   }

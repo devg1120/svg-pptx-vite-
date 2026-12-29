@@ -366,7 +366,6 @@ function pathShape(node, id, scale) {
   //return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}</p:spPr></p:sp>`;
 
   return `<p:sp>${nonvisual(node, id)}<p:spPr>${box.xml}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${box.width}" h="${box.height}" fill="${node.fill ? "norm" : "none"}" stroke="${node.stroke && node.stroke.width > 0 ? "1" : "0"}" extrusionOk="0">${commands}</a:path></a:pathLst></a:custGeom>${solid(node.fill)}${line(node.stroke, scale)}${shadowEffect(node.shadow, scale)}</p:spPr></p:sp>`;
-
 }
 function textShape(node, id, scale, physicalScale = scale) {
   const shift =
