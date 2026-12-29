@@ -1,9 +1,11 @@
 export type PortSide = "top" | "right" | "bottom" | "left";
 export type ConnectorStyle = "straight" | "elbow";
 
+
 export interface ConnectorEndpoint {
   nodeId: string | null; // null の場合は自由座標に配置
   port: PortSide;
+  t?: number; // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
   x: number;
   y: number;
 }
@@ -22,11 +24,95 @@ export interface BoxBounds {
   height: number;
 }
 
+export interface NodePortPoint {
+  port: PortSide;
+  t: number;
+  x: number;
+  y: number;
+}
+
 export interface LineSegment {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
+}
+
+
+
+export function resolvePortPosition(
+  box: BoxBounds,
+  port: PortSide,
+  t = 0.5,
+): { x: number; y: number } {
+  const ratio = Number.isFinite(t) ? Math.max(0.05, Math.min(0.95, t)) : 0.5;
+  switch (port) {
+    case "top":
+      return { x: box.x + box.width * ratio, y: box.y };
+    case "right":
+      return { x: box.x + box.width, y: box.y + box.height * ratio };
+    case "bottom":
+      return { x: box.x + box.width * ratio, y: box.y + box.height };
+    case "left":
+      return { x: box.x, y: box.y + box.height * ratio };
+  }
+}
+
+// 図形のバウンディングボックスから上下左右の各辺 N 個ずつの均等接続ポートリストを計算
+export function getNodePortsList(
+  box: BoxBounds,
+  countPerSide = 1,
+): NodePortPoint[] {
+  const n = Math.max(1, Math.min(12, Math.floor(countPerSide || 1)));
+  const result: NodePortPoint[] = [];
+  for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
+    for (let i = 1; i <= n; i++) {
+      const t = i / (n + 1);
+      const pos = resolvePortPosition(box, side, t);
+      result.push({ port: side, t, x: pos.x, y: pos.y });
+    }
+  }
+  return result;
+}
+
+// 指定座標から最も近い図形ポートを threshold 以内で検索
+export function findNearestPort(
+  pt: { x: number; y: number },
+  boxes: Map<string, BoxBounds>,
+  excludeIds: Set<string>,
+  threshold = 22,
+  portCounts?: Record<string, number>,
+): { nodeId: string; port: PortSide; t: number; x: number; y: number } | null {
+  let best: {
+    nodeId: string;
+    port: PortSide;
+    t: number;
+    x: number;
+    y: number;
+    dist: number;
+  } | null = null;
+
+  for (const [nodeId, box] of boxes.entries()) {
+    if (excludeIds.has(nodeId)) continue;
+    const count = portCounts?.[nodeId] ?? 1;
+    const ports = getNodePortsList(box, count);
+    for (const p of ports) {
+      const dist = Math.hypot(pt.x - p.x, pt.y - p.y);
+      if (dist <= threshold && (!best || dist < best.dist)) {
+        best = { nodeId, port: p.port, t: p.t, x: p.x, y: p.y, dist };
+      }
+    }
+  }
+
+  return best
+    ? {
+        nodeId: best.nodeId,
+        port: best.port,
+        t: best.t,
+        x: best.x,
+        y: best.y,
+      }
+    : null;
 }
 
 // コネクターの経由点配列から線分リストを抽出
@@ -56,37 +142,6 @@ export function getNodePorts(
   };
 }
 
-// 指定座標から最も近い図形ポートを threshold 以内で検索
-export function findNearestPort(
-  pt: { x: number; y: number },
-  boxes: Map<string, BoxBounds>,
-  excludeIds: Set<string>,
-  threshold = 22,
-): { nodeId: string; port: PortSide; x: number; y: number } | null {
-  let best: {
-    nodeId: string;
-    port: PortSide;
-    x: number;
-    y: number;
-    dist: number;
-  } | null = null;
-
-  for (const [nodeId, box] of boxes.entries()) {
-    if (excludeIds.has(nodeId)) continue;
-    const ports = getNodePorts(box);
-    for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
-      const p = ports[side];
-      const dist = Math.hypot(pt.x - p.x, pt.y - p.y);
-      if (dist <= threshold && (!best || dist < best.dist)) {
-        best = { nodeId, port: side, x: p.x, y: p.y, dist };
-      }
-    }
-  }
-
-  return best
-    ? { nodeId: best.nodeId, port: best.port, x: best.x, y: best.y }
-    : null;
-}
 
 // ポートの向きに応じた外向き単位ベクトル
 function sideDir(side: PortSide): [number, number] {

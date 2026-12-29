@@ -282,7 +282,8 @@ import type { EditorStore } from "../state/editorStore";
 import {
   type PortSide,
   type ConnectorEndpoint,
-  getNodePorts,
+  //getNodePorts,
+  getNodePortsList,
   findNearestPort,
   computeConnectorPoints,
   buildConnectorCommands,
@@ -391,7 +392,15 @@ export default function Canvas(props: { store: EditorStore }) {
     // コネクター新規作成・繋ぎ直し用
     connStart?: ConnectorEndpoint;
     connEnd?: ConnectorEndpoint;
-    snapPort?: { nodeId: string; port: PortSide; x: number; y: number } | null;
+    //snapPort?: { nodeId: string; port: PortSide; x: number; y: number } | null;
+    snapPort?: {
+      nodeId: string;
+      port: PortSide;
+      t?: number;
+      x: number;
+      y: number;
+    } | null;
+
     reconnectId?: string;
     reconnectEnd?: "start" | "end";
     reconnectEndpoint?: ConnectorEndpoint;
@@ -440,25 +449,33 @@ export default function Canvas(props: { store: EditorStore }) {
     };
   };
 
-  // 全図形の接続ポート（上下左右の丸マーカー）と吸着ハイライトを描画
+  // drawConnectorPorts の更新版
   const drawConnectorPorts = (
     currentZoom: number,
     excludeIds: Set<string>,
-    snapTarget: { nodeId: string; port: PortSide; x: number; y: number } | null,
+    snapTarget: {
+      nodeId: string;
+      port: PortSide;
+      t?: number;
+      x: number;
+      y: number;
+    } | null,
   ) => {
     if (!overlayGroup) return;
-    const portR = 4.5 / currentZoom;
+    const portR = 4.2 / currentZoom;
+    const counts = props.store.nodePortCounts();
 
     for (const [id, box] of boxMap.entries()) {
       if (excludeIds.has(id)) continue;
       const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
       if (!node || node.kind !== "path") continue;
 
-      const ports = getNodePorts(box);
-      for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
-        const p = ports[side];
+      const ports = getNodePortsList(box, counts[id] ?? 1);
+      for (const p of ports) {
         const isSnapped =
-          snapTarget?.nodeId === id && snapTarget?.port === side;
+          snapTarget?.nodeId === id &&
+          snapTarget?.port === p.port &&
+          Math.abs((snapTarget?.t ?? 0.5) - p.t) < 0.01;
 
         const circle = document.createElementNS(SVG_NS, "circle");
         circle.setAttribute("cx", String(p.x));
@@ -472,6 +489,7 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
   };
+
 
   // 頂点・ベジェ制御点オーバーレイの描画
   const drawVertexEditor = (nodeId: string, currentZoom: number) => {
@@ -1152,21 +1170,30 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
 
+
     // 0-B. コネクター新規接続モード中のドラッグ開始
     const cMode = props.store.connectorMode();
     if (cMode) {
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
-      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      const snapped = findNearestPort(
+        pt,
+        boxMap,
+        exclude,
+        24 / zoomScale(),
+        props.store.nodePortCounts(),
+      );
       const startEp: ConnectorEndpoint = snapped
         ? {
             nodeId: snapped.nodeId,
             port: snapped.port,
+            t: snapped.t,
             x: snapped.x,
             y: snapped.y,
           }
         : {
             nodeId: null,
             port: "right",
+            t: 0.5,
             x: Number(pt.x.toFixed(2)),
             y: Number(pt.y.toFixed(2)),
           };
@@ -1427,27 +1454,38 @@ export default function Canvas(props: { store: EditorStore }) {
     gesture.moved = true;
     gesture.current = pt;
 
+
     // 新規コネクター接続中のポート吸着＆プレビュー描画
     if (gesture.mode === "connect" && gesture.connStart) {
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
-      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      const snapped = findNearestPort(
+        pt,
+        boxMap,
+        exclude,
+        24 / zoomScale(),
+        props.store.nodePortCounts(),
+      );
       gesture.snapPort = snapped;
       gesture.connEnd = snapped
         ? {
             nodeId: snapped.nodeId,
             port: snapped.port,
+            t: snapped.t,
             x: snapped.x,
             y: snapped.y,
           }
         : {
             nodeId: null,
             port: "left",
+            t: 0.5,
             x: Number(pt.x.toFixed(2)),
             y: Number(pt.y.toFixed(2)),
           };
       drawSelection(latestState.selectedIds, zoomScale());
       return;
     }
+
+
 
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (
@@ -1461,23 +1499,34 @@ export default function Canvas(props: { store: EditorStore }) {
           gesture.reconnectId,
           ...Object.keys(props.store.connectors()),
         ]);
-        const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+        const snapped = findNearestPort(
+          pt,
+          boxMap,
+          exclude,
+          24 / zoomScale(),
+          props.store.nodePortCounts(),
+        );
         gesture.snapPort = snapped;
 
         const nextEp: ConnectorEndpoint = snapped
           ? {
               nodeId: snapped.nodeId,
               port: snapped.port,
+              t: snapped.t,
               x: snapped.x,
               y: snapped.y,
             }
           : {
               nodeId: null,
               port: rec[gesture.reconnectEnd].port,
+              t: 0.5,
               x: Number(pt.x.toFixed(2)),
               y: Number(pt.y.toFixed(2)),
             };
         gesture.reconnectEndpoint = nextEp;
+
+
+
 
         const nextStart = gesture.reconnectEnd === "start" ? nextEp : rec.start;
         const nextEnd = gesture.reconnectEnd === "end" ? nextEp : rec.end;
@@ -2023,6 +2072,17 @@ export default function PropertyPanel(props: { store: EditorStore }) {
     }
   };
 
+  // PropertyPanel コンポーネント内のパス分類付近に追加
+  const nonConnectorPaths = createMemo(() =>
+    pathNodes().filter((n: any) => !props.store.connectors()[n.id]),
+  );
+  const currentPortCount = createMemo(() => {
+    const first = nonConnectorPaths()[0];
+    if (!first) return 1;
+    return props.store.nodePortCounts()[first.id] ?? 1;
+  });
+
+
   return (
     <aside class="panel properties-panel">
       <div class="panel-heading">
@@ -2435,6 +2495,59 @@ export default function PropertyPanel(props: { store: EditorStore }) {
               </Show>
             </section>
           </Show>
+
+          {/* コネクター接続ポイント数（図形選択時のみ表示） */}
+          <Show when={nonConnectorPaths().length > 0}>
+            <section class="property-section">
+              <h3>
+                コネクター接続点
+                <Show when={nonConnectorPaths().length > 1}>
+                  {" "}
+                  ({nonConnectorPaths().length}件)
+                </Show>
+              </h3>
+              <label class="field field-full">
+                <span>1辺あたりのポイント数 (均等配置: 1〜8)</span>
+                <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
+                  <input
+                    type="number"
+                    min="1"
+                    max="8"
+                    step="1"
+                    value={currentPortCount()}
+                    onChange={(e) => {
+                      const v = Math.max(
+                        1,
+                        Math.min(8, Math.floor(Number(e.currentTarget.value) || 1)),
+                      );
+                      props.store.setNodePortCount(
+                        nonConnectorPaths().map((n: any) => n.id),
+                        v,
+                      );
+                    }}
+                  />
+                  {[1, 2, 3, 4].map((preset) => (
+                    <button
+                      type="button"
+                      class={`button button-outline${
+                        currentPortCount() === preset ? " is-active" : ""
+                      }`}
+                      style={{ height: "32px", padding: "0 8px" }}
+                      onClick={() =>
+                        props.store.setNodePortCount(
+                          nonConnectorPaths().map((n: any) => n.id),
+                          preset,
+                        )
+                      }
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </label>
+            </section>
+          </Show>
+
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
@@ -3186,6 +3299,42 @@ export default function Toolbar(props: { store: EditorStore }) {
               />
             </svg>
           </button>
+
+
+          <button
+            type="button"
+            class={`button button-outline shape-icon-button${
+              props.store.lineJump() ? " is-active" : ""
+            }`}
+            title={
+              props.store.lineJump()
+                ? "コネクター交差の飛び越し記法：ON（クリックでOFF）"
+                : "コネクター交差の飛び越し記法：OFF（クリックでON）"
+            }
+            aria-pressed={props.store.lineJump()}
+            disabled={props.store.busy() || !props.store.doc()}
+            onClick={() => props.store.toggleLineJump()}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <line
+                x1="8"
+                y1="2"
+                x2="8"
+                y2="14"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M2 9h3.2a2.8 2.8 0 0 1 5.6 0H14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+          </button>
+
         </div>
 
         <div class="toolbar-group">
@@ -3233,9 +3382,11 @@ export default function Toolbar(props: { store: EditorStore }) {
 export type PortSide = "top" | "right" | "bottom" | "left";
 export type ConnectorStyle = "straight" | "elbow";
 
+
 export interface ConnectorEndpoint {
   nodeId: string | null; // null の場合は自由座標に配置
   port: PortSide;
+  t?: number; // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
   x: number;
   y: number;
 }
@@ -3254,6 +3405,112 @@ export interface BoxBounds {
   height: number;
 }
 
+export interface NodePortPoint {
+  port: PortSide;
+  t: number;
+  x: number;
+  y: number;
+}
+
+export interface LineSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+
+
+export function resolvePortPosition(
+  box: BoxBounds,
+  port: PortSide,
+  t = 0.5,
+): { x: number; y: number } {
+  const ratio = Number.isFinite(t) ? Math.max(0.05, Math.min(0.95, t)) : 0.5;
+  switch (port) {
+    case "top":
+      return { x: box.x + box.width * ratio, y: box.y };
+    case "right":
+      return { x: box.x + box.width, y: box.y + box.height * ratio };
+    case "bottom":
+      return { x: box.x + box.width * ratio, y: box.y + box.height };
+    case "left":
+      return { x: box.x, y: box.y + box.height * ratio };
+  }
+}
+
+// 図形のバウンディングボックスから上下左右の各辺 N 個ずつの均等接続ポートリストを計算
+export function getNodePortsList(
+  box: BoxBounds,
+  countPerSide = 1,
+): NodePortPoint[] {
+  const n = Math.max(1, Math.min(12, Math.floor(countPerSide || 1)));
+  const result: NodePortPoint[] = [];
+  for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
+    for (let i = 1; i <= n; i++) {
+      const t = i / (n + 1);
+      const pos = resolvePortPosition(box, side, t);
+      result.push({ port: side, t, x: pos.x, y: pos.y });
+    }
+  }
+  return result;
+}
+
+// 指定座標から最も近い図形ポートを threshold 以内で検索
+export function findNearestPort(
+  pt: { x: number; y: number },
+  boxes: Map<string, BoxBounds>,
+  excludeIds: Set<string>,
+  threshold = 22,
+  portCounts?: Record<string, number>,
+): { nodeId: string; port: PortSide; t: number; x: number; y: number } | null {
+  let best: {
+    nodeId: string;
+    port: PortSide;
+    t: number;
+    x: number;
+    y: number;
+    dist: number;
+  } | null = null;
+
+  for (const [nodeId, box] of boxes.entries()) {
+    if (excludeIds.has(nodeId)) continue;
+    const count = portCounts?.[nodeId] ?? 1;
+    const ports = getNodePortsList(box, count);
+    for (const p of ports) {
+      const dist = Math.hypot(pt.x - p.x, pt.y - p.y);
+      if (dist <= threshold && (!best || dist < best.dist)) {
+        best = { nodeId, port: p.port, t: p.t, x: p.x, y: p.y, dist };
+      }
+    }
+  }
+
+  return best
+    ? {
+        nodeId: best.nodeId,
+        port: best.port,
+        t: best.t,
+        x: best.x,
+        y: best.y,
+      }
+    : null;
+}
+
+// コネクターの経由点配列から線分リストを抽出
+export function extractSegments(points: [number, number][]): LineSegment[] {
+  const segs: LineSegment[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    segs.push({
+      x1: points[i][0],
+      y1: points[i][1],
+      x2: points[i + 1][0],
+      y2: points[i + 1][1],
+    });
+  }
+  return segs;
+}
+
+
 // 図形のバウンディングボックスから上下左右の4接続ポート座標を計算
 export function getNodePorts(
   box: BoxBounds,
@@ -3266,37 +3523,6 @@ export function getNodePorts(
   };
 }
 
-// 指定座標から最も近い図形ポートを threshold 以内で検索
-export function findNearestPort(
-  pt: { x: number; y: number },
-  boxes: Map<string, BoxBounds>,
-  excludeIds: Set<string>,
-  threshold = 22,
-): { nodeId: string; port: PortSide; x: number; y: number } | null {
-  let best: {
-    nodeId: string;
-    port: PortSide;
-    x: number;
-    y: number;
-    dist: number;
-  } | null = null;
-
-  for (const [nodeId, box] of boxes.entries()) {
-    if (excludeIds.has(nodeId)) continue;
-    const ports = getNodePorts(box);
-    for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
-      const p = ports[side];
-      const dist = Math.hypot(pt.x - p.x, pt.y - p.y);
-      if (dist <= threshold && (!best || dist < best.dist)) {
-        best = { nodeId, port: side, x: p.x, y: p.y, dist };
-      }
-    }
-  }
-
-  return best
-    ? { nodeId: best.nodeId, port: best.port, x: best.x, y: best.y }
-    : null;
-}
 
 // ポートの向きに応じた外向き単位ベクトル
 function sideDir(side: PortSide): [number, number] {
@@ -3312,7 +3538,7 @@ function sideDir(side: PortSide): [number, number] {
   }
 }
 
-// 直線またはカギ線（直角折れ線）の経由点リストを生成
+// 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
 export function computeConnectorPoints(
   start: ConnectorEndpoint,
   end: ConnectorEndpoint,
@@ -3332,198 +3558,209 @@ export function computeConnectorPoints(
     ];
   }
 
-  // カギ線（直角折れ線）オートルーティング（接続元・接続先図形の外枠を迂回）
-  const margin = 24;
+  const baseMargin = 24;
+  const minMargin = 6;
   const [sdx, sdy] = sideDir(start.port);
   const [edx, edy] = sideDir(end.port);
 
-  const p1: [number, number] = [sx + sdx * margin, sy + sdy * margin];
-  const p2: [number, number] = [ex + edx * margin, ey + edy * margin];
-
-  // 図形外枠の安全境界（箱情報があればその外周、なければポート座標基準）
-  const sLeft = (startBox ? startBox.x : sx) - margin;
-  const sRight = (startBox ? startBox.x + startBox.width : sx) + margin;
-  const sTop = (startBox ? startBox.y : sy) - margin;
-  const sBottom = (startBox ? startBox.y + startBox.height : sy) + margin;
-
-  const eLeft = (endBox ? endBox.x : ex) - margin;
-  const eRight = (endBox ? endBox.x + endBox.width : ex) + margin;
-  const eTop = (endBox ? endBox.y : ey) - margin;
-  const eBottom = (endBox ? endBox.y + endBox.height : ey) + margin;
-
-  const startHorizontal = start.port === "left" || start.port === "right";
-  const endHorizontal = end.port === "left" || end.port === "right";
-
-  const pts: [number, number][] = [[sx, sy], p1];
-
-  if (startHorizontal && endHorizontal) {
-    if (start.port === "left" && end.port === "left") {
-      const routeX = Math.min(p1[0], p2[0], sLeft, eLeft);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else if (start.port === "right" && end.port === "right") {
-      const routeX = Math.max(p1[0], p2[0], sRight, eRight);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else {
-      const forward =
-        (start.port === "right" && p1[0] <= p2[0]) ||
-        (start.port === "left" && p1[0] >= p2[0]);
-      if (forward) {
-        const midX = (p1[0] + p2[0]) / 2;
-        pts.push([midX, p1[1]], [midX, p2[1]]);
-      } else {
-        // 逆行する場合は両図形の上側または下側の外周（あるいは上下の隙間）を迂回
-        const gapBetweenY =
-          startBox && endBox
-            ? sy < ey && sBottom <= eTop
-              ? (sBottom + eTop) / 2
-              : sy > ey && eBottom <= sTop
-                ? (eBottom + sTop) / 2
-                : null
-            : null;
-
-        const topDetour = Math.min(sTop, eTop);
-        const bottomDetour = Math.max(sBottom, eBottom);
-        const detourY =
-          gapBetweenY !== null
-            ? gapBetweenY
-            : Math.abs(sy - topDetour) + Math.abs(ey - topDetour) <=
-                Math.abs(sy - bottomDetour) + Math.abs(ey - bottomDetour)
-              ? topDetour
-              : bottomDetour;
-        pts.push([p1[0], detourY], [p2[0], detourY]);
-      }
+  // 相手図形に突き刺さらないよう脱出距離 margin1 / margin2 を自動調整
+  const calcSafeMargin = (
+    px: number,
+    py: number,
+    dx: number,
+    dy: number,
+    otherBox?: BoxBounds | null,
+  ) => {
+    if (!otherBox || otherBox.width <= 0 || otherBox.height <= 0) {
+      return baseMargin;
     }
-  } else if (!startHorizontal && !endHorizontal) {
-    if (start.port === "top" && end.port === "top") {
-      const routeY = Math.min(p1[1], p2[1], sTop, eTop);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else if (start.port === "bottom" && end.port === "bottom") {
-      const routeY = Math.max(p1[1], p2[1], sBottom, eBottom);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else {
-      const forward =
-        (start.port === "bottom" && p1[1] <= p2[1]) ||
-        (start.port === "top" && p1[1] >= p2[1]);
-      if (forward) {
-        const midY = (p1[1] + p2[1]) / 2;
-        pts.push([p1[0], midY], [p2[0], midY]);
-      } else {
-        // 縦方向が逆行する場合（top -> bottom 等）：
-        // 1) 2図形の左右間に隙間があればその中央を通す
-        // 2) 重なりがある場合は両図形の外枠（sLeft/eLeft の最小、または sRight/eRight の最大）を迂回
-        const gapBetweenX =
-          startBox && endBox
-            ? sx < ex && sRight <= eLeft
-              ? (sRight + eLeft) / 2
-              : sx > ex && eRight <= sLeft
-                ? (eRight + sLeft) / 2
-                : null
-            : null;
+    const pad = 4;
+    const oLeft = otherBox.x - pad;
+    const oRight = otherBox.x + otherBox.width + pad;
+    const oTop = otherBox.y - pad;
+    const oBottom = otherBox.y + otherBox.height + pad;
 
-        const leftDetour = Math.min(sLeft, eLeft);
-        const rightDetour = Math.max(sRight, eRight);
-
-        const detourX =
-          gapBetweenX !== null
-            ? gapBetweenX
-            : Math.abs(sx - leftDetour) + Math.abs(ex - leftDetour) <=
-                Math.abs(sx - rightDetour) + Math.abs(ex - rightDetour)
-              ? leftDetour
-              : rightDetour;
-
-        pts.push([detourX, p1[1]], [detourX, p2[1]]);
-      }
+    if (dx > 0 && py >= oTop && py <= oBottom && px <= oLeft) {
+      return Math.max(minMargin, Math.min(baseMargin, (oLeft - px) * 0.5));
     }
-  } else if (startHorizontal && !endHorizontal) {
-    // 水平ポート（left / right） → 垂直ポート（top / bottom）
-    const clearX =
-      (start.port === "right" && p1[0] <= ex) ||
-      (start.port === "left" && p1[0] >= ex);
-    const clearY =
-      (end.port === "top" && p1[1] <= p2[1]) ||
-      (end.port === "bottom" && p1[1] >= p2[1]);
-
-    if (clearX && clearY) {
-      pts.push([ex, p1[1]]);
-    } else if (!clearX && clearY) {
-      const hitsStartX = startBox && ex > sLeft && ex < sRight;
-      if (hitsStartX) {
-        const outerY = sy <= ey ? sBottom : sTop;
-        pts.push([p1[0], outerY], [ex, outerY]);
-      } else {
-        const startClearY =
-          sy <= ey
-            ? Math.max(p1[1], sBottom) <= p2[1]
-              ? Math.max(p1[1], sBottom)
-              : p2[1]
-            : Math.min(p1[1], sTop) >= p2[1]
-              ? Math.min(p1[1], sTop)
-              : p2[1];
-        pts.push([p1[0], startClearY], [ex, startClearY]);
-      }
-    } else if (clearX && !clearY) {
-      const sideX = sx <= ex ? eLeft : eRight;
-      const routeX =
-        start.port === "right"
-          ? Math.max(p1[0], sideX)
-          : Math.min(p1[0], sideX);
-      pts.push([routeX, p1[1]], [routeX, p2[1]], [ex, p2[1]]);
-    } else {
-      const routeX =
-        start.port === "right"
-          ? Math.max(p1[0], eRight)
-          : Math.min(p1[0], eLeft);
-      pts.push([routeX, p1[1]], [routeX, p2[1]], [ex, p2[1]]);
+    if (dx < 0 && py >= oTop && py <= oBottom && px >= oRight) {
+      return Math.max(minMargin, Math.min(baseMargin, (px - oRight) * 0.5));
     }
-  } else {
-    // 垂直ポート（top / bottom） → 水平ポート（left / right）
-    const clearY =
-      (start.port === "bottom" && p1[1] <= ey) ||
-      (start.port === "top" && p1[1] >= ey);
-    const clearX =
-      (end.port === "left" && p1[0] <= p2[0]) ||
-      (end.port === "right" && p1[0] >= p2[0]);
+    if (dy > 0 && px >= oLeft && px <= oRight && py <= oTop) {
+      return Math.max(minMargin, Math.min(baseMargin, (oTop - py) * 0.5));
+    }
+    if (dy < 0 && px >= oLeft && px <= oRight && py >= oBottom) {
+      return Math.max(minMargin, Math.min(baseMargin, (py - oBottom) * 0.5));
+    }
+    return baseMargin;
+  };
 
-    if (clearX && clearY) {
-      pts.push([p1[0], ey]);
-    } else if (clearX && !clearY) {
-      const hitsStartX = startBox && p2[0] > sLeft && p2[0] < sRight;
-      if (hitsStartX) {
-        const outerX = end.port === "right" ? sLeft : sRight;
-        if (
-          (start.port === "top" && ey > sBottom) ||
-          (start.port === "bottom" && ey < sTop)
-        ) {
-          const midY =
-            start.port === "top" ? (sBottom + ey) / 2 : (sTop + ey) / 2;
-          pts.push([outerX, p1[1]], [outerX, midY], [p2[0], midY], [p2[0], ey]);
-        } else {
-          pts.push([outerX, p1[1]], [outerX, ey]);
+  const m1 = calcSafeMargin(sx, sy, sdx, sdy, endBox);
+  const m2 = calcSafeMargin(ex, ey, edx, edy, startBox);
+
+  const p1: [number, number] = [sx + sdx * m1, sy + sdy * m1];
+  const p2: [number, number] = [ex + edx * m2, ey + edy * m2];
+
+  // 障害物となる2つの図形の外枠（実寸 + わずかな余白）
+  const pad = 6;
+  const sRect =
+    startBox && startBox.width > 0 && startBox.height > 0
+      ? {
+          left: startBox.x - pad,
+          right: startBox.x + startBox.width + pad,
+          top: startBox.y - pad,
+          bottom: startBox.y + startBox.height + pad,
         }
-      } else {
-        pts.push([p2[0], p1[1]], [p2[0], ey]);
+      : null;
+
+  const eRect =
+    endBox && endBox.width > 0 && endBox.height > 0
+      ? {
+          left: endBox.x - pad,
+          right: endBox.x + endBox.width + pad,
+          top: endBox.y - pad,
+          bottom: endBox.y + endBox.height + pad,
+        }
+      : null;
+
+  const boxes = [sRect, eRect].filter(Boolean) as {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }[];
+
+  const hitsRect = (
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    b: { left: number; right: number; top: number; bottom: number },
+  ) => {
+    const minX = Math.min(ax, bx);
+    const maxX = Math.max(ax, bx);
+    const minY = Math.min(ay, by);
+    const maxY = Math.max(ay, by);
+    const eps = 0.5;
+    if (Math.abs(ay - by) < eps) {
+      return (
+        ay > b.top + eps &&
+        ay < b.bottom - eps &&
+        maxX > b.left + eps &&
+        minX < b.right - eps
+      );
+    }
+    if (Math.abs(ax - bx) < eps) {
+      return (
+        ax > b.left + eps &&
+        ax < b.right - eps &&
+        maxY > b.top + eps &&
+        minY < b.bottom - eps
+      );
+    }
+    return false;
+  };
+
+  // 全区間（始点脱出・中間・終点進入）が図形を貫通しないか厳密チェック
+  const validateRoute = (
+    midPts: [number, number][],
+  ): [number, number][] | null => {
+    const full: [number, number][] = [[sx, sy], p1, ...midPts, p2, [ex, ey]];
+
+    // 始点ポートからの脱出線分 [sx, sy] -> p1 が相手図形(eRect)に刺さっていないか
+    if (eRect && hitsRect(sx, sy, p1[0], p1[1], eRect)) return null;
+    // 終点ポートへの進入線分 p2 -> [ex, ey] が相手図形(sRect)に刺さっていないか
+    if (sRect && hitsRect(p2[0], p2[1], ex, ey, sRect)) return null;
+
+    // 中間ルート全体がどちらの図形も横切らないか
+    for (let i = 1; i < full.length - 2; i++) {
+      for (const b of boxes) {
+        if (hitsRect(full[i][0], full[i][1], full[i + 1][0], full[i + 1][1], b)) {
+          return null;
+        }
       }
-    } else if (!clearX && clearY) {
-      const sideY = sy <= ey ? eTop : eBottom;
-      const routeY =
-        start.port === "bottom"
-          ? Math.max(p1[1], sideY)
-          : Math.min(p1[1], sideY);
-      pts.push([p1[0], routeY], [p2[0], routeY], [p2[0], ey]);
-    } else {
-      const routeY =
-        start.port === "bottom"
-          ? Math.max(p1[1], eBottom)
-          : Math.min(p1[1], eTop);
-      pts.push([p1[0], routeY], [p2[0], routeY], [p2[0], ey]);
+    }
+    return full;
+  };
+
+  const routeLength = (pts: [number, number][]) => {
+    let len = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    }
+    return len;
+  };
+
+  const candX = new Set<number>([p1[0], p2[0], (p1[0] + p2[0]) / 2]);
+  const candY = new Set<number>([p1[1], p2[1], (p1[1] + p2[1]) / 2]);
+
+  for (const b of boxes) {
+    candX.add(b.left - 8);
+    candX.add(b.right + 8);
+    candY.add(b.top - 8);
+    candY.add(b.bottom + 8);
+  }
+  if (boxes.length === 2) {
+    candX.add((boxes[0].right + boxes[1].left) / 2);
+    candX.add((boxes[1].right + boxes[0].left) / 2);
+    candY.add((boxes[0].bottom + boxes[1].top) / 2);
+    candY.add((boxes[1].bottom + boxes[0].top) / 2);
+  }
+
+  const validRoutes: [number, number][][] = [];
+
+  // パターン1: 1回折れ（L字）
+  const rL1 = validateRoute([[p2[0], p1[1]]]);
+  if (rL1) validRoutes.push(rL1);
+  const rL2 = validateRoute([[p1[0], p2[1]]]);
+  if (rL2) validRoutes.push(rL2);
+
+  // パターン2: 2回折れ（コの字 / Z字）
+  for (const mx of candX) {
+    const r = validateRoute([
+      [mx, p1[1]],
+      [mx, p2[1]],
+    ]);
+    if (r) validRoutes.push(r);
+  }
+  for (const my of candY) {
+    const r = validateRoute([
+      [p1[0], my],
+      [p2[0], my],
+    ]);
+    if (r) validRoutes.push(r);
+  }
+
+  // パターン3: 3回折れ（反対側へ回り込むルート）
+  for (const mx of candX) {
+    for (const my of candY) {
+      const r1 = validateRoute([
+        [mx, p1[1]],
+        [mx, my],
+        [p2[0], my],
+      ]);
+      if (r1) validRoutes.push(r1);
+
+      const r2 = validateRoute([
+        [p1[0], my],
+        [mx, my],
+        [mx, p2[1]],
+      ]);
+      if (r2) validRoutes.push(r2);
     }
   }
 
-  pts.push(p2, [ex, ey]);
+  let bestRoute: [number, number][];
+  if (validRoutes.length > 0) {
+    validRoutes.sort((a, b) => routeLength(a) - routeLength(b));
+    bestRoute = validRoutes[0];
+  } else {
+    bestRoute = [[sx, sy], p1, [p1[0], p2[1]], p2, [ex, ey]];
+  }
 
-  // 連続する重複点・同一直線上の冗長な中間点を整理
+  // 重複点および同一直線上の冗長点を整理
   const cleaned: [number, number][] = [];
-  for (const pt of pts) {
+  for (const pt of bestRoute) {
     const prev = cleaned.at(-1);
     if (
       prev &&
@@ -3532,238 +3769,37 @@ export function computeConnectorPoints(
     ) {
       continue;
     }
-    cleaned.push([Number(pt[0].toFixed(2)), Number(pt[1].toFixed(2))]);
-  }
-  return cleaned;
-}
-
-// 直線またはカギ線（直角折れ線）の経由点リストを生成
-export function computeConnectorPoints__(
-  start: ConnectorEndpoint,
-  end: ConnectorEndpoint,
-  style: ConnectorStyle,
-  startBox?: BoxBounds | null,
-  endBox?: BoxBounds | null,
-): [number, number][] {
-  const sx = start.x;
-  const sy = start.y;
-  const ex = end.x;
-  const ey = end.y;
-
-  if (style === "straight") {
-    return [
-      [sx, sy],
-      [ex, ey],
+    const nextPt: [number, number] = [
+      Number(pt[0].toFixed(2)),
+      Number(pt[1].toFixed(2)),
     ];
-  }
-
-  // カギ線（直角折れ線）オートルーティング（接続元・接続先図形の外枠を迂回）
-  const margin = 24;
-  const [sdx, sdy] = sideDir(start.port);
-  const [edx, edy] = sideDir(end.port);
-
-  const p1: [number, number] = [sx + sdx * margin, sy + sdy * margin];
-  const p2: [number, number] = [ex + edx * margin, ey + edy * margin];
-
-  // 図形外枠の安全境界（箱情報があればその外周、なければポート座標基準）
-  const sLeft = (startBox ? startBox.x : sx) - margin;
-  const sRight = (startBox ? startBox.x + startBox.width : sx) + margin;
-  const sTop = (startBox ? startBox.y : sy) - margin;
-  const sBottom = (startBox ? startBox.y + startBox.height : sy) + margin;
-
-  const eLeft = (endBox ? endBox.x : ex) - margin;
-  const eRight = (endBox ? endBox.x + endBox.width : ex) + margin;
-  const eTop = (endBox ? endBox.y : ey) - margin;
-  const eBottom = (endBox ? endBox.y + endBox.height : ey) + margin;
-
-  const startHorizontal = start.port === "left" || start.port === "right";
-  const endHorizontal = end.port === "left" || end.port === "right";
-
-  const pts: [number, number][] = [[sx, sy], p1];
-
-  if (startHorizontal && endHorizontal) {
-    if (start.port === "left" && end.port === "left") {
-      const routeX = Math.min(p1[0], p2[0], sLeft, eLeft);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else if (start.port === "right" && end.port === "right") {
-      const routeX = Math.max(p1[0], p2[0], sRight, eRight);
-      pts.push([routeX, p1[1]], [routeX, p2[1]]);
-    } else {
-      const forward =
-        (start.port === "right" && p1[0] <= p2[0]) ||
-        (start.port === "left" && p1[0] >= p2[0]);
-      if (forward) {
-        const midX = (p1[0] + p2[0]) / 2;
-        pts.push([midX, p1[1]], [midX, p2[1]]);
-      } else {
-        // 逆行する場合は両図形の上側または下側の外周を迂回
-        const topDetour = Math.min(sTop, eTop);
-        const bottomDetour = Math.max(sBottom, eBottom);
-        const detourY =
-          Math.abs(sy - topDetour) + Math.abs(ey - topDetour) <=
-          Math.abs(sy - bottomDetour) + Math.abs(ey - bottomDetour)
-            ? topDetour
-            : bottomDetour;
-        pts.push([p1[0], detourY], [p2[0], detourY]);
+    if (cleaned.length >= 2) {
+      const a = cleaned[cleaned.length - 2];
+      const b = cleaned[cleaned.length - 1];
+      const sameX =
+        Math.abs(a[0] - b[0]) < 0.5 && Math.abs(b[0] - nextPt[0]) < 0.5;
+      const sameY =
+        Math.abs(a[1] - b[1]) < 0.5 && Math.abs(b[1] - nextPt[1]) < 0.5;
+      if (sameX || sameY) {
+        cleaned[cleaned.length - 1] = nextPt;
+        continue;
       }
     }
-  } else if (!startHorizontal && !endHorizontal) {
-    if (start.port === "top" && end.port === "top") {
-      const routeY = Math.min(p1[1], p2[1], sTop, eTop);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else if (start.port === "bottom" && end.port === "bottom") {
-      const routeY = Math.max(p1[1], p2[1], sBottom, eBottom);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else {
-      const forward =
-        (start.port === "bottom" && p1[1] <= p2[1]) ||
-        (start.port === "top" && p1[1] >= p2[1]);
-      if (forward) {
-        const midY = (p1[1] + p2[1]) / 2;
-        pts.push([p1[0], midY], [p2[0], midY]);
-      } else {
-        // 画像のケース（top -> bottom 等で縦方向が逆行する場合）：
-        // 終点図形（および始点図形）の左外側・右外側のうち近い方の外周を通る
-        const leftDetour = Math.min(
-          eLeft,
-          start.port === "top" || start.port === "bottom" ? eLeft : sLeft,
-        );
-        const rightDetour = Math.max(
-          eRight,
-          start.port === "top" || start.port === "bottom" ? eRight : sRight,
-        );
-        // 始点(sx)と終点(ex)から迂回辺までの往復距離が短い側を選択（2図形の間を通れるならそちらを優先）
-        const gapBetween =
-          startBox && endBox
-            ? sx < ex && sRight <= eLeft
-              ? (sRight + eLeft) / 2
-              : sx > ex && eRight <= sLeft
-                ? (eRight + sLeft) / 2
-                : null
-            : null;
-
-        const detourX =
-          gapBetween !== null
-            ? gapBetween
-            : Math.abs(sx - leftDetour) + Math.abs(ex - leftDetour) <=
-                Math.abs(sx - rightDetour) + Math.abs(ex - rightDetour)
-              ? leftDetour
-              : rightDetour;
-
-        pts.push([detourX, p1[1]], [detourX, p2[1]]);
-      }
-    }
-  } else if (!startHorizontal && !endHorizontal) {
-    if (start.port === "top" && end.port === "top") {
-      const routeY = Math.min(p1[1], p2[1], sTop, eTop);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else if (start.port === "bottom" && end.port === "bottom") {
-      const routeY = Math.max(p1[1], p2[1], sBottom, eBottom);
-      pts.push([p1[0], routeY], [p2[0], routeY]);
-    } else {
-      const forward =
-        (start.port === "bottom" && p1[1] <= p2[1]) ||
-        (start.port === "top" && p1[1] >= p2[1]);
-      if (forward) {
-        const midY = (p1[1] + p2[1]) / 2;
-        pts.push([p1[0], midY], [p2[0], midY]);
-      } else {
-        // 縦方向が逆行する場合（top -> bottom 等）：
-        // 始点・終点どちらの図形も横切らない外周（sLeft/eLeft の最小値、または sRight/eRight の最大値）を通る
-        const leftDetour = Math.min(sLeft, eLeft);
-        const rightDetour = Math.max(sRight, eRight);
-
-        // 2つの図形の間に十分な隙間がある場合（重なりがない場合）は間を通す
-        const gapBetween =
-          startBox && endBox
-            ? sx < ex && sRight <= eLeft
-              ? (sRight + eLeft) / 2
-              : sx > ex && eRight <= sLeft
-                ? (eRight + sLeft) / 2
-                : null
-            : null;
-
-        const detourX =
-          gapBetween !== null
-            ? gapBetween
-            : Math.abs(sx - leftDetour) + Math.abs(ex - leftDetour) <=
-                Math.abs(sx - rightDetour) + Math.abs(ex - rightDetour)
-              ? leftDetour
-              : rightDetour;
-
-        pts.push([detourX, p1[1]], [detourX, p2[1]]);
-      }
-    }
-  } else {
-    // 垂直ポート（top / bottom） → 水平ポート（left / right）
-    const clearY =
-      (start.port === "bottom" && p1[1] <= ey) ||
-      (start.port === "top" && p1[1] >= ey);
-    const clearX =
-      (end.port === "left" && p1[0] <= p2[0]) ||
-      (end.port === "right" && p1[0] >= p2[0]);
-
-    if (clearX && clearY) {
-      pts.push([p1[0], ey]);
-    } else if (clearX && !clearY) {
-      // 画像のケース（右上楕円の top -> 左下平行四辺形の right）：
-      // 下りるX座標（p2[0]）が始点図形の横幅（sLeft〜sRight）の内側に食い込む場合は、
-      // 始点図形の外側（sLeft または sRight）まで水平に逃げてから下りる！
-      const hitsStartX = startBox && p2[0] > sLeft && p2[0] < sRight;
-      if (hitsStartX) {
-        const outerX = end.port === "right" ? sLeft : sRight;
-        // 終点Y（ey）が始点図形より十分下にあるなら、途中で p2[0] へ寄ってから ey へ
-        if (
-          (start.port === "top" && ey > sBottom) ||
-          (start.port === "bottom" && ey < sTop)
-        ) {
-          const midY =
-            start.port === "top" ? (sBottom + ey) / 2 : (sTop + ey) / 2;
-          pts.push([outerX, p1[1]], [outerX, midY], [p2[0], midY], [p2[0], ey]);
-        } else {
-          pts.push([outerX, p1[1]], [outerX, ey]);
-        }
-      } else {
-        pts.push([p2[0], p1[1]], [p2[0], ey]);
-      }
-    } else if (!clearX && clearY) {
-      const sideY = sy <= ey ? eTop : eBottom;
-      const routeY =
-        start.port === "bottom"
-          ? Math.max(p1[1], sideY)
-          : Math.min(p1[1], sideY);
-      pts.push([p1[0], routeY], [p2[0], routeY], [p2[0], ey]);
-    } else {
-      const routeY =
-        start.port === "bottom"
-          ? Math.max(p1[1], eBottom)
-          : Math.min(p1[1], eTop);
-      pts.push([p1[0], routeY], [p2[0], routeY], [p2[0], ey]);
-    }
-  }
-
-  pts.push(p2, [ex, ey]);
-
-  // 連続する重複点・同一直線上の冗長な中間点を整理
-  const cleaned: [number, number][] = [];
-  for (const pt of pts) {
-    const prev = cleaned.at(-1);
-    if (
-      prev &&
-      Math.abs(prev[0] - pt[0]) < 0.5 &&
-      Math.abs(prev[1] - pt[1]) < 0.5
-    ) {
-      continue;
-    }
-    cleaned.push([Number(pt[0].toFixed(2)), Number(pt[1].toFixed(2))]);
+    cleaned.push(nextPt);
   }
   return cleaned;
 }
 
-// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成
+
+// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
+  options?: {
+    lineJump?: boolean;
+    otherSegments?: LineSegment[];
+    jumpRadius?: number;
+  },
 ): any[][] {
   if (points.length < 2) {
     return [
@@ -3772,9 +3808,89 @@ export function buildConnectorCommands(
     ];
   }
 
+  const lineJump = Boolean(options?.lineJump);
+  const otherSegments = options?.otherSegments ?? [];
+  const r = options?.jumpRadius ?? 6;
+  // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
+  const k = 0.55228475 * r;
+
   const commands: any[][] = [["M", points[0][0], points[0][1]]];
-  for (let i = 1; i < points.length; i++) {
-    commands.push(["L", points[i][0], points[i][1]]);
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[i + 1];
+    const isHorizontal = Math.abs(y1 - y2) < 0.5 && Math.abs(x1 - x2) > r * 2.5;
+
+    if (lineJump && isHorizontal && otherSegments.length > 0) {
+      const minX = Math.min(x1, x2);
+      const maxX = Math.max(x1, x2);
+      const y = y1;
+      const dir = x2 >= x1 ? 1 : -1;
+
+      // この水平線分と直交する他のコネクターの垂直線分を検索
+      const jumpXs: number[] = [];
+      for (const seg of otherSegments) {
+        const isOtherVertical =
+          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1;
+        if (!isOtherVertical) continue;
+
+        const vx = seg.x1;
+        const vMinY = Math.min(seg.y1, seg.y2);
+        const vMaxY = Math.max(seg.y1, seg.y2);
+
+        // 端点や角に近すぎない交点のみを飛び越し対象にする
+        if (
+          vx > minX + r + 3 &&
+          vx < maxX - r - 3 &&
+          y > vMinY + 2 &&
+          y < vMaxY - 2
+        ) {
+          jumpXs.push(vx);
+        }
+      }
+
+      if (jumpXs.length > 0) {
+        // 進行方向順にソートし、近接しすぎる交点を整理
+        jumpXs.sort((a, b) => (dir === 1 ? a - b : b - a));
+        const filteredXs: number[] = [];
+        for (const jx of jumpXs) {
+          const last = filteredXs.at(-1);
+          if (last === undefined || Math.abs(jx - last) > r * 2.2) {
+            filteredXs.push(jx);
+          }
+        }
+
+        for (const jx of filteredXs) {
+          const startArcX = Number((jx - dir * r).toFixed(2));
+          const endArcX = Number((jx + dir * r).toFixed(2));
+          const topY = Number((y - r).toFixed(2));
+
+          // 交点手前まで直線
+          commands.push(["L", startArcX, y]);
+          // 上向きの半円ブリッジ（2つの3次ベジェ曲線で左右対称に描画）
+          commands.push([
+            "C",
+            startArcX,
+            Number((y - k).toFixed(2)),
+            Number((jx - dir * k).toFixed(2)),
+            topY,
+            Number(jx.toFixed(2)),
+            topY,
+          ]);
+          commands.push([
+            "C",
+            Number((jx + dir * k).toFixed(2)),
+            topY,
+            endArcX,
+            Number((y - k).toFixed(2)),
+            endArcX,
+            y,
+          ]);
+        }
+      }
+    }
+
+    commands.push(["L", x2, y2]);
   }
 
   // 最後の線分の向きに合わせて矢印ヘッドを追加
@@ -3789,12 +3905,12 @@ export function buildConnectorCommands(
 
   const angle = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]);
   const spread = Math.PI / 6.5;
-  const x1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2));
-  const y1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2));
-  const x2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2));
-  const y2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2));
+  const ax1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2));
+  const ay1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2));
+  const ax2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2));
+  const ay2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2));
 
-  commands.push(["M", x1, y1], ["L", tip[0], tip[1]], ["L", x2, y2]);
+  commands.push(["M", ax1, ay1], ["L", tip[0], tip[1]], ["L", ax2, ay2]);
   return commands;
 }
 
@@ -8435,20 +8551,22 @@ import {
   exportEditorDocument,
 } from "../core/index.js";
 
-// 1. ファイル先頭付近にインポートを追加
 import { inlineSvgStyles } from "../core/inlineSvgStyles";
+
 
 import {
   type ConnectorRecord,
   type ConnectorStyle,
   type ConnectorEndpoint,
-  getNodePorts,
+  type LineSegment,
+  resolvePortPosition,
   computeConnectorPoints,
   buildConnectorCommands,
   computePathBox,
+  extractSegments,
 } from "../core/connectorRouting";
 
-//import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
+
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
 import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
 import notoSansJpBoldUrl from "../../examples/fonts/NotoSansJP-Bold.ttf?url";
@@ -8459,13 +8577,7 @@ export interface LoadedFontSpec {
   weight: 400 | 700;
   style: "normal" | "italic";
 }
-/*
-const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
-  <rect id="bg-card" x="60" y="60" width="840" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
-  <rect id="accent-bar" x="60" y="60" width="12" height="420" fill="#2563EB"/>
-  <circle id="badge" cx="820" cy="140" r="36" fill="#DBEAFE" stroke="#2563EB" stroke-width="3"/>
-</svg>`;
-*/
+
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
 </svg>`;
 
@@ -8524,6 +8636,8 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 const CONNECTOR_STORAGE_KEY = "svg-pptx-editor-connectors-v1";
+const LINE_JUMP_STORAGE_KEY = "svg-pptx-editor-line-jump-v1";
+const PORT_COUNTS_STORAGE_KEY = "svg-pptx-editor-port-counts-v1";
 
 export type AddShapeKind =
   | "text"
@@ -8567,8 +8681,6 @@ export function createEditorStore() {
   };
 
   const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
-
-  // createEditorStore() のシグナル定義付近に追加
   const [clipboard, setClipboard] = createSignal<any[]>([]);
 
   const [connectors, setConnectors] = createSignal<
@@ -8577,6 +8689,35 @@ export function createEditorStore() {
   const [connectorMode, setConnectorMode] = createSignal<ConnectorStyle | null>(
     null,
   );
+  const [lineJump, setLineJump] = createSignal<boolean>(
+    localStorage.getItem(LINE_JUMP_STORAGE_KEY) !== "false",
+  );
+
+
+  const [nodePortCounts, setNodePortCounts] = createSignal<
+    Record<string, number>
+  >({});
+
+  // 指定図形（複数可）の1辺あたり接続ポイント数を変更（1〜8）
+  const setNodePortCount = (ids: string[], count: number) => {
+    const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)));
+    setNodePortCounts((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (clamped === 1) {
+          delete next[id]; // デフォルト(1)はストレージ節約のため削除
+        } else {
+          next[id] = clamped;
+        }
+      }
+      try {
+        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   // 選択中オブジェクトをクリップボードへコピー
   const copySelected = () => {
@@ -8589,7 +8730,6 @@ export function createEditorStore() {
   // クリップボード（または直接指定されたノード配列）から貼り付け
   const pasteObjects = async (offset = 24, sourceItems?: any[]) => {
     const current = doc();
-    // 直接渡された配列を優先し、なければ clipboard() を参照
     const items = sourceItems ?? clipboard();
     if (!current || !items.length || busy()) return;
 
@@ -8696,7 +8836,6 @@ export function createEditorStore() {
   const duplicateSelected = async () => {
     const targets = selectedNodes();
     if (!targets.length || busy()) return;
-    // シグナル経由ではなく、現在選択中のノードを直接渡す
     await pasteObjects(24, JSON.parse(JSON.stringify(targets)));
   };
 
@@ -8718,18 +8857,7 @@ export function createEditorStore() {
   };
 
   const preloadBundledFonts = async () => {
-    //const urls = [nanumGothicUrl, abelRegularUrl, notoSansJpUrl];
-    /*
-    const urls = [
-      nanumGothicUrl,
-      abelRegularUrl,
-      notoSansJpUrl,
-      notoSansJpBoldUrl,
-    ];
-*/
-    // 日本語・英数字の両方を網羅する Noto Sans JP を最優先にする
     const urls = [notoSansJpUrl, notoSansJpBoldUrl, abelRegularUrl];
-
     const loaded: LoadedFontSpec[] = [];
 
     for (const url of urls) {
@@ -8737,13 +8865,12 @@ export function createEditorStore() {
         const res = await fetch(url);
         if (!res.ok) continue;
         const bytes = new Uint8Array(await res.arrayBuffer());
-        // fontkit でフォント内部の正確な familyName / weight / style を自動判定
         const parsed = create(Buffer.from(bytes));
         const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
         const isItalic = Boolean(
           parsed.italicAngle ||
-          parsed.head?.macStyle?.italic ||
-          parsed["OS/2"]?.fsSelection?.italic,
+            parsed.head?.macStyle?.italic ||
+            parsed["OS/2"]?.fsSelection?.italic,
         );
         loaded.push({
           family: parsed.familyName,
@@ -8760,43 +8887,6 @@ export function createEditorStore() {
       setFonts((prev) => [...prev, ...loaded]);
     }
   };
-  /*
-  const preloadBundledFonts = async () => {
-    const bundled = [
-      {
-        url: nanumGothicUrl,
-        family: "NanumGothic",
-        weight: 400 as const,
-        style: "normal" as const,
-      },
-      {
-        url: abelRegularUrl,
-        family: "Abel",
-        weight: 400 as const,
-        style: "normal" as const,
-      },
-    ];
-    const loaded: LoadedFontSpec[] = [];
-    for (const item of bundled) {
-      try {
-        const res = await fetch(item.url);
-        if (!res.ok) continue;
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        loaded.push({
-          family: item.family,
-          bytes,
-          weight: item.weight,
-          style: item.style,
-        });
-      } catch {
-        // 読み込み失敗時はスキップ
-      }
-    }
-    if (loaded.length) {
-      setFonts((prev) => [...prev, ...loaded]);
-    }
-  };
-*/
 
   let noticeTimer: number | undefined;
 
@@ -8865,6 +8955,162 @@ export function createEditorStore() {
       }
     }, 0);
   };
+  // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
+  const buildAllConnectorOps = (
+    sceneNodes: any[],
+    connMap: Record<string, ConnectorRecord>,
+    useLineJump = lineJump(),
+  ) => {
+    const nodeMap = new Map<string, any>(
+      sceneNodes.map((n: any) => [n.id, n]),
+    );
+    const updatedConns: Record<string, ConnectorRecord> = { ...connMap };
+    const routedList: {
+      id: string;
+      points: [number, number][];
+      segments: LineSegment[];
+    }[] = [];
+
+    for (const rec of Object.values(connMap)) {
+      const connNode = nodeMap.get(rec.id);
+      if (!connNode || connNode.kind !== "path") continue;
+
+      let nextStart = { ...rec.start };
+      let nextEnd = { ...rec.end };
+/*
+      if (rec.start.nodeId) {
+        const target = nodeMap.get(rec.start.nodeId);
+        if (target && target.kind === "path") {
+          const p = getNodePorts(computePathBox(target.commands))[
+            rec.start.port
+          ];
+          nextStart = { ...nextStart, x: p.x, y: p.y };
+        }
+      }
+      if (rec.end.nodeId) {
+        const target = nodeMap.get(rec.end.nodeId);
+        if (target && target.kind === "path") {
+          const p = getNodePorts(computePathBox(target.commands))[rec.end.port];
+          nextEnd = { ...nextEnd, x: p.x, y: p.y };
+        }
+      }
+*/
+      if (rec.start.nodeId) {
+        const target = nodeMap.get(rec.start.nodeId);
+        if (target && target.kind === "path") {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.start.port,
+            rec.start.t ?? 0.5,
+          );
+          nextStart = { ...nextStart, x: p.x, y: p.y };
+        }
+      }
+      if (rec.end.nodeId) {
+        const target = nodeMap.get(rec.end.nodeId);
+        if (target && target.kind === "path") {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.end.port,
+            rec.end.t ?? 0.5,
+          );
+          nextEnd = { ...nextEnd, x: p.x, y: p.y };
+        }
+      }
+
+      updatedConns[rec.id] = { ...rec, start: nextStart, end: nextEnd };
+
+      const startBox =
+        nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === "path"
+          ? computePathBox(nodeMap.get(nextStart.nodeId).commands)
+          : null;
+      const endBox =
+        nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === "path"
+          ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
+          : null;
+
+      const pts = computeConnectorPoints(
+        nextStart,
+        nextEnd,
+        rec.style,
+        startBox,
+        endBox,
+      );
+      routedList.push({
+        id: rec.id,
+        points: pts,
+        segments: extractSegments(pts),
+      });
+    }
+
+    const ops: any[] = [];
+    for (const item of routedList) {
+      const otherSegments = routedList
+        .filter((other) => other.id !== item.id)
+        .flatMap((other) => other.segments);
+
+      const cmds = buildConnectorCommands(item.points, 11, {
+        lineJump: useLineJump,
+        otherSegments,
+      });
+
+      const existing = nodeMap.get(item.id);
+      if (
+        existing &&
+        JSON.stringify(existing.commands) !== JSON.stringify(cmds)
+      ) {
+        ops.push({
+          type: "setCommands",
+          id: item.id,
+          commands: cmds,
+        });
+      }
+    }
+
+    return { ops, updatedConns };
+  };
+
+  // 交差飛び越し記法（Line Jump）の ON / OFF 切り替え
+  const toggleLineJump = async () => {
+    const nextVal = !lineJump();
+    setLineJump(nextVal);
+    try {
+      localStorage.setItem(LINE_JUMP_STORAGE_KEY, String(nextVal));
+    } catch {
+      // ignore
+    }
+
+    const current = doc();
+    if (!current || Object.keys(connectors()).length === 0) {
+      notify(
+        nextVal
+          ? "コネクター交差の飛び越し記法を ON にしました"
+          : "コネクター交差の飛び越し記法を OFF にしました",
+      );
+      return;
+    }
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      connectors(),
+      nextVal,
+    );
+    setConnectors(updatedConns);
+    if (ops.length > 0) {
+      await edit(
+        ops,
+        nextVal
+          ? "交差の飛び越し記法を ON にしました"
+          : "交差の飛び越し記法を OFF にしました",
+      );
+    } else {
+      notify(
+        nextVal
+          ? "コネクター交差の飛び越し記法を ON にしました"
+          : "コネクター交差の飛び越し記法を OFF にしました",
+      );
+    }
+  };
 
   // 初期化（保存済みセッションがあれば復元）
   const initialize = async () => {
@@ -8878,6 +9124,9 @@ export function createEditorStore() {
         try {
           const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY);
           if (savedConn) setConnectors(JSON.parse(savedConn));
+	  const savedPorts = localStorage.getItem(PORT_COUNTS_STORAGE_KEY);
+         if (savedPorts) setNodePortCounts(JSON.parse(savedPorts));
+
         } catch {
           // ignore
         }
@@ -8895,7 +9144,6 @@ export function createEditorStore() {
       );
       await syncExportAndSave(initial, "Init.svg");
     } catch (e: any) {
-      // フォント未登録等で復元できない場合はデフォルトSVGで開始
       const fallback = await createEditorDocument(DEFAULT_SVG, { fonts: [] });
       await syncExportAndSave(fallback, "Init.svg");
       notify(e.message || "初期スライドを読み込みました", false);
@@ -8912,6 +9160,9 @@ export function createEditorStore() {
       localStorage.removeItem(CONNECTOR_STORAGE_KEY);
       setConnectors({});
       setConnectorMode(null);
+localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
+setNodePortCounts({});
+
 
       setSelectedIds(new Set<string>());
       setActiveExample(null);
@@ -8930,8 +9181,8 @@ export function createEditorStore() {
       setBusy(false);
     }
   };
-  // 編集トランザクション実行
-  // 編集トランザクション実行（接続中コネクターの自動追従付き）
+
+  // 編集トランザクション実行（接続中コネクターの自動追従＋交差飛び越し更新付き）
   const edit = async (operations: any[], successMessage?: string) => {
     const current = doc();
     if (!current || busy()) return false;
@@ -8943,92 +9194,24 @@ export function createEditorStore() {
         conversionOptions(),
       );
 
-      // 移動・リサイズ・回転・頂点変更があった場合、接続中コネクターを自動追従させる
-      const hasGeomOp = operations.some((op) =>
-        ["translate", "scale", "scaleXY", "rotate", "setCommands"].includes(
-          op.type,
-        ),
+      // 移動・リサイズ・回転・頂点変更・削除があった場合、接続中コネクターと交差ブリッジを自動追従させる
+      const hasGeomOrDeleteOp = operations.some((op) =>
+        [
+          "translate",
+          "scale",
+          "scaleXY",
+          "rotate",
+          "setCommands",
+          "delete",
+        ].includes(op.type),
       );
       const connMap = connectors();
-      const connEntries = Object.values(connMap);
 
-      if (hasGeomOp && connEntries.length > 0) {
-        const nodeMap = new Map<string, any>(
-          next.scene.nodes.map((n: any) => [n.id, n]),
+      if (hasGeomOrDeleteOp && Object.keys(connMap).length > 0) {
+        const { ops: followOps, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          connMap,
         );
-        const followOps: any[] = [];
-        const updatedConns: Record<string, ConnectorRecord> = { ...connMap };
-
-        for (const rec of connEntries) {
-          const connNode = nodeMap.get(rec.id);
-          if (!connNode || connNode.kind !== "path") continue;
-
-          let nextStart = { ...rec.start };
-          let nextEnd = { ...rec.end };
-          let changed = false;
-
-          if (rec.start.nodeId) {
-            const target = nodeMap.get(rec.start.nodeId);
-            if (target && target.kind === "path") {
-              const p = getNodePorts(computePathBox(target.commands))[
-                rec.start.port
-              ];
-              if (
-                Math.abs(p.x - nextStart.x) > 0.05 ||
-                Math.abs(p.y - nextStart.y) > 0.05
-              ) {
-                nextStart = { ...nextStart, x: p.x, y: p.y };
-                changed = true;
-              }
-            }
-          }
-
-          if (rec.end.nodeId) {
-            const target = nodeMap.get(rec.end.nodeId);
-            if (target && target.kind === "path") {
-              const p = getNodePorts(computePathBox(target.commands))[
-                rec.end.port
-              ];
-              if (
-                Math.abs(p.x - nextEnd.x) > 0.05 ||
-                Math.abs(p.y - nextEnd.y) > 0.05
-              ) {
-                nextEnd = { ...nextEnd, x: p.x, y: p.y };
-                changed = true;
-              }
-            }
-          }
-
-          if (changed) {
-            const startBox =
-              rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === "path"
-                ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
-                : null;
-            const endBox =
-              rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === "path"
-                ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
-                : null;
-            const pts = computeConnectorPoints(
-              nextStart,
-              nextEnd,
-              rec.style,
-              startBox,
-              endBox,
-            );
-            //const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
-            const cmds = buildConnectorCommands(pts);
-            followOps.push({
-              type: "setCommands",
-              id: rec.id,
-              commands: cmds,
-            });
-            updatedConns[rec.id] = {
-              ...rec,
-              start: nextStart,
-              end: nextEnd,
-            };
-          }
-        }
 
         if (followOps.length > 0) {
           next = await applyEditorEdits(
@@ -9090,7 +9273,6 @@ export function createEditorStore() {
       setBusy(false);
     }
   };
-
   // 登録済みフォントの中から、指定テキストの全文字・ウェイトを描画できるフォントを自動選択する
   const pickCompatibleFont = (
     text: string,
@@ -9098,7 +9280,6 @@ export function createEditorStore() {
     weight: 400 | 700 = 400,
   ): string => {
     const registered = fonts();
-    //if (!registered.length) return requestedFamily || "NanumGothic";
     if (!registered.length) return requestedFamily || "Noto Sans JP";
 
     const cleanRequested = requestedFamily
@@ -9151,18 +9332,6 @@ export function createEditorStore() {
     if (!file || busy()) return;
     setBusy(true);
     try {
-      /*
-      const text = await file.text();
-      const isProject = /\.json$/i.test(file.name);
-      const candidate = isProject
-        ? await validateEditorDocument(JSON.parse(text), conversionOptions())
-        : await createEditorDocument(text, conversionOptions());
-*/
-      /*
-      const rawText = await file.text();
-      const isProject = /\.json$/i.test(file.name);
-      const text = isProject ? rawText : inlineSvgStyles(rawText);
-*/
       const rawText = await file.text();
       const isProject = /\.json$/i.test(file.name);
 
@@ -9235,41 +9404,6 @@ export function createEditorStore() {
       setBusy(false);
     }
   };
-  /*
-  const loadExample = async (exampleId: string) => {
-    if (!exampleId || busy()) return;
-    const item = EXAMPLE_LIST.find((ex) => ex.id === exampleId);
-    if (!item) return;
-
-    setBusy(true);
-    try {
-      const candidate = await createEditorDocument(
-        item.svg,
-        conversionOptions(),
-      );
-      const current = doc();
-      const next = current
-        ? await replaceEditorDocument(
-            current,
-            candidate,
-            { baseRevision: current.revision },
-            conversionOptions(),
-          )
-        : candidate;
-
-      const fileName = item.id.split("/").pop() || item.id;
-      await syncExportAndSave(next, fileName);
-      //setActiveExample(item.label);
-      setActiveExample(item.id);
-
-      notify(`サンプルを読み込みました: ${item.label}`);
-    } catch (e: any) {
-      notify(e.message || "サンプルの読み込みに失敗しました", true);
-    } finally {
-      setBusy(false);
-    }
-  };
-*/
 
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return;
@@ -9297,8 +9431,8 @@ export function createEditorStore() {
       const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
       const isItalic = Boolean(
         parsed.italicAngle ||
-        parsed.head?.macStyle?.italic ||
-        parsed["OS/2"]?.fsSelection?.italic,
+          parsed.head?.macStyle?.italic ||
+          parsed["OS/2"]?.fsSelection?.italic,
       );
       const style = isItalic ? "italic" : "normal";
 
@@ -9421,6 +9555,9 @@ export function createEditorStore() {
       localStorage.removeItem(CONNECTOR_STORAGE_KEY);
       setConnectors({});
       setConnectorMode(null);
+localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
+setNodePortCounts({});
+
 
       setSelectedIds(new Set<string>());
       setActiveExample(null);
@@ -9572,14 +9709,12 @@ export function createEditorStore() {
     const nextOrder = [...currentNodes];
 
     if (direction === "forward") {
-      // 配列の後ろ側（画面の前面側）へ 1 つずつ移動
       for (let i = nextOrder.length - 2; i >= 0; i--) {
         if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i + 1].id)) {
           [nextOrder[i], nextOrder[i + 1]] = [nextOrder[i + 1], nextOrder[i]];
         }
       }
     } else if (direction === "backward") {
-      // 配列の前側（画面の背面側）へ 1 つずつ移動
       for (let i = 1; i < nextOrder.length; i++) {
         if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i - 1].id)) {
           [nextOrder[i], nextOrder[i - 1]] = [nextOrder[i - 1], nextOrder[i]];
@@ -9587,10 +9722,8 @@ export function createEditorStore() {
       }
     }
 
-    // すでに最前面/最背面で順序が変わらない場合はスキップ
     if (nextOrder.every((n, idx) => n.id === currentNodes[idx].id)) return;
 
-    // 変更後の並び順を前から順に reorder("front") で確定（1回の Undo 履歴にまとめる）
     const operations = nextOrder.map((n) => ({
       type: "reorder",
       ids: [n.id],
@@ -9598,7 +9731,6 @@ export function createEditorStore() {
     }));
     await edit(operations);
   };
-
   // IDからグループプレフィックス（grp-xxxx--）を取得
   const getGroupPrefix = (id: string): string | null => {
     const match = id.match(/^(grp-[a-z0-9]+--)/);
@@ -9617,17 +9749,14 @@ export function createEditorStore() {
       const targetIdSet = new Set(targets.map((n: any) => n.id));
       const newSelectedIds = new Set<string>();
 
-      // 選択されたノードを最前面（配列の末尾側）へまとめつつ ID にグループプレフィックスを付与
       const nextNodes = current.scene.nodes.map((node: any) => {
         if (!targetIdSet.has(node.id)) return node;
-        // すでに別グループに属していた場合は古いプレフィックスを剥がして再グループ化
         const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
         const nextId = `${groupPrefix}${baseId}`;
         newSelectedIds.add(nextId);
         return { ...node, id: nextId };
       });
 
-      // sourceSvg 内の id="..." も一括置換して整合性を保つ
       let updatedSvg = current.sourceSvg;
       for (const node of targets) {
         const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
@@ -9639,7 +9768,6 @@ export function createEditorStore() {
         updatedSvg,
         conversionOptions(),
       );
-      // shadow プロパティがあれば引き継ぐ
       const shadowOps = nextNodes
         .filter((n: any) => n.shadow && newSelectedIds.has(n.id))
         .map((n: any) => ({
@@ -9742,7 +9870,7 @@ export function createEditorStore() {
     }
   };
 
-  // 新規コネクターを作成して接続情報を登録
+  // 新規コネクターを作成して接続情報を登録（既存コネクターとの交差飛び越しも自動適用）
   const addConnector = async (
     style: ConnectorStyle,
     start: ConnectorEndpoint,
@@ -9779,17 +9907,41 @@ export function createEditorStore() {
         updatedSvg,
         conversionOptions(),
       );
-      const next = await replaceEditorDocument(
+      let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
       );
 
-      setConnectors((prev) => ({
-        ...prev,
+      const nextConnMap: Record<string, ConnectorRecord> = {
+        ...connectors(),
         [uid]: { id: uid, style, start, end },
-      }));
+      };
+
+      // 飛び越し記法が ON で既存コネクターがある場合は全コネクターの交差ブリッジを再計算
+      if (lineJump() && Object.keys(nextConnMap).length > 1) {
+        const { ops, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          nextConnMap,
+          true,
+        );
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: "human",
+              operations: ops,
+            },
+            conversionOptions(),
+          );
+        }
+        setConnectors(updatedConns);
+      } else {
+        setConnectors(nextConnMap);
+      }
+
       await syncExportAndSave(next);
       setSelectedIds(new Set([uid]));
       setConnectorMode(null);
@@ -9801,52 +9953,37 @@ export function createEditorStore() {
     }
   };
 
-  // 既存コネクターの始点・終点を更新（繋ぎ直し）
+  // 既存コネクターの始点・終点を更新（繋ぎ直し＋全コネクターの交差飛び越し再計算）
   const updateConnectorEndpoint = async (
     connectorId: string,
     endType: "start" | "end",
     endpoint: ConnectorEndpoint,
   ) => {
+    const current = doc();
     const rec = connectors()[connectorId];
-    if (!rec) return;
+    if (!current || !rec) return;
 
     const nextStart = endType === "start" ? endpoint : rec.start;
     const nextEnd = endType === "end" ? endpoint : rec.end;
-    const nodeMap = new Map<string, any>(nodes().map((n: any) => [n.id, n]));
-    const startBox =
-      nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === "path"
-        ? computePathBox(nodeMap.get(nextStart.nodeId).commands)
-        : null;
-    const endBox =
-      nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === "path"
-        ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
-        : null;
 
-    const pts = computeConnectorPoints(
-      nextStart,
-      nextEnd,
-      rec.style,
-      startBox,
-      endBox,
-    );
-    const cmds = buildConnectorCommands(pts);
-
-    setConnectors((prev) => ({
-      ...prev,
+    const nextConnMap: Record<string, ConnectorRecord> = {
+      ...connectors(),
       [connectorId]: {
         ...rec,
         start: nextStart,
         end: nextEnd,
       },
-    }));
+    };
 
-    await edit([
-      {
-        type: "setCommands",
-        id: connectorId,
-        commands: cmds,
-      },
-    ]);
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    );
+    setConnectors(updatedConns);
+
+    if (ops.length > 0) {
+      await edit(ops);
+    }
   };
 
   return {
@@ -9888,6 +10025,8 @@ export function createEditorStore() {
     connectors,
     connectorMode,
     setConnectorMode,
+    lineJump,
+    toggleLineJump,
     addConnector,
     updateConnectorEndpoint,
     addFontFile,
@@ -9898,7 +10037,6 @@ export function createEditorStore() {
 
 export type EditorStore = ReturnType<typeof createEditorStore>;
 
-// 1. ファイル上部（import群の下あたり）に追記
 const rawExampleModules = import.meta.glob("../../examples/**/*.svg", {
   query: "?raw",
   import: "default",
@@ -9913,7 +10051,6 @@ export interface ExampleItem {
 
 export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
   .map(([path, svg]) => {
-    // "../../examples/evaluation/architecture.svg" -> "evaluation / architecture.svg"
     const shortPath = path.replace(/^.*\/examples\//, "");
     return {
       id: shortPath,

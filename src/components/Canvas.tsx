@@ -3,7 +3,8 @@ import type { EditorStore } from "../state/editorStore";
 import {
   type PortSide,
   type ConnectorEndpoint,
-  getNodePorts,
+  //getNodePorts,
+  getNodePortsList,
   findNearestPort,
   computeConnectorPoints,
   buildConnectorCommands,
@@ -74,6 +75,7 @@ export default function Canvas(props: { store: EditorStore }) {
     selectedIds: new Set<string>(),
     editingVertexId: null as string | null,
     connectorMode: null as "straight" | "elbow" | null,
+    nodePortCounts: {} as Record<string, number>,
   };
 
   let gesture: {
@@ -112,7 +114,15 @@ export default function Canvas(props: { store: EditorStore }) {
     // コネクター新規作成・繋ぎ直し用
     connStart?: ConnectorEndpoint;
     connEnd?: ConnectorEndpoint;
-    snapPort?: { nodeId: string; port: PortSide; x: number; y: number } | null;
+    //snapPort?: { nodeId: string; port: PortSide; x: number; y: number } | null;
+    snapPort?: {
+      nodeId: string;
+      port: PortSide;
+      t?: number;
+      x: number;
+      y: number;
+    } | null;
+
     reconnectId?: string;
     reconnectEnd?: "start" | "end";
     reconnectEndpoint?: ConnectorEndpoint;
@@ -161,25 +171,34 @@ export default function Canvas(props: { store: EditorStore }) {
     };
   };
 
-  // 全図形の接続ポート（上下左右の丸マーカー）と吸着ハイライトを描画
+  // drawConnectorPorts の更新版
   const drawConnectorPorts = (
     currentZoom: number,
     excludeIds: Set<string>,
-    snapTarget: { nodeId: string; port: PortSide; x: number; y: number } | null,
+    snapTarget: {
+      nodeId: string;
+      port: PortSide;
+      t?: number;
+      x: number;
+      y: number;
+    } | null,
   ) => {
     if (!overlayGroup) return;
-    const portR = 4.5 / currentZoom;
+    const portR = 4.2 / currentZoom;
+    const counts = latestState.nodePortCounts;
+
 
     for (const [id, box] of boxMap.entries()) {
       if (excludeIds.has(id)) continue;
       const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
       if (!node || node.kind !== "path") continue;
 
-      const ports = getNodePorts(box);
-      for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
-        const p = ports[side];
+      const ports = getNodePortsList(box, counts[id] ?? 1);
+      for (const p of ports) {
         const isSnapped =
-          snapTarget?.nodeId === id && snapTarget?.port === side;
+          snapTarget?.nodeId === id &&
+          snapTarget?.port === p.port &&
+          Math.abs((snapTarget?.t ?? 0.5) - p.t) < 0.01;
 
         const circle = document.createElementNS(SVG_NS, "circle");
         circle.setAttribute("cx", String(p.x));
@@ -193,6 +212,7 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
   };
+
 
   // 頂点・ベジェ制御点オーバーレイの描画
   const drawVertexEditor = (nodeId: string, currentZoom: number) => {
@@ -329,7 +349,8 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!overlayGroup) return;
 
     // コネクター新規接続モード中は全図形の接続ポートとプレビュー線を表示
-    const cMode = props.store.connectorMode();
+    const cMode = latestState.connectorMode;
+
     if (cMode) {
       overlayGroup.replaceChildren();
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
@@ -357,7 +378,8 @@ export default function Canvas(props: { store: EditorStore }) {
       return;
     }
 
-    const vId = editingVertexId();
+    const vId = latestState.editingVertexId;
+
     if (vId && selectedIds.has(vId) && selectedIds.size === 1) {
       drawVertexEditor(vId, currentZoom);
       return;
@@ -677,7 +699,7 @@ export default function Canvas(props: { store: EditorStore }) {
     },
   );
 
-  // シーン・選択状態・ズーム・頂点編集・コネクターモードの変更時にオーバーレイを再描画
+  // シーン・選択状態・ズーム・頂点編集・コネクターモード・ポート数の変更時にオーバーレイを再描画
   createEffect(
     () => ({
       scene: props.store.doc()?.scene,
@@ -685,6 +707,7 @@ export default function Canvas(props: { store: EditorStore }) {
       zoom: props.store.zoom(),
       editingVertexId: editingVertexId(),
       connectorMode: props.store.connectorMode(),
+      nodePortCounts: props.store.nodePortCounts(),
     }),
     (state) => {
       latestState = state;
@@ -698,6 +721,7 @@ export default function Canvas(props: { store: EditorStore }) {
       resizeCanvas(state.scene, state.zoom, state.selectedIds);
     },
   );
+
 
   onSettled(() => {
     const observer = new ResizeObserver(() => {
@@ -873,21 +897,30 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
 
+
     // 0-B. コネクター新規接続モード中のドラッグ開始
     const cMode = props.store.connectorMode();
     if (cMode) {
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
-      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      const snapped = findNearestPort(
+        pt,
+        boxMap,
+        exclude,
+        24 / zoomScale(),
+        props.store.nodePortCounts(),
+      );
       const startEp: ConnectorEndpoint = snapped
         ? {
             nodeId: snapped.nodeId,
             port: snapped.port,
+            t: snapped.t,
             x: snapped.x,
             y: snapped.y,
           }
         : {
             nodeId: null,
             port: "right",
+            t: 0.5,
             x: Number(pt.x.toFixed(2)),
             y: Number(pt.y.toFixed(2)),
           };
@@ -1148,27 +1181,38 @@ export default function Canvas(props: { store: EditorStore }) {
     gesture.moved = true;
     gesture.current = pt;
 
+
     // 新規コネクター接続中のポート吸着＆プレビュー描画
     if (gesture.mode === "connect" && gesture.connStart) {
       const exclude = new Set<string>(Object.keys(props.store.connectors()));
-      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      const snapped = findNearestPort(
+        pt,
+        boxMap,
+        exclude,
+        24 / zoomScale(),
+        props.store.nodePortCounts(),
+      );
       gesture.snapPort = snapped;
       gesture.connEnd = snapped
         ? {
             nodeId: snapped.nodeId,
             port: snapped.port,
+            t: snapped.t,
             x: snapped.x,
             y: snapped.y,
           }
         : {
             nodeId: null,
             port: "left",
+            t: 0.5,
             x: Number(pt.x.toFixed(2)),
             y: Number(pt.y.toFixed(2)),
           };
       drawSelection(latestState.selectedIds, zoomScale());
       return;
     }
+
+
 
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (
@@ -1182,23 +1226,34 @@ export default function Canvas(props: { store: EditorStore }) {
           gesture.reconnectId,
           ...Object.keys(props.store.connectors()),
         ]);
-        const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+        const snapped = findNearestPort(
+          pt,
+          boxMap,
+          exclude,
+          24 / zoomScale(),
+          props.store.nodePortCounts(),
+        );
         gesture.snapPort = snapped;
 
         const nextEp: ConnectorEndpoint = snapped
           ? {
               nodeId: snapped.nodeId,
               port: snapped.port,
+              t: snapped.t,
               x: snapped.x,
               y: snapped.y,
             }
           : {
               nodeId: null,
               port: rec[gesture.reconnectEnd].port,
+              t: 0.5,
               x: Number(pt.x.toFixed(2)),
               y: Number(pt.y.toFixed(2)),
             };
         gesture.reconnectEndpoint = nextEp;
+
+
+
 
         const nextStart = gesture.reconnectEnd === "start" ? nextEp : rec.start;
         const nextEnd = gesture.reconnectEnd === "end" ? nextEp : rec.end;

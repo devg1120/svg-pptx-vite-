@@ -14,17 +14,19 @@ import {
 
 import { inlineSvgStyles } from "../core/inlineSvgStyles";
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
   type ConnectorEndpoint,
   type LineSegment,
-  getNodePorts,
+  resolvePortPosition,
   computeConnectorPoints,
   buildConnectorCommands,
   computePathBox,
   extractSegments,
 } from "../core/connectorRouting";
+
 
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
 import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
@@ -96,6 +98,7 @@ const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
 const CONNECTOR_STORAGE_KEY = "svg-pptx-editor-connectors-v1";
 const LINE_JUMP_STORAGE_KEY = "svg-pptx-editor-line-jump-v1";
+const PORT_COUNTS_STORAGE_KEY = "svg-pptx-editor-port-counts-v1";
 
 export type AddShapeKind =
   | "text"
@@ -150,6 +153,33 @@ export function createEditorStore() {
   const [lineJump, setLineJump] = createSignal<boolean>(
     localStorage.getItem(LINE_JUMP_STORAGE_KEY) !== "false",
   );
+
+
+  const [nodePortCounts, setNodePortCounts] = createSignal<
+    Record<string, number>
+  >({});
+
+  // 指定図形（複数可）の1辺あたり接続ポイント数を変更（1〜8）
+  const setNodePortCount = (ids: string[], count: number) => {
+    const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)));
+    setNodePortCounts((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (clamped === 1) {
+          delete next[id]; // デフォルト(1)はストレージ節約のため削除
+        } else {
+          next[id] = clamped;
+        }
+      }
+      try {
+        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   // 選択中オブジェクトをクリップボードへコピー
   const copySelected = () => {
     const targets = selectedNodes();
@@ -408,7 +438,7 @@ export function createEditorStore() {
 
       let nextStart = { ...rec.start };
       let nextEnd = { ...rec.end };
-
+/*
       if (rec.start.nodeId) {
         const target = nodeMap.get(rec.start.nodeId);
         if (target && target.kind === "path") {
@@ -422,6 +452,29 @@ export function createEditorStore() {
         const target = nodeMap.get(rec.end.nodeId);
         if (target && target.kind === "path") {
           const p = getNodePorts(computePathBox(target.commands))[rec.end.port];
+          nextEnd = { ...nextEnd, x: p.x, y: p.y };
+        }
+      }
+*/
+      if (rec.start.nodeId) {
+        const target = nodeMap.get(rec.start.nodeId);
+        if (target && target.kind === "path") {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.start.port,
+            rec.start.t ?? 0.5,
+          );
+          nextStart = { ...nextStart, x: p.x, y: p.y };
+        }
+      }
+      if (rec.end.nodeId) {
+        const target = nodeMap.get(rec.end.nodeId);
+        if (target && target.kind === "path") {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.end.port,
+            rec.end.t ?? 0.5,
+          );
           nextEnd = { ...nextEnd, x: p.x, y: p.y };
         }
       }
@@ -532,6 +585,9 @@ export function createEditorStore() {
         try {
           const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY);
           if (savedConn) setConnectors(JSON.parse(savedConn));
+	  const savedPorts = localStorage.getItem(PORT_COUNTS_STORAGE_KEY);
+         if (savedPorts) setNodePortCounts(JSON.parse(savedPorts));
+
         } catch {
           // ignore
         }
@@ -565,6 +621,9 @@ export function createEditorStore() {
       localStorage.removeItem(CONNECTOR_STORAGE_KEY);
       setConnectors({});
       setConnectorMode(null);
+localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
+setNodePortCounts({});
+
 
       setSelectedIds(new Set<string>());
       setActiveExample(null);
@@ -957,6 +1016,9 @@ export function createEditorStore() {
       localStorage.removeItem(CONNECTOR_STORAGE_KEY);
       setConnectors({});
       setConnectorMode(null);
+localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
+setNodePortCounts({});
+
 
       setSelectedIds(new Set<string>());
       setActiveExample(null);
@@ -1424,6 +1486,8 @@ export function createEditorStore() {
     connectors,
     connectorMode,
     setConnectorMode,
+    nodePortCounts,
+    setNodePortCount,
     lineJump,
     toggleLineJump,
     addConnector,

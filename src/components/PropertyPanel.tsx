@@ -77,6 +77,17 @@ export default function PropertyPanel(props: { store: EditorStore }) {
     }
   };
 
+  // PropertyPanel コンポーネント内のパス分類付近に追加
+  const nonConnectorPaths = createMemo(() =>
+    pathNodes().filter((n: any) => !props.store.connectors()[n.id]),
+  );
+  const currentPortCount = createMemo(() => {
+    const first = nonConnectorPaths()[0];
+    if (!first) return 1;
+    return props.store.nodePortCounts()[first.id] ?? 1;
+  });
+
+
   return (
     <aside class="panel properties-panel">
       <div class="panel-heading">
@@ -489,6 +500,59 @@ export default function PropertyPanel(props: { store: EditorStore }) {
               </Show>
             </section>
           </Show>
+
+          {/* コネクター接続ポイント数（図形選択時のみ表示） */}
+          <Show when={nonConnectorPaths().length > 0}>
+            <section class="property-section">
+              <h3>
+                コネクター接続点
+                <Show when={nonConnectorPaths().length > 1}>
+                  {" "}
+                  ({nonConnectorPaths().length}件)
+                </Show>
+              </h3>
+              <label class="field field-full">
+                <span>1辺あたりのポイント数 (均等配置: 1〜8)</span>
+                <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
+                  <input
+                    type="number"
+                    min="1"
+                    max="8"
+                    step="1"
+                    value={currentPortCount()}
+                    onChange={(e) => {
+                      const v = Math.max(
+                        1,
+                        Math.min(8, Math.floor(Number(e.currentTarget.value) || 1)),
+                      );
+                      props.store.setNodePortCount(
+                        nonConnectorPaths().map((n: any) => n.id),
+                        v,
+                      );
+                    }}
+                  />
+                  {[1, 2, 3, 4].map((preset) => (
+                    <button
+                      type="button"
+                      class={`button button-outline${
+                        currentPortCount() === preset ? " is-active" : ""
+                      }`}
+                      style={{ height: "32px", padding: "0 8px" }}
+                      onClick={() =>
+                        props.store.setNodePortCount(
+                          nonConnectorPaths().map((n: any) => n.id),
+                          preset,
+                        )
+                      }
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </label>
+            </section>
+          </Show>
+
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
