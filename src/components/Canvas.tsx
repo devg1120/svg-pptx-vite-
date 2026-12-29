@@ -1072,15 +1072,45 @@ export default function Canvas(props: { store: EditorStore }) {
         };
         return;
       }
+
+      // 次の選択セットを同期的に確定（Solid 2.0 のバッチ更新完了前でも即座にドラッグ可能にする）
+      const prefix = props.store.getGroupPrefix(hit);
+      const groupMembers = prefix
+        ? props.store
+            .nodes()
+            .filter((n: any) => n.id.startsWith(prefix))
+            .map((n: any) => n.id)
+        : [hit];
+
+      const nextSelected = new Set<string>(
+        e.shiftKey ? latestState.selectedIds : [],
+      );
+
       if (e.shiftKey) {
+        const allSelected = groupMembers.every((id: string) =>
+          nextSelected.has(id),
+        );
+        if (allSelected) {
+          groupMembers.forEach((id: string) => nextSelected.delete(id));
+        } else {
+          groupMembers.forEach((id: string) => nextSelected.add(id));
+        }
         props.store.selectObject(hit, true);
-      } else if (!props.store.selectedIds().has(hit)) {
+      } else if (!latestState.selectedIds.has(hit)) {
+        groupMembers.forEach((id: string) => nextSelected.add(id));
         props.store.selectObject(hit, false);
+      } else {
+        // すでに選択済みの図形（複数選択含む）を2回目以降にドラッグする場合
+        latestState.selectedIds.forEach((id: string) => nextSelected.add(id));
       }
+
+      latestState.selectedIds = nextSelected;
+
     }
 
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
+
 
     let originX = bounds.x;
     let originY = bounds.y;

@@ -8,6 +8,7 @@
 |--- src
 |  |--- App.tsx
 |  |--- components
+|  |  |--- 1
 |  |  |--- Canvas.tsx
 |  |  |--- LayerPanel.tsx
 |  |  |--- PropertyPanel.tsx
@@ -278,8 +279,16 @@ export default function App() {
 
 import { createEffect, onSettled, createSignal, Show } from "solid-js";
 import type { EditorStore } from "../state/editorStore";
+import {
+  type PortSide,
+  type ConnectorEndpoint,
+  getNodePorts,
+  findNearestPort,
+  computeConnectorPoints,
+  buildConnectorCommands,
+} from "../core/connectorRouting";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG_NS = "http://www.w3.org/2000/svg" ;
 
 type HandleDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -343,10 +352,18 @@ export default function Canvas(props: { store: EditorStore }) {
     zoom: "fit",
     selectedIds: new Set<string>(),
     editingVertexId: null as string | null,
+    connectorMode: null as "straight" | "elbow" | null,
   };
 
   let gesture: {
-    mode: "translate" | "scale" | "rotate" | "vertex" | "marquee";
+    mode:
+      | "translate"
+      | "scale"
+      | "rotate"
+      | "vertex"
+      | "marquee"
+      | "connect"
+      | "reconnect";
     handleDir?: HandleDir;
     pointerId: number;
     start: DOMPoint;
@@ -371,8 +388,15 @@ export default function Canvas(props: { store: EditorStore }) {
     coordOffset?: number;
     baseCommands?: any[][];
     workingCommands?: any[][];
+    // コネクター新規作成・繋ぎ直し用
+    connStart?: ConnectorEndpoint;
+    connEnd?: ConnectorEndpoint;
+    snapPort?: { nodeId: string; port: PortSide; x: number; y: number } | null;
+    reconnectId?: string;
+    reconnectEnd?: "start" | "end";
+    reconnectEndpoint?: ConnectorEndpoint;
+    reconnectPreview?: any[][];
   } | null = null;
-
   const getSelectionBounds = (selectedIds: Set<string>) => {
     const list = [...selectedIds]
       .map((id) => boxMap.get(id))
@@ -399,7 +423,11 @@ export default function Canvas(props: { store: EditorStore }) {
     width: number;
     height: number;
   }) => {
-    if (!gesture?.moved || gesture.mode === "marquee" || gesture.mode === "rotate")
+    if (
+      !gesture?.moved ||
+      gesture.mode === "marquee" ||
+      gesture.mode === "rotate"
+    )
       return box;
     if (gesture.mode === "translate") {
       return { ...box, x: box.x + gesture.dx, y: box.y + gesture.dy };
@@ -410,6 +438,39 @@ export default function Canvas(props: { store: EditorStore }) {
       width: box.width * gesture.scaleX,
       height: box.height * gesture.scaleY,
     };
+  };
+
+  // 全図形の接続ポート（上下左右の丸マーカー）と吸着ハイライトを描画
+  const drawConnectorPorts = (
+    currentZoom: number,
+    excludeIds: Set<string>,
+    snapTarget: { nodeId: string; port: PortSide; x: number; y: number } | null,
+  ) => {
+    if (!overlayGroup) return;
+    const portR = 4.5 / currentZoom;
+
+    for (const [id, box] of boxMap.entries()) {
+      if (excludeIds.has(id)) continue;
+      const node = latestState.scene?.nodes?.find((n: any) => n.id === id);
+      if (!node || node.kind !== "path") continue;
+
+      const ports = getNodePorts(box);
+      for (const side of ["top", "right", "bottom", "left"] as PortSide[]) {
+        const p = ports[side];
+        const isSnapped =
+          snapTarget?.nodeId === id && snapTarget?.port === side;
+
+        const circle = document.createElementNS(SVG_NS, "circle");
+        circle.setAttribute("cx", String(p.x));
+        circle.setAttribute("cy", String(p.y));
+        circle.setAttribute("r", String(isSnapped ? portR * 1.6 : portR));
+        circle.setAttribute(
+          "class",
+          isSnapped ? "connector-port is-snapped" : "connector-port",
+        );
+        overlayGroup.append(circle);
+      }
+    }
   };
 
   // 頂点・ベジェ制御点オーバーレイの描画
@@ -491,7 +552,6 @@ export default function Canvas(props: { store: EditorStore }) {
       if (type === "Z") continue;
 
       if (type === "Q") {
-        // 制御点 (1, 2)
         const ctrl = document.createElementNS(SVG_NS, "circle");
         ctrl.setAttribute("cx", String(cmd[1]));
         ctrl.setAttribute("cy", String(cmd[2]));
@@ -501,7 +561,6 @@ export default function Canvas(props: { store: EditorStore }) {
         ctrl.setAttribute("data-vertex-offset", "1");
         overlayGroup.append(ctrl);
 
-        // 終点 (3, 4)
         const end = document.createElementNS(SVG_NS, "rect");
         end.setAttribute("x", String(cmd[3] - halfAnchor));
         end.setAttribute("y", String(cmd[4] - halfAnchor));
@@ -512,7 +571,6 @@ export default function Canvas(props: { store: EditorStore }) {
         end.setAttribute("data-vertex-offset", "3");
         overlayGroup.append(end);
       } else if (type === "C") {
-        // 制御点1 (1, 2) & 制御点2 (3, 4)
         for (const offset of [1, 3]) {
           const ctrl = document.createElementNS(SVG_NS, "circle");
           ctrl.setAttribute("cx", String(cmd[offset]));
@@ -524,7 +582,6 @@ export default function Canvas(props: { store: EditorStore }) {
           overlayGroup.append(ctrl);
         }
 
-        // 終点 (5, 6)
         const end = document.createElementNS(SVG_NS, "rect");
         end.setAttribute("x", String(cmd[5] - halfAnchor));
         end.setAttribute("y", String(cmd[6] - halfAnchor));
@@ -535,7 +592,6 @@ export default function Canvas(props: { store: EditorStore }) {
         end.setAttribute("data-vertex-offset", "5");
         overlayGroup.append(end);
       } else {
-        // M / L 頂点 (1, 2)
         const pt = document.createElementNS(SVG_NS, "rect");
         pt.setAttribute("x", String(cmd[1] - halfAnchor));
         pt.setAttribute("y", String(cmd[2] - halfAnchor));
@@ -548,9 +604,37 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
   };
-
   const drawSelection = (selectedIds: Set<string>, currentZoom: number) => {
     if (!overlayGroup) return;
+
+    // コネクター新規接続モード中は全図形の接続ポートとプレビュー線を表示
+    const cMode = props.store.connectorMode();
+    if (cMode) {
+      overlayGroup.replaceChildren();
+      const exclude = new Set<string>(Object.keys(props.store.connectors()));
+      drawConnectorPorts(currentZoom, exclude, gesture?.snapPort ?? null);
+
+      if (
+        gesture?.mode === "connect" &&
+        gesture.connStart &&
+        gesture.connEnd
+      ) {
+        const pts = computeConnectorPoints(
+          gesture.connStart,
+          gesture.connEnd,
+          cMode,
+        );
+        const cmds = buildConnectorCommands(pts);
+        const preview = document.createElementNS(SVG_NS, "path");
+        preview.setAttribute(
+          "d",
+          cmds.map((c: any[]) => c.join(" ")).join(" "),
+        );
+        preview.setAttribute("class", "connector-preview-path");
+        overlayGroup.append(preview);
+      }
+      return;
+    }
 
     const vId = editingVertexId();
     if (vId && selectedIds.has(vId) && selectedIds.size === 1) {
@@ -559,6 +643,49 @@ export default function Canvas(props: { store: EditorStore }) {
     }
 
     overlayGroup.replaceChildren();
+
+    // 単一選択がコネクターの場合は、始点・終点の繋ぎ直しハンドルを表示
+    if (selectedIds.size === 1) {
+      const singleId = [...selectedIds][0];
+      const connRec = props.store.connectors()[singleId];
+      if (connRec) {
+        const exclude = new Set<string>([
+          singleId,
+          ...Object.keys(props.store.connectors()),
+        ]);
+        if (gesture?.mode === "reconnect" && gesture.reconnectPreview) {
+          drawConnectorPorts(currentZoom, exclude, gesture.snapPort ?? null);
+          const previewPath = document.createElementNS(SVG_NS, "path");
+          previewPath.setAttribute(
+            "d",
+            gesture.reconnectPreview.map((c: any[]) => c.join(" ")).join(" "),
+          );
+          previewPath.setAttribute("class", "connector-preview-path");
+          overlayGroup.append(previewPath);
+        }
+
+        const r = 5.5 / currentZoom;
+        for (const endKey of ["start", "end"] as const) {
+          const ep =
+            gesture?.mode === "reconnect" &&
+            gesture.reconnectEnd === endKey &&
+            gesture.reconnectEndpoint
+              ? gesture.reconnectEndpoint
+              : connRec[endKey];
+
+          const handle = document.createElementNS(SVG_NS, "circle");
+          handle.setAttribute("cx", String(ep.x));
+          handle.setAttribute("cy", String(ep.y));
+          handle.setAttribute("r", String(r));
+          handle.setAttribute("class", "connector-endpoint-handle");
+          handle.setAttribute("data-conn-id", singleId);
+          handle.setAttribute("data-conn-end", endKey);
+          overlayGroup.append(handle);
+        }
+        return;
+      }
+    }
+
     const bounds = getSelectionBounds(selectedIds);
     if (!bounds) return;
 
@@ -639,7 +766,6 @@ export default function Canvas(props: { store: EditorStore }) {
       rotHandle.setAttribute("data-rotate-handle", "true");
       group.append(rotHandle);
 
-      // 回転ドラッグ中は現在角度のバッジを表示
       if (gesture?.mode === "rotate" && gesture.moved) {
         const label = document.createElementNS(SVG_NS, "text");
         label.setAttribute("x", String(xMid));
@@ -719,7 +845,6 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
   };
-
   // シーンデータ更新時に SVG DOM を再構築
   createEffect(
     () => props.store.doc()?.scene,
@@ -835,13 +960,14 @@ export default function Canvas(props: { store: EditorStore }) {
     },
   );
 
-  // シーン・選択状態・ズーム・頂点編集モードの変更時に選択枠を再描画
+  // シーン・選択状態・ズーム・頂点編集・コネクターモードの変更時にオーバーレイを再描画
   createEffect(
     () => ({
       scene: props.store.doc()?.scene,
       selectedIds: props.store.selectedIds(),
       zoom: props.store.zoom(),
       editingVertexId: editingVertexId(),
+      connectorMode: props.store.connectorMode(),
     }),
     (state) => {
       latestState = state;
@@ -883,9 +1009,16 @@ export default function Canvas(props: { store: EditorStore }) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && editingVertexId()) {
-        e.stopPropagation();
-        setEditingVertexId(null);
+      if (e.key === "Escape") {
+        if (props.store.connectorMode()) {
+          e.stopPropagation();
+          props.store.setConnectorMode(null);
+          return;
+        }
+        if (editingVertexId()) {
+          e.stopPropagation();
+          setEditingVertexId(null);
+        }
       }
     };
 
@@ -986,6 +1119,92 @@ export default function Canvas(props: { store: EditorStore }) {
     if (!pt) return;
 
     const target = e.target as Element;
+
+    // 0-A. 既存コネクターの端点（緑ハンドル）ドラッグによる繋ぎ直し開始
+    const connEndAttr = target.getAttribute("data-conn-end") as
+      | "start"
+      | "end"
+      | null;
+    const connIdAttr = target.getAttribute("data-conn-id");
+    if (connEndAttr && connIdAttr) {
+      const rec = props.store.connectors()[connIdAttr];
+      if (rec) {
+        e.preventDefault();
+        scrollContainer.setPointerCapture(e.pointerId);
+        gesture = {
+          mode: "reconnect",
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [connIdAttr],
+          initialSelected: new Set([connIdAttr]),
+          dx: 0,
+          dy: 0,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          angleDeg: 0,
+          uniform: false,
+          moved: false,
+          reconnectId: connIdAttr,
+          reconnectEnd: connEndAttr,
+          reconnectEndpoint: { ...rec[connEndAttr] },
+        };
+        return;
+      }
+    }
+
+    // 0-B. コネクター新規接続モード中のドラッグ開始
+    const cMode = props.store.connectorMode();
+    if (cMode) {
+      const exclude = new Set<string>(Object.keys(props.store.connectors()));
+      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      const startEp: ConnectorEndpoint = snapped
+        ? {
+            nodeId: snapped.nodeId,
+            port: snapped.port,
+            x: snapped.x,
+            y: snapped.y,
+          }
+        : {
+            nodeId: null,
+            port: "right",
+            x: Number(pt.x.toFixed(2)),
+            y: Number(pt.y.toFixed(2)),
+          };
+
+      e.preventDefault();
+      scrollContainer.setPointerCapture(e.pointerId);
+      gesture = {
+        mode: "connect",
+        pointerId: e.pointerId,
+        start: pt,
+        current: pt,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+        ids: [],
+        initialSelected: new Set(),
+        dx: 0,
+        dy: 0,
+        originX: pt.x,
+        originY: pt.y,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        uniform: false,
+        moved: false,
+        connStart: startEp,
+        connEnd: { ...startEp },
+        snapPort: snapped,
+      };
+      drawSelection(latestState.selectedIds, zoomScale());
+      return;
+    }
 
     // 1. 頂点・制御点ハンドルのドラッグ判定
     const vertexCmdAttr = target.getAttribute("data-vertex-cmd");
@@ -1132,15 +1351,45 @@ export default function Canvas(props: { store: EditorStore }) {
         };
         return;
       }
+
+      // 次の選択セットを同期的に確定（Solid 2.0 のバッチ更新完了前でも即座にドラッグ可能にする）
+      const prefix = props.store.getGroupPrefix(hit);
+      const groupMembers = prefix
+        ? props.store
+            .nodes()
+            .filter((n: any) => n.id.startsWith(prefix))
+            .map((n: any) => n.id)
+        : [hit];
+
+      const nextSelected = new Set<string>(
+        e.shiftKey ? latestState.selectedIds : [],
+      );
+
       if (e.shiftKey) {
+        const allSelected = groupMembers.every((id: string) =>
+          nextSelected.has(id),
+        );
+        if (allSelected) {
+          groupMembers.forEach((id: string) => nextSelected.delete(id));
+        } else {
+          groupMembers.forEach((id: string) => nextSelected.add(id));
+        }
         props.store.selectObject(hit, true);
-      } else if (!props.store.selectedIds().has(hit)) {
+      } else if (!latestState.selectedIds.has(hit)) {
+        groupMembers.forEach((id: string) => nextSelected.add(id));
         props.store.selectObject(hit, false);
+      } else {
+        // すでに選択済みの図形（複数選択含む）を2回目以降にドラッグする場合
+        latestState.selectedIds.forEach((id: string) => nextSelected.add(id));
       }
+
+      latestState.selectedIds = nextSelected;
+
     }
 
     const bounds = getSelectionBounds(latestState.selectedIds);
     if (!bounds) return;
+
 
     let originX = bounds.x;
     let originY = bounds.y;
@@ -1173,7 +1422,6 @@ export default function Canvas(props: { store: EditorStore }) {
       moved: false,
     };
   };
-
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return;
     const pt = pointFromEvent(e);
@@ -1186,6 +1434,76 @@ export default function Canvas(props: { store: EditorStore }) {
 
     gesture.moved = true;
     gesture.current = pt;
+
+    // 新規コネクター接続中のポート吸着＆プレビュー描画
+    if (gesture.mode === "connect" && gesture.connStart) {
+      const exclude = new Set<string>(Object.keys(props.store.connectors()));
+      const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+      gesture.snapPort = snapped;
+      gesture.connEnd = snapped
+        ? {
+            nodeId: snapped.nodeId,
+            port: snapped.port,
+            x: snapped.x,
+            y: snapped.y,
+          }
+        : {
+            nodeId: null,
+            port: "left",
+            x: Number(pt.x.toFixed(2)),
+            y: Number(pt.y.toFixed(2)),
+          };
+      drawSelection(latestState.selectedIds, zoomScale());
+      return;
+    }
+
+    // 既存コネクターの端点繋ぎ直しプレビュー描画
+    if (
+      gesture.mode === "reconnect" &&
+      gesture.reconnectId &&
+      gesture.reconnectEnd
+    ) {
+      const rec = props.store.connectors()[gesture.reconnectId];
+      if (rec) {
+        const exclude = new Set<string>([
+          gesture.reconnectId,
+          ...Object.keys(props.store.connectors()),
+        ]);
+        const snapped = findNearestPort(pt, boxMap, exclude, 24 / zoomScale());
+        gesture.snapPort = snapped;
+
+        const nextEp: ConnectorEndpoint = snapped
+          ? {
+              nodeId: snapped.nodeId,
+              port: snapped.port,
+              x: snapped.x,
+              y: snapped.y,
+            }
+          : {
+              nodeId: null,
+              port: rec[gesture.reconnectEnd].port,
+              x: Number(pt.x.toFixed(2)),
+              y: Number(pt.y.toFixed(2)),
+            };
+        gesture.reconnectEndpoint = nextEp;
+
+        const nextStart =
+          gesture.reconnectEnd === "start" ? nextEp : rec.start;
+        const nextEnd = gesture.reconnectEnd === "end" ? nextEp : rec.end;
+        const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+        const cmds = buildConnectorCommands(pts);
+        gesture.reconnectPreview = cmds;
+
+        elementMap
+          .get(gesture.reconnectId)
+          ?.setAttribute(
+            "d",
+            cmds.map((c: any[]) => c.join(" ")).join(" "),
+          );
+        drawSelection(latestState.selectedIds, zoomScale());
+      }
+      return;
+    }
 
     if (gesture.mode === "marquee") {
       drawMarquee();
@@ -1333,6 +1651,34 @@ export default function Canvas(props: { store: EditorStore }) {
       scrollContainer.releasePointerCapture(e.pointerId);
     }
     gesture = null;
+
+    if (completed.mode === "connect") {
+      const cMode = props.store.connectorMode();
+      if (cMode && completed.moved && completed.connStart && completed.connEnd) {
+        props.store.addConnector(cMode, completed.connStart, completed.connEnd);
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale());
+      }
+      return;
+    }
+
+    if (completed.mode === "reconnect") {
+      if (
+        completed.moved &&
+        completed.reconnectId &&
+        completed.reconnectEnd &&
+        completed.reconnectEndpoint
+      ) {
+        props.store.updateConnectorEndpoint(
+          completed.reconnectId,
+          completed.reconnectEnd,
+          completed.reconnectEndpoint,
+        );
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale());
+      }
+      return;
+    }
 
     if (completed.mode === "marquee") {
       if (!completed.moved) {
@@ -2777,7 +3123,66 @@ export default function Toolbar(props: { store: EditorStore }) {
               </button>
             ))}
           </div>
+
         </div>
+
+	          {/* 既存の図形・テキスト追加ボタングループ（</div> の直後に以下を追記） */}
+          <span class="toolbar-divider" />
+          <div class="shape-icon-group" role="group" aria-label="コネクター接続">
+            <button
+              type="button"
+              class={`button button-outline shape-icon-button${
+                props.store.connectorMode() === "straight" ? " is-active" : ""
+              }`}
+              title="直線コネクター接続（図形の接続点間をドラッグ）"
+              aria-pressed={props.store.connectorMode() === "straight"}
+              disabled={props.store.busy() || !props.store.doc()}
+              onClick={() =>
+                props.store.setConnectorMode((prev) =>
+                  prev === "straight" ? null : "straight",
+                )
+              }
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14">
+                <circle cx="3" cy="13" r="1.8" fill="currentColor" />
+                <path
+                  d="M4.2 11.8L12.5 3.5M9 3.5h3.5V7"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class={`button button-outline shape-icon-button${
+                props.store.connectorMode() === "elbow" ? " is-active" : ""
+              }`}
+              title="カギ線コネクター接続（直角折れ線で図形を接続）"
+              aria-pressed={props.store.connectorMode() === "elbow"}
+              disabled={props.store.busy() || !props.store.doc()}
+              onClick={() =>
+                props.store.setConnectorMode((prev) =>
+                  prev === "elbow" ? null : "elbow",
+                )
+              }
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14">
+                <circle cx="2.8" cy="4.5" r="1.8" fill="currentColor" />
+                <path
+                  d="M4.5 4.5H8v7h5.2M10.5 9l3 2.5-3 2.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  fill="none"
+                />
+              </svg>
+            </button>
+          </div>
 
 
 
@@ -7782,6 +8187,17 @@ import {
 // 1. ファイル先頭付近にインポートを追加
 import { inlineSvgStyles } from "../core/inlineSvgStyles";
 
+import {
+  type ConnectorRecord,
+  type ConnectorStyle,
+  type ConnectorEndpoint,
+  getNodePorts,
+  computeConnectorPoints,
+  buildConnectorCommands,
+  computePathBox,
+} from "../core/connectorRouting";
+
+
 //import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
 import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
@@ -7858,6 +8274,7 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
+const CONNECTOR_STORAGE_KEY = "svg-pptx-editor-connectors-v1";
 
 export type AddShapeKind =
   | "text"
@@ -7906,6 +8323,14 @@ export function createEditorStore() {
 
 // createEditorStore() のシグナル定義付近に追加
 const [clipboard, setClipboard] = createSignal<any[]>([]);
+
+  const [connectors, setConnectors] = createSignal<
+    Record<string, ConnectorRecord>
+  >({});
+  const [connectorMode, setConnectorMode] = createSignal<ConnectorStyle | null>(
+    null,
+  );
+
 
   // 選択中オブジェクトをクリップボードへコピー
   const copySelected = () => {
@@ -8152,49 +8577,52 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
 
 
   const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
-    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
+    const validIds = new Set<string>(nextDoc.scene.nodes.map((n: any) => n.id));
     setSelectedIds(
       (prev) => new Set([...prev].filter((id) => validIds.has(id))),
     );
-    // 先にステートを更新して Canvas へ即時反映する
+
+    // 削除されたコネクターや接続先が消えたコネクター情報を整理
+    setConnectors((prev) => {
+      const next: Record<string, ConnectorRecord> = {};
+      for (const [cid, rec] of Object.entries(prev)) {
+        if (!validIds.has(cid)) continue;
+        next[cid] = {
+          ...rec,
+          start:
+            rec.start.nodeId && !validIds.has(rec.start.nodeId)
+              ? { ...rec.start, nodeId: null }
+              : rec.start,
+          end:
+            rec.end.nodeId && !validIds.has(rec.end.nodeId)
+              ? { ...rec.end, nodeId: null }
+              : rec.end,
+        };
+      }
+      return next;
+    });
+
     setDoc(nextDoc);
     setDocName(nextName);
     setSvgPreview(nextDoc.sourceSvg);
 
-    // localStorage への保存は描画フレームをブロックしないよう非同期で逃がす
     window.setTimeout(() => {
       try {
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({ name: nextName, document: nextDoc }),
         );
+        localStorage.setItem(
+          CONNECTOR_STORAGE_KEY,
+          JSON.stringify(connectors()),
+        );
       } catch {
-        // 容量超過時はセッション内メモリのみで継続
+        // ignore
       }
     }, 0);
   };
 
-/*
-  const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
-    const exported = await exportEditorDocument(nextDoc, conversionOptions());
-    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
-    setSelectedIds(
-      (prev) => new Set([...prev].filter((id) => validIds.has(id))),
-    );
-    setDoc(nextDoc);
-    setDocName(nextName);
-    setSvgPreview(exported.normalizedSvg);
 
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ name: nextName, document: nextDoc }),
-      );
-    } catch {
-      // 容量超過時はセッション内メモリのみで継続
-    }
-  };
-*/
   // 初期化（保存済みセッションがあれば復元）
   const initialize = async () => {
     setBusy(true);
@@ -8203,6 +8631,14 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
       const savedRaw = localStorage.getItem(STORAGE_KEY);
       if (savedRaw) {
         const saved = JSON.parse(savedRaw);
+
+try {
+  const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY);
+  if (savedConn) setConnectors(JSON.parse(savedConn));
+} catch {
+  // ignore
+}
+
         const restored = await validateEditorDocument(
           saved.document,
           conversionOptions(),
@@ -8230,6 +8666,10 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     setBusy(true);
     try {
       localStorage.removeItem(STORAGE_KEY);
+localStorage.removeItem(CONNECTOR_STORAGE_KEY);
+setConnectors({});
+setConnectorMode(null);
+
       setSelectedIds(new Set<string>());
       setActiveExample(null);
       setZoom("fit");
@@ -8248,16 +8688,100 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     }
   };
   // 編集トランザクション実行
+  // 編集トランザクション実行（接続中コネクターの自動追従付き）
   const edit = async (operations: any[], successMessage?: string) => {
     const current = doc();
     if (!current || busy()) return false;
     setBusy(true);
     try {
-      const next = await applyEditorEdits(
+      let next = await applyEditorEdits(
         current,
         { baseRevision: current.revision, actor: "human", operations },
         conversionOptions(),
       );
+
+      // 移動・リサイズ・回転・頂点変更があった場合、接続中コネクターを自動追従させる
+      const hasGeomOp = operations.some((op) =>
+        ["translate", "scale", "scaleXY", "rotate", "setCommands"].includes(
+          op.type,
+        ),
+      );
+      const connMap = connectors();
+      const connEntries = Object.values(connMap);
+
+      if (hasGeomOp && connEntries.length > 0) {
+        const nodeMap = new Map<string, any>(
+          next.scene.nodes.map((n: any) => [n.id, n]),
+        );
+        const followOps: any[] = [];
+        const updatedConns: Record<string, ConnectorRecord> = { ...connMap };
+
+        for (const rec of connEntries) {
+          const connNode = nodeMap.get(rec.id);
+          if (!connNode || connNode.kind !== "path") continue;
+
+          let nextStart = { ...rec.start };
+          let nextEnd = { ...rec.end };
+          let changed = false;
+
+          if (rec.start.nodeId) {
+            const target = nodeMap.get(rec.start.nodeId);
+            if (target && target.kind === "path") {
+              const p = getNodePorts(computePathBox(target.commands))[
+                rec.start.port
+              ];
+              if (
+                Math.abs(p.x - nextStart.x) > 0.05 ||
+                Math.abs(p.y - nextStart.y) > 0.05
+              ) {
+                nextStart = { ...nextStart, x: p.x, y: p.y };
+                changed = true;
+              }
+            }
+          }
+
+          if (rec.end.nodeId) {
+            const target = nodeMap.get(rec.end.nodeId);
+            if (target && target.kind === "path") {
+              const p = getNodePorts(computePathBox(target.commands))[
+                rec.end.port
+              ];
+              if (
+                Math.abs(p.x - nextEnd.x) > 0.05 ||
+                Math.abs(p.y - nextEnd.y) > 0.05
+              ) {
+                nextEnd = { ...nextEnd, x: p.x, y: p.y };
+                changed = true;
+              }
+            }
+          }
+
+          if (changed) {
+            const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+            const cmds = buildConnectorCommands(pts);
+            followOps.push({
+              type: "setCommands",
+              id: rec.id,
+              commands: cmds,
+            });
+            updatedConns[rec.id] = {
+              ...rec,
+              start: nextStart,
+              end: nextEnd,
+            };
+          }
+        }
+
+        if (followOps.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            { baseRevision: next.revision, actor: "human", operations: followOps },
+            conversionOptions(),
+          );
+          setConnectors(updatedConns);
+        }
+      }
+
       await syncExportAndSave(next);
       if (successMessage) notify(successMessage);
       return true;
@@ -8268,6 +8792,7 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
       setBusy(false);
     }
   };
+
 
   const undo = async () => {
     const current = doc();
@@ -8633,6 +9158,10 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     setBusy(true);
     try {
       localStorage.removeItem(STORAGE_KEY);
+localStorage.removeItem(CONNECTOR_STORAGE_KEY);
+setConnectors({});
+setConnectorMode(null);
+
       setSelectedIds(new Set<string>());
       setActiveExample(null);
       setZoom("fit");
@@ -8950,6 +9479,85 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     }
   };
 
+  // 新規コネクターを作成して接続情報を登録
+  const addConnector = async (
+    style: ConnectorStyle,
+    start: ConnectorEndpoint,
+    end: ConnectorEndpoint,
+  ) => {
+    const current = doc();
+    if (!current || busy()) return;
+    setBusy(true);
+    try {
+      const uid = `conn-${Date.now().toString(36)}`;
+      const pts = computeConnectorPoints(start, end, style);
+      const cmds = buildConnectorCommands(pts);
+      const dStr = cmds.map((c) => c.join(" ")).join(" ");
+
+      const svgFrag = `<path id="${uid}" d="${dStr}" fill="none" stroke="#2563EB" stroke-opacity="1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${svgFrag}\n</svg>\n`,
+      );
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      setConnectors((prev) => ({
+        ...prev,
+        [uid]: { id: uid, style, start, end },
+      }));
+      await syncExportAndSave(next);
+      setSelectedIds(new Set([uid]));
+      setConnectorMode(null);
+      notify("コネクターを接続しました");
+    } catch (e: any) {
+      notify(e.message || "コネクターの作成に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 既存コネクターの始点・終点を更新（繋ぎ直し）
+  const updateConnectorEndpoint = async (
+    connectorId: string,
+    endType: "start" | "end",
+    endpoint: ConnectorEndpoint,
+  ) => {
+    const rec = connectors()[connectorId];
+    if (!rec) return;
+
+    const nextStart = endType === "start" ? endpoint : rec.start;
+    const nextEnd = endType === "end" ? endpoint : rec.end;
+    const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+    const cmds = buildConnectorCommands(pts);
+
+    setConnectors((prev) => ({
+      ...prev,
+      [connectorId]: {
+        ...rec,
+        start: nextStart,
+        end: nextEnd,
+      },
+    }));
+
+    await edit([
+      {
+        type: "setCommands",
+        id: connectorId,
+        commands: cmds,
+      },
+    ]);
+  };
+
 
   return {
     doc,
@@ -8987,6 +9595,7 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     getGroupPrefix,
     groupSelected,
     ungroupSelected,
+connectors, connectorMode, setConnectorMode, addConnector, updateConnectorEndpoint,
     addFontFile,
     exportArtifact,
     selectObject,
@@ -10499,6 +11108,52 @@ summary.button-outline:hover {
   vector-effect: non-scaling-stroke;
   cursor: move;
   pointer-events: all;
+}
+
+
+/* ツールバーのアクティブボタン状態（コネクターモード選択中） */
+.shape-icon-button.is-active,
+.shape-icon-button[aria-pressed="true"] {
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Visio ライクな接続ポート・端点ハンドル・プレビュー線 */
+.connector-port {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.connector-port.is-snapped {
+  fill: #2563eb;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.connector-endpoint-handle {
+  fill: #10b981;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+  pointer-events: all;
+}
+
+.connector-endpoint-handle:hover {
+  fill: #059669;
+}
+
+.connector-preview-path {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 
