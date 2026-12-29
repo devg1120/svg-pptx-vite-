@@ -793,8 +793,28 @@ setNodePortCounts({});
     if (!file || busy()) return;
     setBusy(true);
     try {
+
       const rawText = await file.text();
       const isProject = /\.json$/i.test(file.name);
+
+      let parsedJson: any = null;
+      let restoredConnectors: Record<string, ConnectorRecord> = {};
+      let restoredPortCounts: Record<string, number> = {};
+      let restoredLineJump: boolean | undefined = undefined;
+
+      if (isProject) {
+        parsedJson = JSON.parse(rawText);
+        if (parsedJson && typeof parsedJson === "object" && parsedJson.studioMeta) {
+          restoredConnectors = parsedJson.studioMeta.connectors ?? {};
+          restoredPortCounts = parsedJson.studioMeta.nodePortCounts ?? {};
+          if (typeof parsedJson.studioMeta.lineJump === "boolean") {
+            restoredLineJump = parsedJson.studioMeta.lineJump;
+          }
+          // コアの validateEditorDocument に渡す前に studioMeta を分離
+          const { studioMeta: _ignored, ...coreDoc } = parsedJson;
+          parsedJson = coreDoc;
+        }
+      }
 
       const text = isProject
         ? rawText
@@ -803,7 +823,7 @@ setNodePortCounts({});
           );
 
       const candidate = isProject
-        ? await validateEditorDocument(JSON.parse(text), conversionOptions())
+        ? await validateEditorDocument(parsedJson, conversionOptions())
         : await createEditorDocument(text, conversionOptions());
 
       const current = doc();
@@ -815,6 +835,21 @@ setNodePortCounts({});
             conversionOptions(),
           )
         : candidate;
+
+      // コネクター接続情報・接続ポイント数・飛び越し設定を復元（SVG単体インポート時はクリア）
+      setConnectors(isProject ? restoredConnectors : {});
+      setNodePortCounts(isProject ? restoredPortCounts : {});
+      if (isProject && restoredLineJump !== undefined) {
+        setLineJump(restoredLineJump);
+      }
+      try {
+        localStorage.setItem(
+          PORT_COUNTS_STORAGE_KEY,
+          JSON.stringify(isProject ? restoredPortCounts : {}),
+        );
+      } catch {
+        // ignore
+      }
 
       await syncExportAndSave(next, file.name);
       setActiveExample(null);
@@ -954,18 +989,34 @@ setNodePortCounts({});
           "updated.svg",
         );
       } else if (type === "json") {
+        const payload = {
+          ...current,
+          studioMeta: {
+            connectors: connectors(),
+            nodePortCounts: nodePortCounts(),
+            lineJump: lineJump(),
+          },
+        };
         downloadFile(
-          new Blob([JSON.stringify(current, null, 2)], {
+          new Blob([JSON.stringify(payload, null, 2)], {
             type: "application/json",
           }),
           "project.json",
         );
       } else if (type === "zip") {
         const zip = new JSZip();
+        const payload = {
+          ...current,
+          studioMeta: {
+            connectors: connectors(),
+            nodePortCounts: nodePortCounts(),
+            lineJump: lineJump(),
+          },
+        };
         zip.file("source.svg", current.sourceSvg);
         zip.file("updated.svg", result.normalizedSvg);
         zip.file("editable.pptx", result.pptx);
-        zip.file("project.json", JSON.stringify(current, null, 2));
+        zip.file("project.json", JSON.stringify(payload, null, 2));
         zip.file("report.json", JSON.stringify(result.manifest, null, 2));
         const blob = await zip.generateAsync({
           type: "blob",
@@ -973,6 +1024,7 @@ setNodePortCounts({});
         });
         downloadFile(blob, "edited-slide.zip");
       }
+
       notify("ダウンロードを開始しました");
     } catch (e: any) {
       notify(e.message || "エクスポートに失敗しました", true);
