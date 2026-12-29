@@ -15,6 +15,17 @@ import {
 // 1. ファイル先頭付近にインポートを追加
 import { inlineSvgStyles } from "../core/inlineSvgStyles";
 
+import {
+  type ConnectorRecord,
+  type ConnectorStyle,
+  type ConnectorEndpoint,
+  getNodePorts,
+  computeConnectorPoints,
+  buildConnectorCommands,
+  computePathBox,
+} from "../core/connectorRouting";
+
+
 //import nanumGothicUrl from "../../examples/fonts/NanumGothic-Regular.ttf?url";
 import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
 import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
@@ -91,6 +102,7 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 
 const STORAGE_KEY = "svg-pptx-editor-session-v1";
 const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
+const CONNECTOR_STORAGE_KEY = "svg-pptx-editor-connectors-v1";
 
 export type AddShapeKind =
   | "text"
@@ -139,6 +151,14 @@ export function createEditorStore() {
 
 // createEditorStore() のシグナル定義付近に追加
 const [clipboard, setClipboard] = createSignal<any[]>([]);
+
+  const [connectors, setConnectors] = createSignal<
+    Record<string, ConnectorRecord>
+  >({});
+  const [connectorMode, setConnectorMode] = createSignal<ConnectorStyle | null>(
+    null,
+  );
+
 
   // 選択中オブジェクトをクリップボードへコピー
   const copySelected = () => {
@@ -385,49 +405,52 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
 
 
   const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
-    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
+    const validIds = new Set<string>(nextDoc.scene.nodes.map((n: any) => n.id));
     setSelectedIds(
       (prev) => new Set([...prev].filter((id) => validIds.has(id))),
     );
-    // 先にステートを更新して Canvas へ即時反映する
+
+    // 削除されたコネクターや接続先が消えたコネクター情報を整理
+    setConnectors((prev) => {
+      const next: Record<string, ConnectorRecord> = {};
+      for (const [cid, rec] of Object.entries(prev)) {
+        if (!validIds.has(cid)) continue;
+        next[cid] = {
+          ...rec,
+          start:
+            rec.start.nodeId && !validIds.has(rec.start.nodeId)
+              ? { ...rec.start, nodeId: null }
+              : rec.start,
+          end:
+            rec.end.nodeId && !validIds.has(rec.end.nodeId)
+              ? { ...rec.end, nodeId: null }
+              : rec.end,
+        };
+      }
+      return next;
+    });
+
     setDoc(nextDoc);
     setDocName(nextName);
     setSvgPreview(nextDoc.sourceSvg);
 
-    // localStorage への保存は描画フレームをブロックしないよう非同期で逃がす
     window.setTimeout(() => {
       try {
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({ name: nextName, document: nextDoc }),
         );
+        localStorage.setItem(
+          CONNECTOR_STORAGE_KEY,
+          JSON.stringify(connectors()),
+        );
       } catch {
-        // 容量超過時はセッション内メモリのみで継続
+        // ignore
       }
     }, 0);
   };
 
-/*
-  const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
-    const exported = await exportEditorDocument(nextDoc, conversionOptions());
-    const validIds = new Set(nextDoc.scene.nodes.map((n: any) => n.id));
-    setSelectedIds(
-      (prev) => new Set([...prev].filter((id) => validIds.has(id))),
-    );
-    setDoc(nextDoc);
-    setDocName(nextName);
-    setSvgPreview(exported.normalizedSvg);
 
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ name: nextName, document: nextDoc }),
-      );
-    } catch {
-      // 容量超過時はセッション内メモリのみで継続
-    }
-  };
-*/
   // 初期化（保存済みセッションがあれば復元）
   const initialize = async () => {
     setBusy(true);
@@ -436,6 +459,14 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
       const savedRaw = localStorage.getItem(STORAGE_KEY);
       if (savedRaw) {
         const saved = JSON.parse(savedRaw);
+
+try {
+  const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY);
+  if (savedConn) setConnectors(JSON.parse(savedConn));
+} catch {
+  // ignore
+}
+
         const restored = await validateEditorDocument(
           saved.document,
           conversionOptions(),
@@ -463,6 +494,10 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     setBusy(true);
     try {
       localStorage.removeItem(STORAGE_KEY);
+localStorage.removeItem(CONNECTOR_STORAGE_KEY);
+setConnectors({});
+setConnectorMode(null);
+
       setSelectedIds(new Set<string>());
       setActiveExample(null);
       setZoom("fit");
@@ -481,16 +516,100 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     }
   };
   // 編集トランザクション実行
+  // 編集トランザクション実行（接続中コネクターの自動追従付き）
   const edit = async (operations: any[], successMessage?: string) => {
     const current = doc();
     if (!current || busy()) return false;
     setBusy(true);
     try {
-      const next = await applyEditorEdits(
+      let next = await applyEditorEdits(
         current,
         { baseRevision: current.revision, actor: "human", operations },
         conversionOptions(),
       );
+
+      // 移動・リサイズ・回転・頂点変更があった場合、接続中コネクターを自動追従させる
+      const hasGeomOp = operations.some((op) =>
+        ["translate", "scale", "scaleXY", "rotate", "setCommands"].includes(
+          op.type,
+        ),
+      );
+      const connMap = connectors();
+      const connEntries = Object.values(connMap);
+
+      if (hasGeomOp && connEntries.length > 0) {
+        const nodeMap = new Map<string, any>(
+          next.scene.nodes.map((n: any) => [n.id, n]),
+        );
+        const followOps: any[] = [];
+        const updatedConns: Record<string, ConnectorRecord> = { ...connMap };
+
+        for (const rec of connEntries) {
+          const connNode = nodeMap.get(rec.id);
+          if (!connNode || connNode.kind !== "path") continue;
+
+          let nextStart = { ...rec.start };
+          let nextEnd = { ...rec.end };
+          let changed = false;
+
+          if (rec.start.nodeId) {
+            const target = nodeMap.get(rec.start.nodeId);
+            if (target && target.kind === "path") {
+              const p = getNodePorts(computePathBox(target.commands))[
+                rec.start.port
+              ];
+              if (
+                Math.abs(p.x - nextStart.x) > 0.05 ||
+                Math.abs(p.y - nextStart.y) > 0.05
+              ) {
+                nextStart = { ...nextStart, x: p.x, y: p.y };
+                changed = true;
+              }
+            }
+          }
+
+          if (rec.end.nodeId) {
+            const target = nodeMap.get(rec.end.nodeId);
+            if (target && target.kind === "path") {
+              const p = getNodePorts(computePathBox(target.commands))[
+                rec.end.port
+              ];
+              if (
+                Math.abs(p.x - nextEnd.x) > 0.05 ||
+                Math.abs(p.y - nextEnd.y) > 0.05
+              ) {
+                nextEnd = { ...nextEnd, x: p.x, y: p.y };
+                changed = true;
+              }
+            }
+          }
+
+          if (changed) {
+            const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+            const cmds = buildConnectorCommands(pts);
+            followOps.push({
+              type: "setCommands",
+              id: rec.id,
+              commands: cmds,
+            });
+            updatedConns[rec.id] = {
+              ...rec,
+              start: nextStart,
+              end: nextEnd,
+            };
+          }
+        }
+
+        if (followOps.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            { baseRevision: next.revision, actor: "human", operations: followOps },
+            conversionOptions(),
+          );
+          setConnectors(updatedConns);
+        }
+      }
+
       await syncExportAndSave(next);
       if (successMessage) notify(successMessage);
       return true;
@@ -501,6 +620,7 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
       setBusy(false);
     }
   };
+
 
   const undo = async () => {
     const current = doc();
@@ -866,6 +986,10 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     setBusy(true);
     try {
       localStorage.removeItem(STORAGE_KEY);
+localStorage.removeItem(CONNECTOR_STORAGE_KEY);
+setConnectors({});
+setConnectorMode(null);
+
       setSelectedIds(new Set<string>());
       setActiveExample(null);
       setZoom("fit");
@@ -1183,6 +1307,85 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     }
   };
 
+  // 新規コネクターを作成して接続情報を登録
+  const addConnector = async (
+    style: ConnectorStyle,
+    start: ConnectorEndpoint,
+    end: ConnectorEndpoint,
+  ) => {
+    const current = doc();
+    if (!current || busy()) return;
+    setBusy(true);
+    try {
+      const uid = `conn-${Date.now().toString(36)}`;
+      const pts = computeConnectorPoints(start, end, style);
+      const cmds = buildConnectorCommands(pts);
+      const dStr = cmds.map((c) => c.join(" ")).join(" ");
+
+      const svgFrag = `<path id="${uid}" d="${dStr}" fill="none" stroke="#2563EB" stroke-opacity="1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${svgFrag}\n</svg>\n`,
+      );
+
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      );
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      );
+
+      setConnectors((prev) => ({
+        ...prev,
+        [uid]: { id: uid, style, start, end },
+      }));
+      await syncExportAndSave(next);
+      setSelectedIds(new Set([uid]));
+      setConnectorMode(null);
+      notify("コネクターを接続しました");
+    } catch (e: any) {
+      notify(e.message || "コネクターの作成に失敗しました", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 既存コネクターの始点・終点を更新（繋ぎ直し）
+  const updateConnectorEndpoint = async (
+    connectorId: string,
+    endType: "start" | "end",
+    endpoint: ConnectorEndpoint,
+  ) => {
+    const rec = connectors()[connectorId];
+    if (!rec) return;
+
+    const nextStart = endType === "start" ? endpoint : rec.start;
+    const nextEnd = endType === "end" ? endpoint : rec.end;
+    const pts = computeConnectorPoints(nextStart, nextEnd, rec.style);
+    const cmds = buildConnectorCommands(pts);
+
+    setConnectors((prev) => ({
+      ...prev,
+      [connectorId]: {
+        ...rec,
+        start: nextStart,
+        end: nextEnd,
+      },
+    }));
+
+    await edit([
+      {
+        type: "setCommands",
+        id: connectorId,
+        commands: cmds,
+      },
+    ]);
+  };
+
 
   return {
     doc,
@@ -1220,6 +1423,7 @@ const [clipboard, setClipboard] = createSignal<any[]>([]);
     getGroupPrefix,
     groupSelected,
     ungroupSelected,
+connectors, connectorMode, setConnectorMode, addConnector, updateConnectorEndpoint,
     addFontFile,
     exportArtifact,
     selectObject,
