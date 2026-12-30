@@ -353,7 +353,8 @@ export default function Canvas(props: { store: EditorStore }) {
 
     if (cMode) {
       overlayGroup.replaceChildren();
-      const exclude = new Set<string>(Object.keys(props.store.connectors()));
+      //const exclude = new Set<string>(Object.keys(props.store.connectors()));
+      const exclude = new Set<string>(Object.keys(latestState.connectors));
       drawConnectorPorts(currentZoom, exclude, gesture?.snapPort ?? null);
 
       if (gesture?.mode === "connect" && gesture.connStart && gesture.connEnd) {
@@ -390,12 +391,20 @@ export default function Canvas(props: { store: EditorStore }) {
     // 単一選択がコネクターの場合は、始点・終点の繋ぎ直しハンドルを表示
     if (selectedIds.size === 1) {
       const singleId = [...selectedIds][0];
-      const connRec = props.store.connectors()[singleId];
+      //const connRec = props.store.connectors()[singleId];
+      const connRec = latestState.connectors[singleId];
+
       if (connRec) {
+        //const exclude = new Set<string>([
+        //  singleId,
+        //  ...Object.keys(props.store.connectors()),
+        //]);
+
         const exclude = new Set<string>([
           singleId,
-          ...Object.keys(props.store.connectors()),
+         ...Object.keys(latestState.connectors),
         ]);
+
         if (gesture?.mode === "reconnect" && gesture.reconnectPreview) {
           drawConnectorPorts(currentZoom, exclude, gesture.snapPort ?? null);
           const previewPath = document.createElementNS(SVG_NS, "path");
@@ -708,6 +717,7 @@ export default function Canvas(props: { store: EditorStore }) {
       editingVertexId: editingVertexId(),
       connectorMode: props.store.connectorMode(),
       nodePortCounts: props.store.nodePortCounts(),
+      connectors: props.store.connectors(),
     }),
     (state) => {
       latestState = state;
@@ -721,6 +731,7 @@ export default function Canvas(props: { store: EditorStore }) {
       resizeCanvas(state.scene, state.zoom, state.selectedIds);
     },
   );
+
 
 
   onSettled(() => {
