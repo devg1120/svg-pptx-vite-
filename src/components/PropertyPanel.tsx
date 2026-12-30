@@ -2,7 +2,6 @@ import { Show, For, createMemo } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
 import type { ArrowHeadStyle } from '../core/connectorRouting'
 
-
 type DashPreset = 'solid' | 'dash' | 'dot' | 'dash-dot'
 
 function detectDashPreset(dash?: number[]): DashPreset {
@@ -82,16 +81,12 @@ export default function PropertyPanel(props: { store: EditorStore }) {
   )
   const repConnector = createMemo(() => selectedConnectors()[0] ?? null)
   const singleConnector = createMemo(() =>
-    selectedConnectors().length === 1 && selected().length === 1
-      ? selectedConnectors()[0]
-      : null,
+    selectedConnectors().length === 1 && selected().length === 1 ? selectedConnectors()[0] : null,
   )
   const singleConnectorLabelText = createMemo(() => {
     const conn = singleConnector()
     if (!conn?.labelId) return ''
-    const labelNode = props.store
-      .nodes()
-      .find((n: any) => n.id === conn.labelId)
+    const labelNode = props.store.nodes().find((n: any) => n.id === conn.labelId)
     return labelNode?.kind === 'text' ? labelNode.text : ''
   })
 
@@ -578,19 +573,13 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     placeholder="例: Yes / No / 承認"
                     value={singleConnectorLabelText()}
                     onChange={e => {
-                      props.store.setConnectorLabel(
-                        singleConnector()!.id,
-                        e.currentTarget.value,
-                      )
+                      props.store.setConnectorLabel(singleConnector()!.id, e.currentTarget.value)
                     }}
                     onKeyDown={e => {
                       if (e.isComposing) return
                       if (e.key === 'Enter') {
                         e.preventDefault()
-                        props.store.setConnectorLabel(
-                          singleConnector()!.id,
-                          e.currentTarget.value,
-                        )
+                        props.store.setConnectorLabel(singleConnector()!.id, e.currentTarget.value)
                       }
                     }}
                   />
@@ -606,18 +595,14 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     <input
                       type="checkbox"
                       checked={Boolean(singleConnector()!.manualRoute)}
-                      onChange={() =>
-                        props.store.toggleConnectorManualRoute(singleConnector()!.id)
-                      }
+                      onChange={() => props.store.toggleConnectorManualRoute(singleConnector()!.id)}
                     />
                     <span>{singleConnector()!.manualRoute ? 'ON' : 'OFF (自動)'}</span>
                   </label>
                 </div>
               </Show>
-
             </section>
           </Show>
-
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>

@@ -14,8 +14,6 @@ import {
 
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
-
-
 import {
   type ConnectorRecord,
   type ConnectorStyle,
@@ -30,7 +28,6 @@ import {
   extractSegments,
   getRouteMidpoint,
 } from '../core/connectorRouting'
-
 
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
@@ -457,7 +454,7 @@ export function createEditorStore() {
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-/*
+      /*
       const pts = computeConnectorPoints(
         nextStart,
         nextEnd,
@@ -538,22 +535,15 @@ export function createEditorStore() {
       if (!rec) continue
       nextConnMap[cid] = {
         ...rec,
-        ...(changes.startArrow !== undefined
-          ? { startArrow: changes.startArrow }
-          : {}),
-        ...(changes.endArrow !== undefined
-          ? { endArrow: changes.endArrow }
-          : {}),
+        ...(changes.startArrow !== undefined ? { startArrow: changes.startArrow } : {}),
+        ...(changes.endArrow !== undefined ? { endArrow: changes.endArrow } : {}),
       }
       changed = true
     }
 
     if (!changed) return
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(ops, 'コネクターの端点形状を変更しました')
@@ -579,10 +569,7 @@ export function createEditorStore() {
       }
       setConnectors(nextConnMap)
       if (existingLabel) {
-        await edit(
-          [{ type: 'delete', ids: [existingLabel.id] }],
-          'コネクターラベルを削除しました',
-        )
+        await edit([{ type: 'delete', ids: [existingLabel.id] }], 'コネクターラベルを削除しました')
       }
       return
     }
@@ -607,9 +594,7 @@ export function createEditorStore() {
     // 3. 新規ラベル <text> をコネクター中央座標に生成
     setBusy(true)
     try {
-      const nodeMap = new Map<string, any>(
-        current.scene.nodes.map((n: any) => [n.id, n]),
-      )
+      const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
       const startBox =
         rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
@@ -619,13 +604,7 @@ export function createEditorStore() {
           ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
           : null
 
-      const pts = computeConnectorPoints(
-        rec.start,
-        rec.end,
-        rec.style,
-        startBox,
-        endBox,
-      )
+      const pts = computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
       const mid = getRouteMidpoint(pts)
       const labelId = `conn-label-${Date.now().toString(36)}`
       const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
@@ -637,14 +616,8 @@ export function createEditorStore() {
 
       const labelSvg = `<text id="${labelId}" x="${mid.x}" y="${Number((mid.y - 8).toFixed(2))}" font-family="${fontFamily}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
 
-      const updatedSvg = current.sourceSvg.replace(
-        /<\/svg>\s*$/i,
-        `${labelSvg}\n</svg>\n`,
-      )
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      )
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${labelSvg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       const next = await replaceEditorDocument(
         current,
         candidate,
@@ -673,9 +646,7 @@ export function createEditorStore() {
     if (!current || !rec || rec.style !== 'elbow' || busy()) return
 
     const nextManual = !rec.manualRoute
-    const nodeMap = new Map<string, any>(
-      current.scene.nodes.map((n: any) => [n.id, n]),
-    )
+    const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
     const startBox =
       rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
         ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
@@ -699,34 +670,22 @@ export function createEditorStore() {
       },
     }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(
         ops,
-        nextManual
-          ? '中継点の手動調整を ON にしました'
-          : 'オートルーティングに戻しました',
+        nextManual ? '中継点の手動調整を ON にしました' : 'オートルーティングに戻しました',
       )
     } else {
-      notify(
-        nextManual
-          ? '中継点の手動調整を ON にしました'
-          : 'オートルーティングに戻しました',
-      )
+      notify(nextManual ? '中継点の手動調整を ON にしました' : 'オートルーティングに戻しました')
     }
     // コネクターの選択状態を確実に維持（オレンジ色のひし形ハンドルを即時表示）
     setSelectedIds(new Set([connectorId]))
   }
 
   // ドラッグ操作で確定した新しい中継点配列を保存
-  const updateConnectorWaypoints = async (
-    connectorId: string,
-    waypoints: [number, number][],
-  ) => {
+  const updateConnectorWaypoints = async (connectorId: string, waypoints: [number, number][]) => {
     const current = doc()
     const rec = connectors()[connectorId]
     if (!current || !rec || busy()) return
@@ -740,18 +699,13 @@ export function createEditorStore() {
       },
     }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(ops)
     }
     setSelectedIds(new Set([connectorId]))
   }
-
-
 
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
   const buildAllConnectorOps__ = (

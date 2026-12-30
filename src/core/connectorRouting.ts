@@ -1,4 +1,3 @@
-
 export interface BoxBounds {
   x: number
   y: number
@@ -38,7 +37,6 @@ export function resolvePortPosition(
   }
 }
 
-
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
 export type ConnectorStyle = 'straight' | 'elbow'
 export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
@@ -63,7 +61,6 @@ export interface ConnectorRecord {
   waypoints?: [number, number][]
 }
 
-
 // 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
 export function getRouteMidpoint(points: [number, number][]): {
   x: number
@@ -75,10 +72,7 @@ export function getRouteMidpoint(points: [number, number][]): {
   const segLengths: number[] = []
   let total = 0
   for (let i = 0; i < points.length - 1; i++) {
-    const len = Math.hypot(
-      points[i + 1][0] - points[i][0],
-      points[i + 1][1] - points[i][1],
-    )
+    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
     segLengths.push(len)
     total += len
   }
@@ -126,12 +120,7 @@ function appendMarkerCommands(
   }
 
   if (style === 'triangle') {
-    commands.push(
-      ['M', tip[0], tip[1]],
-      ['L', ax1, ay1],
-      ['L', ax2, ay2],
-      ['Z'],
-    )
+    commands.push(['M', tip[0], tip[1]], ['L', ax1, ay1], ['L', ax2, ay2], ['Z'])
     return
   }
 
@@ -316,8 +305,7 @@ export function resolveConnectorRoutePoints(
     // 始点・終点の移動に合わせて直角を維持しつつ追従
     pts[0] = [sx, sy]
     if (pts.length >= 3) {
-      const startHorizontal =
-        rec.start.port === 'left' || rec.start.port === 'right'
+      const startHorizontal = rec.start.port === 'left' || rec.start.port === 'right'
       if (startHorizontal) {
         pts[1] = [pts[1][0], sy]
       } else {
@@ -339,13 +327,7 @@ export function resolveConnectorRoutePoints(
     return pts
   }
 
-  return computeConnectorPoints(
-    rec.start,
-    rec.end,
-    rec.style,
-    startBox,
-    endBox,
-  )
+  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
@@ -622,8 +604,7 @@ export function buildConnectorCommands(
       // この水平線分と直交する他のコネクターの垂直線分を検索
       const jumpXs: number[] = []
       for (const seg of otherSegments) {
-        const isOtherVertical =
-          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
+        const isOtherVertical = Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
         if (!isOtherVertical) continue
 
         const vx = seg.x1
@@ -631,12 +612,7 @@ export function buildConnectorCommands(
         const vMaxY = Math.max(seg.y1, seg.y2)
 
         // 端点や角に近すぎない交点のみを飛び越し対象にする
-        if (
-          vx > minX + r + 3 &&
-          vx < maxX - r - 3 &&
-          y > vMinY + 2 &&
-          y < vMaxY - 2
-        ) {
+        if (vx > minX + r + 3 && vx < maxX - r - 3 && y > vMinY + 2 && y < vMaxY - 2) {
           jumpXs.push(vx)
         }
       }
@@ -736,5 +712,3 @@ export function computePathBox(commands: any[][]): BoxBounds {
   if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
-
-

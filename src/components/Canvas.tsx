@@ -65,7 +65,6 @@ export default function Canvas(props: { store: EditorStore }) {
   const elementMap = new Map<string, SVGGraphicsElement>()
   const boxMap = new Map<string, { x: number; y: number; width: number; height: number }>()
 
-
   let latestState = {
     scene: null as any,
     zoom: 'fit',
@@ -76,9 +75,9 @@ export default function Canvas(props: { store: EditorStore }) {
     connectors: {} as Record<string, any>,
   }
 
-
   let gesture: {
-    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
+    mode:
+      'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
     handleDir?: HandleDir
     pointerId: number
     start: DOMPoint
@@ -446,7 +445,6 @@ export default function Canvas(props: { store: EditorStore }) {
             overlayGroup.append(diamond)
           }
         }
-
 
         return
       }
@@ -1236,75 +1234,69 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
-  // カギ線中継点（セグメント）の平行スライドプレビュー
-  if (
-    gesture.mode === 'waypoint' &&
-    gesture.waypointConnId &&
-    gesture.baseWaypoints &&
-    gesture.waypointSegIndex !== undefined &&
-    gesture.waypointAxis
-  ) {
-    const rec = props.store.connectors()[gesture.waypointConnId]
-    if (rec) {
-      const idx = gesture.waypointSegIndex
-      const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [
-        p[0],
-        p[1],
-      ])
-      if (gesture.waypointAxis === 'x') {
-        const nextX = Number(
-          (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
-        )
-        nextPts[idx][0] = nextX
-        nextPts[idx + 1][0] = nextX
-      } else {
-        const nextY = Number(
-          (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
-        )
-        nextPts[idx][1] = nextY
-        nextPts[idx + 1][1] = nextY
-      }
-      gesture.workingWaypoints = nextPts
-/*
+    // カギ線中継点（セグメント）の平行スライドプレビュー
+    if (
+      gesture.mode === 'waypoint' &&
+      gesture.waypointConnId &&
+      gesture.baseWaypoints &&
+      gesture.waypointSegIndex !== undefined &&
+      gesture.waypointAxis
+    ) {
+      const rec = props.store.connectors()[gesture.waypointConnId]
+      if (rec) {
+        const idx = gesture.waypointSegIndex
+        const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [p[0], p[1]])
+        if (gesture.waypointAxis === 'x') {
+          const nextX = Number(
+            (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
+          )
+          nextPts[idx][0] = nextX
+          nextPts[idx + 1][0] = nextX
+        } else {
+          const nextY = Number(
+            (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
+          )
+          nextPts[idx][1] = nextY
+          nextPts[idx + 1][1] = nextY
+        }
+        gesture.workingWaypoints = nextPts
+        /*
       const cmds = buildConnectorCommands(nextPts, 11, {
         startArrow: rec.startArrow ?? 'none',
         endArrow: rec.endArrow ?? 'arrow',
       })
 */
 
-    // プレビュー時も他コネクターとの交差飛び越しを反映
-      const otherSegs = Object.values(latestState.connectors)
-        .filter((c: any) => c.id !== gesture!.waypointConnId)
-        .flatMap((c: any) => {
-          const pts = resolveConnectorRoutePoints(
-            c,
-            c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
-            c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
-          )
-          const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
-          for (let j = 0; j < pts.length - 1; j++) {
-            segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
-          }
-          return segs
+        // プレビュー時も他コネクターとの交差飛び越しを反映
+        const otherSegs = Object.values(latestState.connectors)
+          .filter((c: any) => c.id !== gesture!.waypointConnId)
+          .flatMap((c: any) => {
+            const pts = resolveConnectorRoutePoints(
+              c,
+              c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
+              c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
+            )
+            const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
+            for (let j = 0; j < pts.length - 1; j++) {
+              segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
+            }
+            return segs
+          })
+
+        const cmds = buildConnectorCommands(nextPts, 11, {
+          lineJump: props.store.lineJump(),
+          otherSegments: otherSegs,
+          startArrow: rec.startArrow ?? 'none',
+          endArrow: rec.endArrow ?? 'arrow',
         })
 
-      const cmds = buildConnectorCommands(nextPts, 11, {
-        lineJump: props.store.lineJump(),
-        otherSegments: otherSegs,
-        startArrow: rec.startArrow ?? 'none',
-        endArrow: rec.endArrow ?? 'arrow',
-      })
-
-      elementMap
-        .get(gesture.waypointConnId)
-        ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
-      drawSelection(latestState.selectedIds, zoomScale())
+        elementMap
+          .get(gesture.waypointConnId)
+          ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
+        drawSelection(latestState.selectedIds, zoomScale())
+      }
+      return
     }
-    return
-  }
-
-
-
 
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (gesture.mode === 'reconnect' && gesture.reconnectId && gesture.reconnectEnd) {
@@ -1515,22 +1507,14 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
-
-  if (completed.mode === 'waypoint') {
-    if (
-      completed.moved &&
-      completed.waypointConnId &&
-      completed.workingWaypoints
-    ) {
-      props.store.updateConnectorWaypoints(
-        completed.waypointConnId,
-        completed.workingWaypoints,
-      )
-    } else {
-      drawSelection(latestState.selectedIds, zoomScale())
+    if (completed.mode === 'waypoint') {
+      if (completed.moved && completed.waypointConnId && completed.workingWaypoints) {
+        props.store.updateConnectorWaypoints(completed.waypointConnId, completed.workingWaypoints)
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale())
+      }
+      return
     }
-    return
-  }
 
     if (completed.mode === 'marquee') {
       if (!completed.moved) {

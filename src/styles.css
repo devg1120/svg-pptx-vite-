@@ -1560,12 +1560,12 @@ summary.button-outline:hover {
   color: #64748b;
 }
 
-.layer-row[aria-pressed="true"] .layer-icon,
+.layer-row[aria-pressed='true'] .layer-icon,
 .layer-row.is-selected .layer-icon {
   color: var(--accent);
 }
 
-.layer-row[aria-pressed="true"]:after {
+.layer-row[aria-pressed='true']:after {
   display: none;
 }
 
@@ -1620,4 +1620,3 @@ summary.button-outline:hover {
 .connector-waypoint-handle:hover {
   fill: #d97706;
 }
-
