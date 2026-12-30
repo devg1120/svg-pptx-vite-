@@ -1,3 +1,4 @@
+/*
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
 export type ConnectorStyle = 'straight' | 'elbow'
 
@@ -15,6 +16,7 @@ export interface ConnectorRecord {
   start: ConnectorEndpoint
   end: ConnectorEndpoint
 }
+*/
 
 export interface BoxBounds {
   x: number
@@ -52,6 +54,169 @@ export function resolvePortPosition(
       return { x: box.x + box.width * ratio, y: box.y + box.height }
     case 'left':
       return { x: box.x, y: box.y + box.height * ratio }
+  }
+}
+
+
+export type PortSide = 'top' | 'right' | 'bottom' | 'left'
+export type ConnectorStyle = 'straight' | 'elbow'
+export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
+
+export interface ConnectorEndpoint {
+  nodeId: string | null // null の場合は自由座標に配置
+  port: PortSide
+  t?: number // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
+  x: number
+  y: number
+}
+
+export interface ConnectorRecord {
+  id: string
+  style: ConnectorStyle
+  start: ConnectorEndpoint
+  end: ConnectorEndpoint
+  startArrow?: ArrowHeadStyle
+  endArrow?: ArrowHeadStyle
+  labelId?: string
+}
+
+
+// 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
+export function getRouteMidpoint(points: [number, number][]): {
+  x: number
+  y: number
+} {
+  if (!points.length) return { x: 0, y: 0 }
+  if (points.length === 1) return { x: points[0][0], y: points[0][1] }
+
+  const segLengths: number[] = []
+  let total = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(
+      points[i + 1][0] - points[i][0],
+      points[i + 1][1] - points[i][1],
+    )
+    segLengths.push(len)
+    total += len
+  }
+
+  if (total <= 0.001) {
+    return { x: points[0][0], y: points[0][1] }
+  }
+
+  const half = total / 2
+  let acc = 0
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]
+    if (acc + segLen >= half && segLen > 0) {
+      const ratio = (half - acc) / segLen
+      const x = points[i][0] + (points[i + 1][0] - points[i][0]) * ratio
+      const y = points[i][1] + (points[i + 1][1] - points[i][1]) * ratio
+      return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }
+    }
+    acc += segLen
+  }
+
+  const last = points[points.length - 1]
+  return { x: last[0], y: last[1] }
+}
+
+// 端点座標 tip と進行角度 angle（外側へ向かう方向）に応じて矢印・菱形・丸のコマンドを追加
+function appendMarkerCommands(
+  commands: any[][],
+  tip: [number, number],
+  angle: number,
+  style: ArrowHeadStyle,
+  size: number,
+) {
+  if (!style || style === 'none') return
+
+  const spread = Math.PI / 6.5
+  const ax1 = Number((tip[0] - size * Math.cos(angle - spread)).toFixed(2))
+  const ay1 = Number((tip[1] - size * Math.sin(angle - spread)).toFixed(2))
+  const ax2 = Number((tip[0] - size * Math.cos(angle + spread)).toFixed(2))
+  const ay2 = Number((tip[1] - size * Math.sin(angle + spread)).toFixed(2))
+
+  if (style === 'arrow') {
+    commands.push(['M', ax1, ay1], ['L', tip[0], tip[1]], ['L', ax2, ay2])
+    return
+  }
+
+  if (style === 'triangle') {
+    commands.push(
+      ['M', tip[0], tip[1]],
+      ['L', ax1, ay1],
+      ['L', ax2, ay2],
+      ['Z'],
+    )
+    return
+  }
+
+  if (style === 'diamond') {
+    const backX = Number((tip[0] - size * 1.45 * Math.cos(angle)).toFixed(2))
+    const backY = Number((tip[1] - size * 1.45 * Math.sin(angle)).toFixed(2))
+    const midX = (tip[0] + backX) / 2
+    const midY = (tip[1] + backY) / 2
+    const halfW = size * 0.45
+    const perpX = -Math.sin(angle) * halfW
+    const perpY = Math.cos(angle) * halfW
+
+    commands.push(
+      ['M', tip[0], tip[1]],
+      ['L', Number((midX + perpX).toFixed(2)), Number((midY + perpY).toFixed(2))],
+      ['L', backX, backY],
+      ['L', Number((midX - perpX).toFixed(2)), Number((midY - perpY).toFixed(2))],
+      ['Z'],
+    )
+    return
+  }
+
+  if (style === 'circle') {
+    const r = size * 0.36
+    const cx = tip[0] - r * Math.cos(angle)
+    const cy = tip[1] - r * Math.sin(angle)
+    const k = 0.55228475 * r
+
+    commands.push(
+      ['M', Number((cx + r).toFixed(2)), Number(cy.toFixed(2))],
+      [
+        'C',
+        Number((cx + r).toFixed(2)),
+        Number((cy + k).toFixed(2)),
+        Number((cx + k).toFixed(2)),
+        Number((cy + r).toFixed(2)),
+        Number(cx.toFixed(2)),
+        Number((cy + r).toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx - k).toFixed(2)),
+        Number((cy + r).toFixed(2)),
+        Number((cx - r).toFixed(2)),
+        Number((cy + k).toFixed(2)),
+        Number((cx - r).toFixed(2)),
+        Number(cy.toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx - r).toFixed(2)),
+        Number((cy - k).toFixed(2)),
+        Number((cx - k).toFixed(2)),
+        Number((cy - r).toFixed(2)),
+        Number(cx.toFixed(2)),
+        Number((cy - r).toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx + k).toFixed(2)),
+        Number((cy - r).toFixed(2)),
+        Number((cx + r).toFixed(2)),
+        Number((cy - k).toFixed(2)),
+        Number((cx + r).toFixed(2)),
+        Number(cy.toFixed(2)),
+      ],
+      ['Z'],
+    )
   }
 }
 
@@ -378,7 +543,7 @@ export function computeConnectorPoints(
   return cleaned
 }
 
-// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
+// 折れ線座標配列から始点・終点ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
@@ -386,6 +551,8 @@ export function buildConnectorCommands(
     lineJump?: boolean
     otherSegments?: LineSegment[]
     jumpRadius?: number
+    startArrow?: ArrowHeadStyle
+    endArrow?: ArrowHeadStyle
   },
 ): any[][] {
   if (points.length < 2) {
@@ -398,6 +565,8 @@ export function buildConnectorCommands(
   const lineJump = Boolean(options?.lineJump)
   const otherSegments = options?.otherSegments ?? []
   const r = options?.jumpRadius ?? 6
+  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
+  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
   // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
   const k = 0.55228475 * r
 
@@ -417,7 +586,8 @@ export function buildConnectorCommands(
       // この水平線分と直交する他のコネクターの垂直線分を検索
       const jumpXs: number[] = []
       for (const seg of otherSegments) {
-        const isOtherVertical = Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
+        const isOtherVertical =
+          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
         if (!isOtherVertical) continue
 
         const vx = seg.x1
@@ -425,7 +595,12 @@ export function buildConnectorCommands(
         const vMaxY = Math.max(seg.y1, seg.y2)
 
         // 端点や角に近すぎない交点のみを飛び越し対象にする
-        if (vx > minX + r + 3 && vx < maxX - r - 3 && y > vMinY + 2 && y < vMaxY - 2) {
+        if (
+          vx > minX + r + 3 &&
+          vx < maxX - r - 3 &&
+          y > vMinY + 2 &&
+          y < vMaxY - 2
+        ) {
           jumpXs.push(vx)
         }
       }
@@ -473,25 +648,34 @@ export function buildConnectorCommands(
 
     commands.push(['L', x2, y2])
   }
-
-  // 最後の線分の向きに合わせて矢印ヘッドを追加
-  const tip = points[points.length - 1]
-  let prev = points[points.length - 2]
-  for (let i = points.length - 2; i >= 0; i--) {
-    if (Math.hypot(tip[0] - points[i][0], tip[1] - points[i][1]) > 0.5) {
-      prev = points[i]
-      break
+  // 始点側マーカー（始点から外向きへの角度を算出）
+  if (startArrow !== 'none') {
+    const startTip = points[0]
+    let nextPt = points[1]
+    for (let i = 1; i < points.length; i++) {
+      if (Math.hypot(points[i][0] - startTip[0], points[i][1] - startTip[1]) > 0.5) {
+        nextPt = points[i]
+        break
+      }
     }
+    const startAngle = Math.atan2(startTip[1] - nextPt[1], startTip[0] - nextPt[0])
+    appendMarkerCommands(commands, startTip, startAngle, startArrow, arrowSize)
   }
 
-  const angle = Math.atan2(tip[1] - prev[1], tip[0] - prev[0])
-  const spread = Math.PI / 6.5
-  const ax1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2))
-  const ay1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2))
-  const ax2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2))
-  const ay2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2))
+  // 終点側マーカー（終点から外向きへの角度を算出）
+  if (endArrow !== 'none') {
+    const endTip = points[points.length - 1]
+    let prevPt = points[points.length - 2]
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (Math.hypot(endTip[0] - points[i][0], endTip[1] - points[i][1]) > 0.5) {
+        prevPt = points[i]
+        break
+      }
+    }
+    const endAngle = Math.atan2(endTip[1] - prevPt[1], endTip[0] - prevPt[0])
+    appendMarkerCommands(commands, endTip, endAngle, endArrow, arrowSize)
+  }
 
-  commands.push(['M', ax1, ay1], ['L', tip[0], tip[1]], ['L', ax2, ay2])
   return commands
 }
 
@@ -516,3 +700,5 @@ export function computePathBox(commands: any[][]): BoxBounds {
   if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
+
+

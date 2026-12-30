@@ -1,5 +1,7 @@
 import { Show, For, createMemo } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
+import type { ArrowHeadStyle } from '../core/connectorRouting'
+
 
 type DashPreset = 'solid' | 'dash' | 'dot' | 'dash-dot'
 
@@ -70,6 +72,27 @@ export default function PropertyPanel(props: { store: EditorStore }) {
     const first = nonConnectorPaths()[0]
     if (!first) return 1
     return props.store.nodePortCounts()[first.id] ?? 1
+  })
+
+  // 選択中のコネクター一覧・代表値・単一選択時ラベルを取得
+  const selectedConnectors = createMemo(() =>
+    pathNodes()
+      .map((n: any) => props.store.connectors()[n.id])
+      .filter(Boolean),
+  )
+  const repConnector = createMemo(() => selectedConnectors()[0] ?? null)
+  const singleConnector = createMemo(() =>
+    selectedConnectors().length === 1 && selected().length === 1
+      ? selectedConnectors()[0]
+      : null,
+  )
+  const singleConnectorLabelText = createMemo(() => {
+    const conn = singleConnector()
+    if (!conn?.labelId) return ''
+    const labelNode = props.store
+      .nodes()
+      .find((n: any) => n.id === conn.labelId)
+    return labelNode?.kind === 'text' ? labelNode.text : ''
   })
 
   return (
@@ -494,6 +517,88 @@ export default function PropertyPanel(props: { store: EditorStore }) {
               </label>
             </section>
           </Show>
+
+          {/* コネクター設定（コネクター選択時のみ表示） */}
+          <Show when={repConnector()}>
+            <section class="property-section">
+              <h3>
+                コネクター設定
+                <Show when={selectedConnectors().length > 1}>
+                  {' '}
+                  ({selectedConnectors().length}件)
+                </Show>
+              </h3>
+
+              <div class="property-grid">
+                <label class="field">
+                  <span>始点形状</span>
+                  <select
+                    value={repConnector()!.startArrow ?? 'none'}
+                    onChange={e => {
+                      const startArrow = e.currentTarget.value as ArrowHeadStyle
+                      props.store.setConnectorArrows(
+                        selectedConnectors().map((c: any) => c.id),
+                        { startArrow },
+                      )
+                    }}
+                  >
+                    <option value="none">なし (フラット)</option>
+                    <option value="arrow">矢印 (→)</option>
+                    <option value="triangle">三角矢印 (▶)</option>
+                    <option value="diamond">ひし形 (◆)</option>
+                    <option value="circle">丸ドット (●)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>終点形状</span>
+                  <select
+                    value={repConnector()!.endArrow ?? 'arrow'}
+                    onChange={e => {
+                      const endArrow = e.currentTarget.value as ArrowHeadStyle
+                      props.store.setConnectorArrows(
+                        selectedConnectors().map((c: any) => c.id),
+                        { endArrow },
+                      )
+                    }}
+                  >
+                    <option value="none">なし (フラット)</option>
+                    <option value="arrow">矢印 (→)</option>
+                    <option value="triangle">三角矢印 (▶)</option>
+                    <option value="diamond">ひし形 (◆)</option>
+                    <option value="circle">丸ドット (●)</option>
+                  </select>
+                </label>
+              </div>
+              {/* 中央テキストラベル（単一コネクター選択時のみ表示） */}
+              <Show when={singleConnector()}>
+                <label class="field field-full" style={{ 'margin-top': '10px' }}>
+                  <span>中央ラベル (空欄で削除)</span>
+                  <input
+                    type="text"
+                    placeholder="例: Yes / No / 承認"
+                    value={singleConnectorLabelText()}
+                    onChange={e => {
+                      props.store.setConnectorLabel(
+                        singleConnector()!.id,
+                        e.currentTarget.value,
+                      )
+                    }}
+                    onKeyDown={e => {
+                      if (e.isComposing) return
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        props.store.setConnectorLabel(
+                          singleConnector()!.id,
+                          e.currentTarget.value,
+                        )
+                      }
+                    }}
+                  />
+                </label>
+              </Show>
+            </section>
+          </Show>
+
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>

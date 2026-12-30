@@ -1789,37 +1789,197 @@ export default function Canvas(props: { store: EditorStore }) {
 
 ```tsx:./src/components/LayerPanel.tsx
 
-import { For, Show, createMemo, createEffect } from 'solid-js'
-import type { EditorStore } from '../state/editorStore'
+import { For, Show, createMemo, createEffect } from "solid-js";
+import type { EditorStore } from "../state/editorStore";
+import { computePathBox } from "../core/connectorRouting";
+
 
 export default function LayerPanel(props: { store: EditorStore }) {
-  let layerListRef!: HTMLDivElement
-  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse())
+  let layerListRef!: HTMLDivElement;
+  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse());
 
-  // キャンバス等で選択状態が変わったら、該当レイヤー行を自動で表示範囲内にスクロール＆フォーカス
+  // キャンバス等で選択状態が変わったら、該当レイヤー行を自動で表示範囲内にスクロール
   createEffect(
     () => props.store.selectedIds(),
-    ids => {
-      if (!ids.size || !layerListRef) return
-      // DOMの aria-pressed 更新後に実行
+    (ids) => {
+      if (!ids.size || !layerListRef) return;
       setTimeout(() => {
-        const firstId = [...ids][0]
+        const firstId = [...ids][0];
         const targetRow =
           layerListRef.querySelector<HTMLElement>(
             `.layer-row[data-layer-id="${CSS.escape(firstId)}"]`,
-          ) ?? layerListRef.querySelector<HTMLElement>('.layer-row[aria-pressed="true"]')
+          ) ??
+          layerListRef.querySelector<HTMLElement>(
+            '.layer-row[aria-pressed="true"]',
+          );
 
         if (targetRow) {
           targetRow.scrollIntoView({
-            block: 'nearest',
-            behavior: 'smooth',
-          })
-          targetRow.focus({ preventScroll: true })
+            block: "nearest",
+            behavior: "smooth",
+          });
         }
-      }, 0)
+      }, 0);
     },
-  )
+  );
 
+
+  // オブジェクトの種別・実際の形状に応じたアイコンを返す
+  const renderTypeIcon = (node: any) => {
+    if (node.kind === "text") {
+      return (
+        <span class="layer-icon layer-icon-text" title="テキスト">
+          T
+        </span>
+      );
+    }
+
+    const conn = props.store.connectors()[node.id];
+    if (conn) {
+      if (conn.style === "elbow") {
+        return (
+          <span
+            class="layer-icon layer-icon-connector"
+            title="カギ線コネクター"
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <circle cx="2.8" cy="4.2" r="1.6" fill="currentColor" />
+              <path
+                d="M4.4 4.2H8v7.6h4.8M10.5 9.5l2.8 2.3-2.8 2.3"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            </svg>
+          </span>
+        );
+      }
+      return (
+        <span class="layer-icon layer-icon-connector" title="直線コネクター">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <circle cx="3" cy="13" r="1.6" fill="currentColor" />
+            <path
+              d="M4.2 11.8L12.6 3.4M9.2 3.4h3.4v3.4"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            />
+          </svg>
+        </span>
+      );
+    }
+
+    // 一般図形：実際の commands からミニチュアSVGを動的生成して形状をそのまま表示
+    const box = computePathBox(node.commands ?? []);
+    const pad = Math.max(box.width, box.height) * 0.14 || 2;
+    const vw = Math.max(1, box.width + pad * 2);
+    const vh = Math.max(1, box.height + pad * 2);
+    const vx = box.x - pad;
+    const vy = box.y - pad;
+    const dStr = (node.commands ?? []).map((c: any[]) => c.join(" ")).join(" ");
+
+    const fillHex = node.fill ? `#${node.fill.color}` : "none";
+    const strokeHex = node.stroke
+      ? `#${node.stroke.color}`
+      : node.fill
+        ? `#${node.fill.color}`
+        : "currentColor";
+
+    return (
+      <span class="layer-icon layer-icon-shape" title="図形">
+        <svg
+          viewBox={`${vx} ${vy} ${vw} ${vh}`}
+          width="14"
+          height="14"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          <path
+            d={dStr}
+            fill={fillHex}
+            fill-opacity={node.fill ? String(node.fill.opacity) : "0"}
+            stroke={strokeHex}
+            //stroke-width="1.6"
+            stroke-width="1.0"
+            vector-effect="non-scaling-stroke"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+    );
+  };
+
+  // オブジェクトの種別に応じたアイコンを返す（テキスト / カギ線コネクタ / 直線コネクタ / 図形）
+  const renderTypeIcon__ = (node: any) => {
+    if (node.kind === "text") {
+      return (
+        <span class="layer-icon layer-icon-text" title="テキスト">
+          T
+        </span>
+      );
+    }
+
+    const conn = props.store.connectors()[node.id];
+    if (conn) {
+      if (conn.style === "elbow") {
+        return (
+          <span
+            class="layer-icon layer-icon-connector"
+            title="カギ線コネクター"
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <circle cx="2.8" cy="4.2" r="1.6" fill="currentColor" />
+              <path
+                d="M4.4 4.2H8v7.6h4.8M10.5 9.5l2.8 2.3-2.8 2.3"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+            </svg>
+          </span>
+        );
+      }
+      return (
+        <span class="layer-icon layer-icon-connector" title="直線コネクター">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <circle cx="3" cy="13" r="1.6" fill="currentColor" />
+            <path
+              d="M4.2 11.8L12.6 3.4M9.2 3.4h3.4v3.4"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            />
+          </svg>
+        </span>
+      );
+    }
+
+    return (
+      <span class="layer-icon layer-icon-shape" title="図形">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <rect
+            x="2.8"
+            y="3.5"
+            width="10.4"
+            height="9"
+            rx="1.8"
+            stroke="currentColor"
+            stroke-width="1.5"
+            fill="none"
+          />
+        </svg>
+      </span>
+    );
+  };
   return (
     <aside class="panel layers-panel">
       <div class="panel-heading">
@@ -1831,33 +1991,72 @@ export default function LayerPanel(props: { store: EditorStore }) {
           fallback={<p class="empty-layer-message">オブジェクトがありません</p>}
         >
           <For each={reversedNodes()}>
-            {(rawNode: any) => {
-              const node = () => (typeof rawNode === 'function' ? rawNode() : rawNode)
-              const isSelected = () => props.store.selectedIds().has(node().id)
+            {(rawNode: any, index: any) => {
+              const node = () =>
+                typeof rawNode === "function" ? rawNode() : rawNode;
+              const rowIndex = () =>
+                typeof index === "function" ? index() : Number(index);
+              const isSelected = () => props.store.selectedIds().has(node().id);
+              const isTop = () => rowIndex() === 0;
+              const isBottom = () => rowIndex() === reversedNodes().length - 1;
 
               return (
-                <button
-                  type="button"
-                  class={`layer-row${isSelected() ? ' is-selected' : ''}`}
+                <div
+                  class={`layer-row${isSelected() ? " is-selected" : ""}`}
                   data-layer-id={node().id}
                   aria-pressed={isSelected()}
-                  onClick={e => props.store.selectObject(node().id, e.shiftKey)}
                 >
-                  <span class="layer-icon">{node().kind === 'text' ? 'T' : '◇'}</span>
-                  <span class="layer-name">
-                    {props.store.getGroupPrefix(node().id) ? '📦 ' : ''}
-                    {node().kind === 'text'
-                      ? node().text
-                      : node().id.replace(/^(grp-[a-z0-9]+--)+/, '')}
-                  </span>
-                </button>
-              )
+                  <button
+                    type="button"
+                    class="layer-select-btn"
+                    onClick={(e) =>
+                      props.store.selectObject(node().id, e.shiftKey)
+                    }
+                  >
+                    {renderTypeIcon(node())}
+                    <span class="layer-name">
+                      {props.store.getGroupPrefix(node().id) ? "📦 " : ""}
+                      {node().kind === "text"
+                        ? node().text
+                        : node().id.replace(/^(grp-[a-z0-9]+--)+/, "")}
+                    </span>
+                  </button>
+                  <div class="layer-order-actions">
+                    <button
+                      type="button"
+                      class="layer-order-btn"
+                      title="1つ前面へ移動"
+                      aria-label="1つ前面へ移動"
+                      disabled={props.store.busy() || isTop()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.store.moveLayerOrder("forward", [node().id]);
+                      }}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      class="layer-order-btn"
+                      title="1つ背面へ移動"
+                      aria-label="1つ背面へ移動"
+                      disabled={props.store.busy() || isBottom()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.store.moveLayerOrder("backward", [node().id]);
+                      }}
+                    >
+                      ▼
+                    </button>
+                  </div>
+                </div>
+              );
             }}
           </For>
         </Show>
       </div>
     </aside>
-  )
+  );
 }
 
 ```
@@ -1871,6 +2070,8 @@ export default function LayerPanel(props: { store: EditorStore }) {
 
 import { Show, For, createMemo } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
+import type { ArrowHeadStyle } from '../core/connectorRouting'
+
 
 type DashPreset = 'solid' | 'dash' | 'dot' | 'dash-dot'
 
@@ -1941,6 +2142,27 @@ export default function PropertyPanel(props: { store: EditorStore }) {
     const first = nonConnectorPaths()[0]
     if (!first) return 1
     return props.store.nodePortCounts()[first.id] ?? 1
+  })
+
+  // 選択中のコネクター一覧・代表値・単一選択時ラベルを取得
+  const selectedConnectors = createMemo(() =>
+    pathNodes()
+      .map((n: any) => props.store.connectors()[n.id])
+      .filter(Boolean),
+  )
+  const repConnector = createMemo(() => selectedConnectors()[0] ?? null)
+  const singleConnector = createMemo(() =>
+    selectedConnectors().length === 1 && selected().length === 1
+      ? selectedConnectors()[0]
+      : null,
+  )
+  const singleConnectorLabelText = createMemo(() => {
+    const conn = singleConnector()
+    if (!conn?.labelId) return ''
+    const labelNode = props.store
+      .nodes()
+      .find((n: any) => n.id === conn.labelId)
+    return labelNode?.kind === 'text' ? labelNode.text : ''
   })
 
   return (
@@ -2365,6 +2587,88 @@ export default function PropertyPanel(props: { store: EditorStore }) {
               </label>
             </section>
           </Show>
+
+          {/* コネクター設定（コネクター選択時のみ表示） */}
+          <Show when={repConnector()}>
+            <section class="property-section">
+              <h3>
+                コネクター設定
+                <Show when={selectedConnectors().length > 1}>
+                  {' '}
+                  ({selectedConnectors().length}件)
+                </Show>
+              </h3>
+
+              <div class="property-grid">
+                <label class="field">
+                  <span>始点形状</span>
+                  <select
+                    value={repConnector()!.startArrow ?? 'none'}
+                    onChange={e => {
+                      const startArrow = e.currentTarget.value as ArrowHeadStyle
+                      props.store.setConnectorArrows(
+                        selectedConnectors().map((c: any) => c.id),
+                        { startArrow },
+                      )
+                    }}
+                  >
+                    <option value="none">なし (フラット)</option>
+                    <option value="arrow">矢印 (→)</option>
+                    <option value="triangle">三角矢印 (▶)</option>
+                    <option value="diamond">ひし形 (◆)</option>
+                    <option value="circle">丸ドット (●)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>終点形状</span>
+                  <select
+                    value={repConnector()!.endArrow ?? 'arrow'}
+                    onChange={e => {
+                      const endArrow = e.currentTarget.value as ArrowHeadStyle
+                      props.store.setConnectorArrows(
+                        selectedConnectors().map((c: any) => c.id),
+                        { endArrow },
+                      )
+                    }}
+                  >
+                    <option value="none">なし (フラット)</option>
+                    <option value="arrow">矢印 (→)</option>
+                    <option value="triangle">三角矢印 (▶)</option>
+                    <option value="diamond">ひし形 (◆)</option>
+                    <option value="circle">丸ドット (●)</option>
+                  </select>
+                </label>
+              </div>
+              {/* 中央テキストラベル（単一コネクター選択時のみ表示） */}
+              <Show when={singleConnector()}>
+                <label class="field field-full" style={{ 'margin-top': '10px' }}>
+                  <span>中央ラベル (空欄で削除)</span>
+                  <input
+                    type="text"
+                    placeholder="例: Yes / No / 承認"
+                    value={singleConnectorLabelText()}
+                    onChange={e => {
+                      props.store.setConnectorLabel(
+                        singleConnector()!.id,
+                        e.currentTarget.value,
+                      )
+                    }}
+                    onKeyDown={e => {
+                      if (e.isComposing) return
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        props.store.setConnectorLabel(
+                          singleConnector()!.id,
+                          e.currentTarget.value,
+                        )
+                      }
+                    }}
+                  />
+                </label>
+              </Show>
+            </section>
+          </Show>
+
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
@@ -3166,6 +3470,7 @@ export default function Toolbar(props: { store: EditorStore }) {
 
 ```ts:./src/core/connectorRouting.ts
 
+/*
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
 export type ConnectorStyle = 'straight' | 'elbow'
 
@@ -3183,6 +3488,7 @@ export interface ConnectorRecord {
   start: ConnectorEndpoint
   end: ConnectorEndpoint
 }
+*/
 
 export interface BoxBounds {
   x: number
@@ -3220,6 +3526,169 @@ export function resolvePortPosition(
       return { x: box.x + box.width * ratio, y: box.y + box.height }
     case 'left':
       return { x: box.x, y: box.y + box.height * ratio }
+  }
+}
+
+
+export type PortSide = 'top' | 'right' | 'bottom' | 'left'
+export type ConnectorStyle = 'straight' | 'elbow'
+export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
+
+export interface ConnectorEndpoint {
+  nodeId: string | null // null の場合は自由座標に配置
+  port: PortSide
+  t?: number // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
+  x: number
+  y: number
+}
+
+export interface ConnectorRecord {
+  id: string
+  style: ConnectorStyle
+  start: ConnectorEndpoint
+  end: ConnectorEndpoint
+  startArrow?: ArrowHeadStyle
+  endArrow?: ArrowHeadStyle
+  labelId?: string
+}
+
+
+// 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
+export function getRouteMidpoint(points: [number, number][]): {
+  x: number
+  y: number
+} {
+  if (!points.length) return { x: 0, y: 0 }
+  if (points.length === 1) return { x: points[0][0], y: points[0][1] }
+
+  const segLengths: number[] = []
+  let total = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(
+      points[i + 1][0] - points[i][0],
+      points[i + 1][1] - points[i][1],
+    )
+    segLengths.push(len)
+    total += len
+  }
+
+  if (total <= 0.001) {
+    return { x: points[0][0], y: points[0][1] }
+  }
+
+  const half = total / 2
+  let acc = 0
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]
+    if (acc + segLen >= half && segLen > 0) {
+      const ratio = (half - acc) / segLen
+      const x = points[i][0] + (points[i + 1][0] - points[i][0]) * ratio
+      const y = points[i][1] + (points[i + 1][1] - points[i][1]) * ratio
+      return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }
+    }
+    acc += segLen
+  }
+
+  const last = points[points.length - 1]
+  return { x: last[0], y: last[1] }
+}
+
+// 端点座標 tip と進行角度 angle（外側へ向かう方向）に応じて矢印・菱形・丸のコマンドを追加
+function appendMarkerCommands(
+  commands: any[][],
+  tip: [number, number],
+  angle: number,
+  style: ArrowHeadStyle,
+  size: number,
+) {
+  if (!style || style === 'none') return
+
+  const spread = Math.PI / 6.5
+  const ax1 = Number((tip[0] - size * Math.cos(angle - spread)).toFixed(2))
+  const ay1 = Number((tip[1] - size * Math.sin(angle - spread)).toFixed(2))
+  const ax2 = Number((tip[0] - size * Math.cos(angle + spread)).toFixed(2))
+  const ay2 = Number((tip[1] - size * Math.sin(angle + spread)).toFixed(2))
+
+  if (style === 'arrow') {
+    commands.push(['M', ax1, ay1], ['L', tip[0], tip[1]], ['L', ax2, ay2])
+    return
+  }
+
+  if (style === 'triangle') {
+    commands.push(
+      ['M', tip[0], tip[1]],
+      ['L', ax1, ay1],
+      ['L', ax2, ay2],
+      ['Z'],
+    )
+    return
+  }
+
+  if (style === 'diamond') {
+    const backX = Number((tip[0] - size * 1.45 * Math.cos(angle)).toFixed(2))
+    const backY = Number((tip[1] - size * 1.45 * Math.sin(angle)).toFixed(2))
+    const midX = (tip[0] + backX) / 2
+    const midY = (tip[1] + backY) / 2
+    const halfW = size * 0.45
+    const perpX = -Math.sin(angle) * halfW
+    const perpY = Math.cos(angle) * halfW
+
+    commands.push(
+      ['M', tip[0], tip[1]],
+      ['L', Number((midX + perpX).toFixed(2)), Number((midY + perpY).toFixed(2))],
+      ['L', backX, backY],
+      ['L', Number((midX - perpX).toFixed(2)), Number((midY - perpY).toFixed(2))],
+      ['Z'],
+    )
+    return
+  }
+
+  if (style === 'circle') {
+    const r = size * 0.36
+    const cx = tip[0] - r * Math.cos(angle)
+    const cy = tip[1] - r * Math.sin(angle)
+    const k = 0.55228475 * r
+
+    commands.push(
+      ['M', Number((cx + r).toFixed(2)), Number(cy.toFixed(2))],
+      [
+        'C',
+        Number((cx + r).toFixed(2)),
+        Number((cy + k).toFixed(2)),
+        Number((cx + k).toFixed(2)),
+        Number((cy + r).toFixed(2)),
+        Number(cx.toFixed(2)),
+        Number((cy + r).toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx - k).toFixed(2)),
+        Number((cy + r).toFixed(2)),
+        Number((cx - r).toFixed(2)),
+        Number((cy + k).toFixed(2)),
+        Number((cx - r).toFixed(2)),
+        Number(cy.toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx - r).toFixed(2)),
+        Number((cy - k).toFixed(2)),
+        Number((cx - k).toFixed(2)),
+        Number((cy - r).toFixed(2)),
+        Number(cx.toFixed(2)),
+        Number((cy - r).toFixed(2)),
+      ],
+      [
+        'C',
+        Number((cx + k).toFixed(2)),
+        Number((cy - r).toFixed(2)),
+        Number((cx + r).toFixed(2)),
+        Number((cy - k).toFixed(2)),
+        Number((cx + r).toFixed(2)),
+        Number(cy.toFixed(2)),
+      ],
+      ['Z'],
+    )
   }
 }
 
@@ -3546,7 +4015,7 @@ export function computeConnectorPoints(
   return cleaned
 }
 
-// 折れ線座標配列から矢印ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
+// 折れ線座標配列から始点・終点ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
@@ -3554,6 +4023,8 @@ export function buildConnectorCommands(
     lineJump?: boolean
     otherSegments?: LineSegment[]
     jumpRadius?: number
+    startArrow?: ArrowHeadStyle
+    endArrow?: ArrowHeadStyle
   },
 ): any[][] {
   if (points.length < 2) {
@@ -3566,6 +4037,8 @@ export function buildConnectorCommands(
   const lineJump = Boolean(options?.lineJump)
   const otherSegments = options?.otherSegments ?? []
   const r = options?.jumpRadius ?? 6
+  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
+  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
   // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
   const k = 0.55228475 * r
 
@@ -3585,7 +4058,8 @@ export function buildConnectorCommands(
       // この水平線分と直交する他のコネクターの垂直線分を検索
       const jumpXs: number[] = []
       for (const seg of otherSegments) {
-        const isOtherVertical = Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
+        const isOtherVertical =
+          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
         if (!isOtherVertical) continue
 
         const vx = seg.x1
@@ -3593,7 +4067,12 @@ export function buildConnectorCommands(
         const vMaxY = Math.max(seg.y1, seg.y2)
 
         // 端点や角に近すぎない交点のみを飛び越し対象にする
-        if (vx > minX + r + 3 && vx < maxX - r - 3 && y > vMinY + 2 && y < vMaxY - 2) {
+        if (
+          vx > minX + r + 3 &&
+          vx < maxX - r - 3 &&
+          y > vMinY + 2 &&
+          y < vMaxY - 2
+        ) {
           jumpXs.push(vx)
         }
       }
@@ -3641,25 +4120,34 @@ export function buildConnectorCommands(
 
     commands.push(['L', x2, y2])
   }
-
-  // 最後の線分の向きに合わせて矢印ヘッドを追加
-  const tip = points[points.length - 1]
-  let prev = points[points.length - 2]
-  for (let i = points.length - 2; i >= 0; i--) {
-    if (Math.hypot(tip[0] - points[i][0], tip[1] - points[i][1]) > 0.5) {
-      prev = points[i]
-      break
+  // 始点側マーカー（始点から外向きへの角度を算出）
+  if (startArrow !== 'none') {
+    const startTip = points[0]
+    let nextPt = points[1]
+    for (let i = 1; i < points.length; i++) {
+      if (Math.hypot(points[i][0] - startTip[0], points[i][1] - startTip[1]) > 0.5) {
+        nextPt = points[i]
+        break
+      }
     }
+    const startAngle = Math.atan2(startTip[1] - nextPt[1], startTip[0] - nextPt[0])
+    appendMarkerCommands(commands, startTip, startAngle, startArrow, arrowSize)
   }
 
-  const angle = Math.atan2(tip[1] - prev[1], tip[0] - prev[0])
-  const spread = Math.PI / 6.5
-  const ax1 = Number((tip[0] - arrowSize * Math.cos(angle - spread)).toFixed(2))
-  const ay1 = Number((tip[1] - arrowSize * Math.sin(angle - spread)).toFixed(2))
-  const ax2 = Number((tip[0] - arrowSize * Math.cos(angle + spread)).toFixed(2))
-  const ay2 = Number((tip[1] - arrowSize * Math.sin(angle + spread)).toFixed(2))
+  // 終点側マーカー（終点から外向きへの角度を算出）
+  if (endArrow !== 'none') {
+    const endTip = points[points.length - 1]
+    let prevPt = points[points.length - 2]
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (Math.hypot(endTip[0] - points[i][0], endTip[1] - points[i][1]) > 0.5) {
+        prevPt = points[i]
+        break
+      }
+    }
+    const endAngle = Math.atan2(endTip[1] - prevPt[1], endTip[0] - prevPt[0])
+    appendMarkerCommands(commands, endTip, endAngle, endArrow, arrowSize)
+  }
 
-  commands.push(['M', ax1, ay1], ['L', tip[0], tip[1]], ['L', ax2, ay2])
   return commands
 }
 
@@ -3684,6 +4172,8 @@ export function computePathBox(commands: any[][]): BoxBounds {
   if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
+
+
 
 ```
 
@@ -7594,17 +8084,21 @@ import {
 
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
   type ConnectorEndpoint,
+  type ArrowHeadStyle,
   type LineSegment,
   resolvePortPosition,
   computeConnectorPoints,
   buildConnectorCommands,
   computePathBox,
   extractSegments,
+  getRouteMidpoint,
 } from '../core/connectorRouting'
+
 
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
@@ -7970,8 +8464,275 @@ export function createEditorStore() {
       }
     }, 0)
   }
-  // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
+
+  // 全コネクターの最新ルート・始点終点マーカー・交差飛び越し・ラベル位置を再計算
   const buildAllConnectorOps = (
+    sceneNodes: any[],
+    connMap: Record<string, ConnectorRecord>,
+    useLineJump = lineJump(),
+  ) => {
+    const nodeMap = new Map<string, any>(sceneNodes.map((n: any) => [n.id, n]))
+    const updatedConns: Record<string, ConnectorRecord> = { ...connMap }
+    const routedList: {
+      id: string
+      rec: ConnectorRecord
+      points: [number, number][]
+      segments: LineSegment[]
+    }[] = []
+
+    for (const rec of Object.values(connMap)) {
+      const connNode = nodeMap.get(rec.id)
+      if (!connNode || connNode.kind !== 'path') continue
+
+      let nextStart = { ...rec.start }
+      let nextEnd = { ...rec.end }
+
+      if (rec.start.nodeId) {
+        const target = nodeMap.get(rec.start.nodeId)
+        if (target && target.kind === 'path') {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.start.port,
+            rec.start.t ?? 0.5,
+          )
+          nextStart = { ...nextStart, x: p.x, y: p.y }
+        }
+      }
+      if (rec.end.nodeId) {
+        const target = nodeMap.get(rec.end.nodeId)
+        if (target && target.kind === 'path') {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.end.port,
+            rec.end.t ?? 0.5,
+          )
+          nextEnd = { ...nextEnd, x: p.x, y: p.y }
+        }
+      }
+
+      const nextRec: ConnectorRecord = {
+        ...rec,
+        start: nextStart,
+        end: nextEnd,
+      }
+      updatedConns[rec.id] = nextRec
+
+      const startBox =
+        nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(nextStart.nodeId).commands)
+          : null
+      const endBox =
+        nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
+          : null
+
+      const pts = computeConnectorPoints(
+        nextStart,
+        nextEnd,
+        rec.style,
+        startBox,
+        endBox,
+      )
+      routedList.push({
+        id: rec.id,
+        rec: nextRec,
+        points: pts,
+        segments: extractSegments(pts),
+      })
+    }
+    const ops: any[] = []
+    for (const item of routedList) {
+      const otherSegments = routedList
+        .filter(other => other.id !== item.id)
+        .flatMap(other => other.segments)
+
+      const cmds = buildConnectorCommands(item.points, 11, {
+        lineJump: useLineJump,
+        otherSegments,
+        startArrow: item.rec.startArrow ?? 'none',
+        endArrow: item.rec.endArrow ?? 'arrow',
+      })
+
+      const existing = nodeMap.get(item.id)
+      if (existing && JSON.stringify(existing.commands) !== JSON.stringify(cmds)) {
+        ops.push({
+          type: 'setCommands',
+          id: item.id,
+          commands: cmds,
+        })
+      }
+
+      // 紐づくテキストラベルが存在する場合、線の新しい中央座標へ自動移動
+      if (item.rec.labelId) {
+        const labelNode = nodeMap.get(item.rec.labelId)
+        if (labelNode && labelNode.kind === 'text') {
+          const mid = getRouteMidpoint(item.points)
+          const targetY = Number((mid.y - 8).toFixed(2))
+          const dx = mid.x - labelNode.x
+          const dy = targetY - labelNode.y
+          if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+            ops.push({
+              type: 'translate',
+              ids: [item.rec.labelId],
+              dx: Number(dx.toFixed(2)),
+              dy: Number(dy.toFixed(2)),
+            })
+          }
+        } else {
+          // ラベル側が削除されていたらリンクを解除
+          updatedConns[item.id] = { ...item.rec, labelId: undefined }
+        }
+      }
+    }
+
+    return { ops, updatedConns }
+  }
+  // コネクターの始点・終点マーカー形状を変更（複数一括も対応）
+  const setConnectorArrows = async (
+    connectorIds: string[],
+    changes: { startArrow?: ArrowHeadStyle; endArrow?: ArrowHeadStyle },
+  ) => {
+    const current = doc()
+    if (!current || !connectorIds.length || busy()) return
+
+    const nextConnMap: Record<string, ConnectorRecord> = { ...connectors() }
+    let changed = false
+
+    for (const cid of connectorIds) {
+      const rec = nextConnMap[cid]
+      if (!rec) continue
+      nextConnMap[cid] = {
+        ...rec,
+        ...(changes.startArrow !== undefined
+          ? { startArrow: changes.startArrow }
+          : {}),
+        ...(changes.endArrow !== undefined
+          ? { endArrow: changes.endArrow }
+          : {}),
+      }
+      changed = true
+    }
+
+    if (!changed) return
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(ops, 'コネクターの端点形状を変更しました')
+    }
+  }
+
+  // コネクター中央にテキストラベルを配置・更新・削除（空文字で削除）
+  const setConnectorLabel = async (connectorId: string, rawText: string) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || busy()) return
+
+    const trimmed = rawText.trim()
+    const existingLabel = rec.labelId
+      ? current.scene.nodes.find((n: any) => n.id === rec.labelId)
+      : null
+
+    // 1. 空文字が入力された場合は既存ラベルを削除
+    if (!trimmed) {
+      const nextConnMap = {
+        ...connectors(),
+        [connectorId]: { ...rec, labelId: undefined },
+      }
+      setConnectors(nextConnMap)
+      if (existingLabel) {
+        await edit(
+          [{ type: 'delete', ids: [existingLabel.id] }],
+          'コネクターラベルを削除しました',
+        )
+      }
+      return
+    }
+
+    // 2. すでにラベルが存在する場合は文言を更新
+    if (existingLabel) {
+      if (existingLabel.text !== trimmed) {
+        await edit(
+          [
+            {
+              type: 'update',
+              id: existingLabel.id,
+              changes: { text: trimmed },
+            },
+          ],
+          'コネクターラベルを更新しました',
+        )
+      }
+      return
+    }
+
+    // 3. 新規ラベル <text> をコネクター中央座標に生成
+    setBusy(true)
+    try {
+      const nodeMap = new Map<string, any>(
+        current.scene.nodes.map((n: any) => [n.id, n]),
+      )
+      const startBox =
+        rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
+          : null
+      const endBox =
+        rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
+          : null
+
+      const pts = computeConnectorPoints(
+        rec.start,
+        rec.end,
+        rec.style,
+        startBox,
+        endBox,
+      )
+      const mid = getRouteMidpoint(pts)
+      const labelId = `conn-label-${Date.now().toString(36)}`
+      const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
+      const escapedText = trimmed
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+
+      const labelSvg = `<text id="${labelId}" x="${mid.x}" y="${Number((mid.y - 8).toFixed(2))}" font-family="${fontFamily}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
+
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${labelSvg}\n</svg>\n`,
+      )
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      )
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      )
+
+      setConnectors(prev => ({
+        ...prev,
+        [connectorId]: { ...rec, labelId },
+      }))
+      await syncExportAndSave(next)
+      setSelectedIds(new Set([connectorId]))
+      notify('コネクターにラベルを配置しました')
+    } catch (e: any) {
+      notify(e.message || 'ラベルの配置に失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
+  const buildAllConnectorOps__ = (
     sceneNodes: any[],
     connMap: Record<string, ConnectorRecord>,
     useLineJump = lineJump(),
@@ -9011,6 +9772,8 @@ export function createEditorStore() {
     addFontFile,
     exportArtifact,
     selectObject,
+    setConnectorArrows,
+    setConnectorLabel,
   }
 }
 
@@ -10559,6 +11322,105 @@ summary.button-outline:hover {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* レイヤー行の選択ボタンと▲▼順序変更ボタン */
+.layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 0;
+}
+
+.layer-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.layer-select-btn:hover:not(:disabled) {
+  background: transparent !important;
+}
+
+.layer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.layer-icon-text {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.layer-icon-connector {
+  color: #2563eb;
+}
+
+.layer-icon-shape {
+  color: #64748b;
+}
+
+.layer-row[aria-pressed="true"] .layer-icon,
+.layer-row.is-selected .layer-icon {
+  color: var(--accent);
+}
+
+.layer-row[aria-pressed="true"]:after {
+  display: none;
+}
+
+.layer-order-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+
+.layer-row:hover .layer-order-actions,
+.layer-row.is-selected .layer-order-actions {
+  opacity: 1;
+}
+
+.layer-order-btn {
+  width: 18px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 8px;
+  line-height: 1;
+  color: var(--text-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.layer-order-btn:hover:not(:disabled) {
+  background: var(--panel-sub);
+  border-color: var(--line-strong);
+  color: var(--accent);
+}
+
+.layer-order-btn:disabled {
+  opacity: 0.2;
+}
+
 
 ```
 

@@ -14,17 +14,21 @@ import {
 
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
   type ConnectorEndpoint,
+  type ArrowHeadStyle,
   type LineSegment,
   resolvePortPosition,
   computeConnectorPoints,
   buildConnectorCommands,
   computePathBox,
   extractSegments,
+  getRouteMidpoint,
 } from '../core/connectorRouting'
+
 
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
@@ -390,8 +394,275 @@ export function createEditorStore() {
       }
     }, 0)
   }
-  // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
+
+  // 全コネクターの最新ルート・始点終点マーカー・交差飛び越し・ラベル位置を再計算
   const buildAllConnectorOps = (
+    sceneNodes: any[],
+    connMap: Record<string, ConnectorRecord>,
+    useLineJump = lineJump(),
+  ) => {
+    const nodeMap = new Map<string, any>(sceneNodes.map((n: any) => [n.id, n]))
+    const updatedConns: Record<string, ConnectorRecord> = { ...connMap }
+    const routedList: {
+      id: string
+      rec: ConnectorRecord
+      points: [number, number][]
+      segments: LineSegment[]
+    }[] = []
+
+    for (const rec of Object.values(connMap)) {
+      const connNode = nodeMap.get(rec.id)
+      if (!connNode || connNode.kind !== 'path') continue
+
+      let nextStart = { ...rec.start }
+      let nextEnd = { ...rec.end }
+
+      if (rec.start.nodeId) {
+        const target = nodeMap.get(rec.start.nodeId)
+        if (target && target.kind === 'path') {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.start.port,
+            rec.start.t ?? 0.5,
+          )
+          nextStart = { ...nextStart, x: p.x, y: p.y }
+        }
+      }
+      if (rec.end.nodeId) {
+        const target = nodeMap.get(rec.end.nodeId)
+        if (target && target.kind === 'path') {
+          const p = resolvePortPosition(
+            computePathBox(target.commands),
+            rec.end.port,
+            rec.end.t ?? 0.5,
+          )
+          nextEnd = { ...nextEnd, x: p.x, y: p.y }
+        }
+      }
+
+      const nextRec: ConnectorRecord = {
+        ...rec,
+        start: nextStart,
+        end: nextEnd,
+      }
+      updatedConns[rec.id] = nextRec
+
+      const startBox =
+        nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(nextStart.nodeId).commands)
+          : null
+      const endBox =
+        nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
+          : null
+
+      const pts = computeConnectorPoints(
+        nextStart,
+        nextEnd,
+        rec.style,
+        startBox,
+        endBox,
+      )
+      routedList.push({
+        id: rec.id,
+        rec: nextRec,
+        points: pts,
+        segments: extractSegments(pts),
+      })
+    }
+    const ops: any[] = []
+    for (const item of routedList) {
+      const otherSegments = routedList
+        .filter(other => other.id !== item.id)
+        .flatMap(other => other.segments)
+
+      const cmds = buildConnectorCommands(item.points, 11, {
+        lineJump: useLineJump,
+        otherSegments,
+        startArrow: item.rec.startArrow ?? 'none',
+        endArrow: item.rec.endArrow ?? 'arrow',
+      })
+
+      const existing = nodeMap.get(item.id)
+      if (existing && JSON.stringify(existing.commands) !== JSON.stringify(cmds)) {
+        ops.push({
+          type: 'setCommands',
+          id: item.id,
+          commands: cmds,
+        })
+      }
+
+      // 紐づくテキストラベルが存在する場合、線の新しい中央座標へ自動移動
+      if (item.rec.labelId) {
+        const labelNode = nodeMap.get(item.rec.labelId)
+        if (labelNode && labelNode.kind === 'text') {
+          const mid = getRouteMidpoint(item.points)
+          const targetY = Number((mid.y - 8).toFixed(2))
+          const dx = mid.x - labelNode.x
+          const dy = targetY - labelNode.y
+          if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+            ops.push({
+              type: 'translate',
+              ids: [item.rec.labelId],
+              dx: Number(dx.toFixed(2)),
+              dy: Number(dy.toFixed(2)),
+            })
+          }
+        } else {
+          // ラベル側が削除されていたらリンクを解除
+          updatedConns[item.id] = { ...item.rec, labelId: undefined }
+        }
+      }
+    }
+
+    return { ops, updatedConns }
+  }
+  // コネクターの始点・終点マーカー形状を変更（複数一括も対応）
+  const setConnectorArrows = async (
+    connectorIds: string[],
+    changes: { startArrow?: ArrowHeadStyle; endArrow?: ArrowHeadStyle },
+  ) => {
+    const current = doc()
+    if (!current || !connectorIds.length || busy()) return
+
+    const nextConnMap: Record<string, ConnectorRecord> = { ...connectors() }
+    let changed = false
+
+    for (const cid of connectorIds) {
+      const rec = nextConnMap[cid]
+      if (!rec) continue
+      nextConnMap[cid] = {
+        ...rec,
+        ...(changes.startArrow !== undefined
+          ? { startArrow: changes.startArrow }
+          : {}),
+        ...(changes.endArrow !== undefined
+          ? { endArrow: changes.endArrow }
+          : {}),
+      }
+      changed = true
+    }
+
+    if (!changed) return
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(ops, 'コネクターの端点形状を変更しました')
+    }
+  }
+
+  // コネクター中央にテキストラベルを配置・更新・削除（空文字で削除）
+  const setConnectorLabel = async (connectorId: string, rawText: string) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || busy()) return
+
+    const trimmed = rawText.trim()
+    const existingLabel = rec.labelId
+      ? current.scene.nodes.find((n: any) => n.id === rec.labelId)
+      : null
+
+    // 1. 空文字が入力された場合は既存ラベルを削除
+    if (!trimmed) {
+      const nextConnMap = {
+        ...connectors(),
+        [connectorId]: { ...rec, labelId: undefined },
+      }
+      setConnectors(nextConnMap)
+      if (existingLabel) {
+        await edit(
+          [{ type: 'delete', ids: [existingLabel.id] }],
+          'コネクターラベルを削除しました',
+        )
+      }
+      return
+    }
+
+    // 2. すでにラベルが存在する場合は文言を更新
+    if (existingLabel) {
+      if (existingLabel.text !== trimmed) {
+        await edit(
+          [
+            {
+              type: 'update',
+              id: existingLabel.id,
+              changes: { text: trimmed },
+            },
+          ],
+          'コネクターラベルを更新しました',
+        )
+      }
+      return
+    }
+
+    // 3. 新規ラベル <text> をコネクター中央座標に生成
+    setBusy(true)
+    try {
+      const nodeMap = new Map<string, any>(
+        current.scene.nodes.map((n: any) => [n.id, n]),
+      )
+      const startBox =
+        rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
+          : null
+      const endBox =
+        rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
+          : null
+
+      const pts = computeConnectorPoints(
+        rec.start,
+        rec.end,
+        rec.style,
+        startBox,
+        endBox,
+      )
+      const mid = getRouteMidpoint(pts)
+      const labelId = `conn-label-${Date.now().toString(36)}`
+      const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
+      const escapedText = trimmed
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+
+      const labelSvg = `<text id="${labelId}" x="${mid.x}" y="${Number((mid.y - 8).toFixed(2))}" font-family="${fontFamily}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
+
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${labelSvg}\n</svg>\n`,
+      )
+      const candidate = await createEditorDocument(
+        updatedSvg,
+        conversionOptions(),
+      )
+      const next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      )
+
+      setConnectors(prev => ({
+        ...prev,
+        [connectorId]: { ...rec, labelId },
+      }))
+      await syncExportAndSave(next)
+      setSelectedIds(new Set([connectorId]))
+      notify('コネクターにラベルを配置しました')
+    } catch (e: any) {
+      notify(e.message || 'ラベルの配置に失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
+  const buildAllConnectorOps__ = (
     sceneNodes: any[],
     connMap: Record<string, ConnectorRecord>,
     useLineJump = lineJump(),
@@ -1431,6 +1702,8 @@ export function createEditorStore() {
     addFontFile,
     exportArtifact,
     selectObject,
+    setConnectorArrows,
+    setConnectorLabel,
   }
 }
 
