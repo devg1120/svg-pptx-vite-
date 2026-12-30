@@ -1,7 +1,7 @@
-import { createSignal, createMemo, createEffect } from "solid-js";
+import { createSignal, createMemo, createEffect } from 'solid-js'
 
-import JSZip from "jszip";
-import { create } from "fontkit";
+import JSZip from 'jszip'
+import { create } from 'fontkit'
 import {
   createEditorDocument,
   validateEditorDocument,
@@ -10,10 +10,9 @@ import {
   redoEditorEdit,
   replaceEditorDocument,
   exportEditorDocument,
-} from "../core/index.js";
+} from '../core/index.js'
 
-import { inlineSvgStyles } from "../core/inlineSvgStyles";
-
+import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
 import {
   type ConnectorRecord,
@@ -25,22 +24,21 @@ import {
   buildConnectorCommands,
   computePathBox,
   extractSegments,
-} from "../core/connectorRouting";
+} from '../core/connectorRouting'
 
-
-import abelRegularUrl from "../../examples/fonts/Abel-Regular.ttf?url";
-import notoSansJpUrl from "../../examples/fonts/NotoSansJP-Regular.ttf?url";
-import notoSansJpBoldUrl from "../../examples/fonts/NotoSansJP-Bold.ttf?url";
+import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
+import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
+import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
 
 export interface LoadedFontSpec {
-  family: string;
-  bytes: Uint8Array;
-  weight: 400 | 700;
-  style: "normal" | "italic";
+  family: string
+  bytes: Uint8Array
+  weight: 400 | 700
+  style: 'normal' | 'italic'
 }
 
 const DEFAULT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
-</svg>`;
+</svg>`
 
 const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
   <!-- ヘッダーアクセント＆タイトル -->
@@ -92,190 +90,176 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
 
   <!-- フッターノート -->
   <text id="footer-note" x="64" y="498" font-family="Noto Sans JP" font-size="11" font-weight="400" text-anchor="start" fill="#94A3B8">任意のテキストや図形をクリックして編集をお試しください</text>
-</svg>`;
+</svg>`
 
-const STORAGE_KEY = "svg-pptx-editor-session-v1";
-const THEME_STORAGE_KEY = "svg-pptx-editor-theme-v1";
-const CONNECTOR_STORAGE_KEY = "svg-pptx-editor-connectors-v1";
-const LINE_JUMP_STORAGE_KEY = "svg-pptx-editor-line-jump-v1";
-const PORT_COUNTS_STORAGE_KEY = "svg-pptx-editor-port-counts-v1";
+const STORAGE_KEY = 'svg-pptx-editor-session-v1'
+const THEME_STORAGE_KEY = 'svg-pptx-editor-theme-v1'
+const CONNECTOR_STORAGE_KEY = 'svg-pptx-editor-connectors-v1'
+const LINE_JUMP_STORAGE_KEY = 'svg-pptx-editor-line-jump-v1'
+const PORT_COUNTS_STORAGE_KEY = 'svg-pptx-editor-port-counts-v1'
 
 export type AddShapeKind =
-  | "text"
-  | "rect"
-  | "round-rect"
-  | "circle"
-  | "ellipse"
-  | "triangle"
-  | "parallelogram"
-  | "hexagon"
-  | "cylinder"
-  | "star"
-  | "callout"
-  | "brace"
-  | "line"
-  | "arrow"
-  | "double-arrow"
-  | "dashed-arrow"
-  | "elbow-arrow";
+  | 'text'
+  | 'rect'
+  | 'round-rect'
+  | 'circle'
+  | 'ellipse'
+  | 'triangle'
+  | 'parallelogram'
+  | 'hexagon'
+  | 'cylinder'
+  | 'star'
+  | 'callout'
+  | 'brace'
+  | 'line'
+  | 'arrow'
+  | 'double-arrow'
+  | 'dashed-arrow'
+  | 'elbow-arrow'
 
 export function createEditorStore() {
-  const [doc, setDoc] = createSignal<any>(null);
-  const [svgPreview, setSvgPreview] = createSignal<string>("");
-  const [docName, setDocName] = createSignal<string>("Untitled.svg");
-  const [fonts, setFonts] = createSignal<LoadedFontSpec[]>([]);
-  const [selectedIds, setSelectedIds] = createSignal<Set<string>>(new Set());
-  const [busy, setBusy] = createSignal<boolean>(false);
+  const [doc, setDoc] = createSignal<any>(null)
+  const [svgPreview, setSvgPreview] = createSignal<string>('')
+  const [docName, setDocName] = createSignal<string>('Untitled.svg')
+  const [fonts, setFonts] = createSignal<LoadedFontSpec[]>([])
+  const [selectedIds, setSelectedIds] = createSignal<Set<string>>(new Set())
+  const [busy, setBusy] = createSignal<boolean>(false)
   const [notice, setNotice] = createSignal<{
-    message: string;
-    error: boolean;
-  } | null>(null);
-  const [zoom, setZoom] = createSignal<string>("fit");
-  const [activeExample, setActiveExample] = createSignal<string | null>(null);
+    message: string
+    error: boolean
+  } | null>(null)
+  const [zoom, setZoom] = createSignal<string>('fit')
+  const [activeExample, setActiveExample] = createSignal<string | null>(null)
 
-  const getInitialTheme = (): "light" | "dark" => {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "light" || saved === "dark") return saved;
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  };
+  const getInitialTheme = (): 'light' | 'dark' => {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY)
+    if (saved === 'light' || saved === 'dark') return saved
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
 
-  const [theme, setTheme] = createSignal<"light" | "dark">(getInitialTheme());
-  const [clipboard, setClipboard] = createSignal<any[]>([]);
+  const [theme, setTheme] = createSignal<'light' | 'dark'>(getInitialTheme())
+  const [clipboard, setClipboard] = createSignal<any[]>([])
 
-  const [connectors, setConnectors] = createSignal<
-    Record<string, ConnectorRecord>
-  >({});
-  const [connectorMode, setConnectorMode] = createSignal<ConnectorStyle | null>(
-    null,
-  );
+  const [connectors, setConnectors] = createSignal<Record<string, ConnectorRecord>>({})
+  const [connectorMode, setConnectorMode] = createSignal<ConnectorStyle | null>(null)
   const [lineJump, setLineJump] = createSignal<boolean>(
-    localStorage.getItem(LINE_JUMP_STORAGE_KEY) !== "false",
-  );
+    localStorage.getItem(LINE_JUMP_STORAGE_KEY) !== 'false',
+  )
 
-
-  const [nodePortCounts, setNodePortCounts] = createSignal<
-    Record<string, number>
-  >({});
+  const [nodePortCounts, setNodePortCounts] = createSignal<Record<string, number>>({})
 
   // 指定図形（複数可）の1辺あたり接続ポイント数を変更（1〜8）
   const setNodePortCount = (ids: string[], count: number) => {
-    const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)));
-    setNodePortCounts((prev) => {
-      const next = { ...prev };
+    const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)))
+    setNodePortCounts(prev => {
+      const next = { ...prev }
       for (const id of ids) {
         if (clamped === 1) {
-          delete next[id]; // デフォルト(1)はストレージ節約のため削除
+          delete next[id] // デフォルト(1)はストレージ節約のため削除
         } else {
-          next[id] = clamped;
+          next[id] = clamped
         }
       }
       try {
-        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify(next))
       } catch {
         // ignore
       }
-      return next;
-    });
-  };
+      return next
+    })
+  }
 
   // 選択中オブジェクトをクリップボードへコピー
   const copySelected = () => {
-    const targets = selectedNodes();
-    if (!targets.length) return;
-    setClipboard(JSON.parse(JSON.stringify(targets)));
-    notify(`${targets.length}個のオブジェクトをコピーしました`);
-  };
+    const targets = selectedNodes()
+    if (!targets.length) return
+    setClipboard(JSON.parse(JSON.stringify(targets)))
+    notify(`${targets.length}個のオブジェクトをコピーしました`)
+  }
 
   // クリップボード（または直接指定されたノード配列）から貼り付け
   const pasteObjects = async (offset = 24, sourceItems?: any[]) => {
-    const current = doc();
-    const items = sourceItems ?? clipboard();
-    if (!current || !items.length || busy()) return;
+    const current = doc()
+    const items = sourceItems ?? clipboard()
+    if (!current || !items.length || busy()) return
 
-    setBusy(true);
+    setBusy(true)
     try {
-      const newIds: string[] = [];
-      const shadowUpdates: any[] = [];
+      const newIds: string[] = []
+      const shadowUpdates: any[] = []
 
       const svgFragments = items.map((node: any, idx: number) => {
-        const uid = `copy-${Date.now().toString(36)}-${idx}`;
-        newIds.push(uid);
+        const uid = `copy-${Date.now().toString(36)}-${idx}`
+        newIds.push(uid)
 
         const fill = node.fill
           ? `fill="#${node.fill.color}" fill-opacity="${node.fill.opacity}"`
-          : 'fill="none"';
+          : 'fill="none"'
 
-        if (node.kind === "path") {
+        if (node.kind === 'path') {
           const shiftedCommands = node.commands
             .map((cmd: any[]) =>
-              cmd
-                .map((val, i) => (i === 0 ? val : Number(val) + offset))
-                .join(" "),
+              cmd.map((val, i) => (i === 0 ? val : Number(val) + offset)).join(' '),
             )
-            .join(" ");
+            .join(' ')
 
-          const s = node.stroke;
+          const s = node.stroke
           const stroke = s
-            ? ` stroke="#${s.color}" stroke-opacity="${s.opacity}" stroke-width="${s.width}" stroke-linecap="${s.linecap}" stroke-linejoin="${s.linejoin}" stroke-miterlimit="${s.miterlimit}"${s.dash ? ` stroke-dasharray="${s.dash.join(" ")}"` : ""}`
-            : "";
+            ? ` stroke="#${s.color}" stroke-opacity="${s.opacity}" stroke-width="${s.width}" stroke-linecap="${s.linecap}" stroke-linejoin="${s.linejoin}" stroke-miterlimit="${s.miterlimit}"${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}`
+            : ''
 
           if (node.shadow) {
             shadowUpdates.push({
-              type: "update",
+              type: 'update',
               id: uid,
               changes: { shadow: { ...node.shadow } },
-            });
+            })
           }
 
-          return `<path id="${uid}" d="${shiftedCommands}" ${fill}${stroke}/>`;
+          return `<path id="${uid}" d="${shiftedCommands}" ${fill}${stroke}/>`
         } else {
           const escapedText = String(node.text)
-            .replaceAll("&", "&amp;")
-            .replaceAll("<", "&lt;")
-            .replaceAll(">", "&gt;")
-            .replaceAll('"', "&quot;");
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
 
-          return `<text id="${uid}" x="${node.x + offset}" y="${node.y + offset}" font-family="${node.fontFamily}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escapedText}</text>`;
+          return `<text id="${uid}" x="${node.x + offset}" y="${node.y + offset}" font-family="${node.fontFamily}" font-size="${node.fontSize}" font-weight="${node.fontWeight}" font-style="${node.fontStyle}" text-anchor="${node.anchor}" xml:space="preserve" ${fill}>${escapedText}</text>`
         }
-      });
+      })
 
       const updatedSvg = current.sourceSvg.replace(
         /<\/svg>\s*$/i,
-        `${svgFragments.join("\n")}\n</svg>\n`,
-      );
+        `${svgFragments.join('\n')}\n</svg>\n`,
+      )
 
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      );
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
+      )
 
       if (shadowUpdates.length > 0) {
         next = await applyEditorEdits(
           next,
           {
             baseRevision: next.revision,
-            actor: "human",
+            actor: 'human',
             operations: shadowUpdates,
           },
           conversionOptions(),
-        );
+        )
       }
 
-      await syncExportAndSave(next);
-      setSelectedIds(new Set(newIds));
+      await syncExportAndSave(next)
+      setSelectedIds(new Set(newIds))
 
       // 連続貼り付け用に、ずらした座標の配列をクリップボードへ保存
       setClipboard(
         items.map((node: any) =>
-          node.kind === "path"
+          node.kind === 'path'
             ? {
                 ...node,
                 commands: node.commands.map((cmd: any[]) =>
@@ -284,104 +268,100 @@ export function createEditorStore() {
               }
             : { ...node, x: node.x + offset, y: node.y + offset },
         ),
-      );
-      notify(`${newIds.length}個のオブジェクトを複製・貼り付けしました`);
+      )
+      notify(`${newIds.length}個のオブジェクトを複製・貼り付けしました`)
     } catch (e: any) {
-      notify(e.message || "貼り付けに失敗しました", true);
+      notify(e.message || '貼り付けに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 選択中オブジェクトをその場で複製（ボタンや Ctrl+D 用）
   const duplicateSelected = async () => {
-    const targets = selectedNodes();
-    if (!targets.length || busy()) return;
-    await pasteObjects(24, JSON.parse(JSON.stringify(targets)));
-  };
+    const targets = selectedNodes()
+    if (!targets.length || busy()) return
+    await pasteObjects(24, JSON.parse(JSON.stringify(targets)))
+  }
 
   // Solid 2.0 の createEffect(compute, effect) で DOM 属性と localStorage を同期
   createEffect(
     () => theme(),
-    (current) => {
-      document.documentElement.dataset.theme = current;
+    current => {
+      document.documentElement.dataset.theme = current
       try {
-        localStorage.setItem(THEME_STORAGE_KEY, current);
+        localStorage.setItem(THEME_STORAGE_KEY, current)
       } catch {
         // ignore
       }
     },
-  );
+  )
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  };
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
+  }
 
   const preloadBundledFonts = async () => {
-    const urls = [notoSansJpUrl, notoSansJpBoldUrl, abelRegularUrl];
-    const loaded: LoadedFontSpec[] = [];
+    const urls = [notoSansJpUrl, notoSansJpBoldUrl, abelRegularUrl]
+    const loaded: LoadedFontSpec[] = []
 
     for (const url of urls) {
       try {
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        const parsed = create(Buffer.from(bytes));
-        const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
+        const res = await fetch(url)
+        if (!res.ok) continue
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        const parsed = create(Buffer.from(bytes))
+        const weight = parsed['OS/2']?.usWeightClass === 700 ? 700 : 400
         const isItalic = Boolean(
           parsed.italicAngle ||
-            parsed.head?.macStyle?.italic ||
-            parsed["OS/2"]?.fsSelection?.italic,
-        );
+          parsed.head?.macStyle?.italic ||
+          parsed['OS/2']?.fsSelection?.italic,
+        )
         loaded.push({
           family: parsed.familyName,
           bytes,
           weight,
-          style: isItalic ? "italic" : "normal",
-        });
+          style: isItalic ? 'italic' : 'normal',
+        })
       } catch {
         // 読み込み失敗時はスキップ
       }
     }
 
     if (loaded.length) {
-      setFonts((prev) => [...prev, ...loaded]);
+      setFonts(prev => [...prev, ...loaded])
     }
-  };
+  }
 
-  let noticeTimer: number | undefined;
+  let noticeTimer: number | undefined
 
   const notify = (message: string, error = false) => {
-    window.clearTimeout(noticeTimer);
-    setNotice({ message, error });
+    window.clearTimeout(noticeTimer)
+    setNotice({ message, error })
     if (!error) {
-      noticeTimer = window.setTimeout(() => setNotice(null), 4500);
+      noticeTimer = window.setTimeout(() => setNotice(null), 4500)
     }
-  };
+  }
 
   const conversionOptions = createMemo(() => ({
     fonts: fonts(),
-    title: docName().replace(/\.[^.]+$/, ""),
-  }));
+    title: docName().replace(/\.[^.]+$/, ''),
+  }))
 
-  const nodes = createMemo(() => doc()?.scene?.nodes ?? []);
-  const selectedNodes = createMemo(() =>
-    nodes().filter((n: any) => selectedIds().has(n.id)),
-  );
-  const canUndo = createMemo(() => Boolean(doc()?.history?.past?.length));
-  const canRedo = createMemo(() => Boolean(doc()?.history?.future?.length));
+  const nodes = createMemo(() => doc()?.scene?.nodes ?? [])
+  const selectedNodes = createMemo(() => nodes().filter((n: any) => selectedIds().has(n.id)))
+  const canUndo = createMemo(() => Boolean(doc()?.history?.past?.length))
+  const canRedo = createMemo(() => Boolean(doc()?.history?.future?.length))
 
   const syncExportAndSave = async (nextDoc: any, nextName = docName()) => {
-    const validIds = new Set<string>(nextDoc.scene.nodes.map((n: any) => n.id));
-    setSelectedIds(
-      (prev) => new Set([...prev].filter((id) => validIds.has(id))),
-    );
+    const validIds = new Set<string>(nextDoc.scene.nodes.map((n: any) => n.id))
+    setSelectedIds(prev => new Set([...prev].filter(id => validIds.has(id))))
 
     // 削除されたコネクターや接続先が消えたコネクター情報を整理
-    setConnectors((prev) => {
-      const next: Record<string, ConnectorRecord> = {};
+    setConnectors(prev => {
+      const next: Record<string, ConnectorRecord> = {}
       for (const [cid, rec] of Object.entries(prev)) {
-        if (!validIds.has(cid)) continue;
+        if (!validIds.has(cid)) continue
         next[cid] = {
           ...rec,
           start:
@@ -392,53 +372,45 @@ export function createEditorStore() {
             rec.end.nodeId && !validIds.has(rec.end.nodeId)
               ? { ...rec.end, nodeId: null }
               : rec.end,
-        };
+        }
       }
-      return next;
-    });
+      return next
+    })
 
-    setDoc(nextDoc);
-    setDocName(nextName);
-    setSvgPreview(nextDoc.sourceSvg);
+    setDoc(nextDoc)
+    setDocName(nextName)
+    setSvgPreview(nextDoc.sourceSvg)
 
     window.setTimeout(() => {
       try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ name: nextName, document: nextDoc }),
-        );
-        localStorage.setItem(
-          CONNECTOR_STORAGE_KEY,
-          JSON.stringify(connectors()),
-        );
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: nextName, document: nextDoc }))
+        localStorage.setItem(CONNECTOR_STORAGE_KEY, JSON.stringify(connectors()))
       } catch {
         // ignore
       }
-    }, 0);
-  };
+    }, 0)
+  }
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
   const buildAllConnectorOps = (
     sceneNodes: any[],
     connMap: Record<string, ConnectorRecord>,
     useLineJump = lineJump(),
   ) => {
-    const nodeMap = new Map<string, any>(
-      sceneNodes.map((n: any) => [n.id, n]),
-    );
-    const updatedConns: Record<string, ConnectorRecord> = { ...connMap };
+    const nodeMap = new Map<string, any>(sceneNodes.map((n: any) => [n.id, n]))
+    const updatedConns: Record<string, ConnectorRecord> = { ...connMap }
     const routedList: {
-      id: string;
-      points: [number, number][];
-      segments: LineSegment[];
-    }[] = [];
+      id: string
+      points: [number, number][]
+      segments: LineSegment[]
+    }[] = []
 
     for (const rec of Object.values(connMap)) {
-      const connNode = nodeMap.get(rec.id);
-      if (!connNode || connNode.kind !== "path") continue;
+      const connNode = nodeMap.get(rec.id)
+      if (!connNode || connNode.kind !== 'path') continue
 
-      let nextStart = { ...rec.start };
-      let nextEnd = { ...rec.end };
-/*
+      let nextStart = { ...rec.start }
+      let nextEnd = { ...rec.end }
+      /*
       if (rec.start.nodeId) {
         const target = nodeMap.get(rec.start.nodeId);
         if (target && target.kind === "path") {
@@ -457,376 +429,335 @@ export function createEditorStore() {
       }
 */
       if (rec.start.nodeId) {
-        const target = nodeMap.get(rec.start.nodeId);
-        if (target && target.kind === "path") {
+        const target = nodeMap.get(rec.start.nodeId)
+        if (target && target.kind === 'path') {
           const p = resolvePortPosition(
             computePathBox(target.commands),
             rec.start.port,
             rec.start.t ?? 0.5,
-          );
-          nextStart = { ...nextStart, x: p.x, y: p.y };
+          )
+          nextStart = { ...nextStart, x: p.x, y: p.y }
         }
       }
       if (rec.end.nodeId) {
-        const target = nodeMap.get(rec.end.nodeId);
-        if (target && target.kind === "path") {
+        const target = nodeMap.get(rec.end.nodeId)
+        if (target && target.kind === 'path') {
           const p = resolvePortPosition(
             computePathBox(target.commands),
             rec.end.port,
             rec.end.t ?? 0.5,
-          );
-          nextEnd = { ...nextEnd, x: p.x, y: p.y };
+          )
+          nextEnd = { ...nextEnd, x: p.x, y: p.y }
         }
       }
 
-      updatedConns[rec.id] = { ...rec, start: nextStart, end: nextEnd };
+      updatedConns[rec.id] = { ...rec, start: nextStart, end: nextEnd }
 
       const startBox =
-        nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === "path"
+        nextStart.nodeId && nodeMap.get(nextStart.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextStart.nodeId).commands)
-          : null;
+          : null
       const endBox =
-        nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === "path"
+        nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
-          : null;
+          : null
 
-      const pts = computeConnectorPoints(
-        nextStart,
-        nextEnd,
-        rec.style,
-        startBox,
-        endBox,
-      );
+      const pts = computeConnectorPoints(nextStart, nextEnd, rec.style, startBox, endBox)
       routedList.push({
         id: rec.id,
         points: pts,
         segments: extractSegments(pts),
-      });
+      })
     }
 
-    const ops: any[] = [];
+    const ops: any[] = []
     for (const item of routedList) {
       const otherSegments = routedList
-        .filter((other) => other.id !== item.id)
-        .flatMap((other) => other.segments);
+        .filter(other => other.id !== item.id)
+        .flatMap(other => other.segments)
 
       const cmds = buildConnectorCommands(item.points, 11, {
         lineJump: useLineJump,
         otherSegments,
-      });
+      })
 
-      const existing = nodeMap.get(item.id);
-      if (
-        existing &&
-        JSON.stringify(existing.commands) !== JSON.stringify(cmds)
-      ) {
+      const existing = nodeMap.get(item.id)
+      if (existing && JSON.stringify(existing.commands) !== JSON.stringify(cmds)) {
         ops.push({
-          type: "setCommands",
+          type: 'setCommands',
           id: item.id,
           commands: cmds,
-        });
+        })
       }
     }
 
-    return { ops, updatedConns };
-  };
+    return { ops, updatedConns }
+  }
 
   // 交差飛び越し記法（Line Jump）の ON / OFF 切り替え
   const toggleLineJump = async () => {
-    const nextVal = !lineJump();
-    setLineJump(nextVal);
+    const nextVal = !lineJump()
+    setLineJump(nextVal)
     try {
-      localStorage.setItem(LINE_JUMP_STORAGE_KEY, String(nextVal));
+      localStorage.setItem(LINE_JUMP_STORAGE_KEY, String(nextVal))
     } catch {
       // ignore
     }
 
-    const current = doc();
+    const current = doc()
     if (!current || Object.keys(connectors()).length === 0) {
       notify(
         nextVal
-          ? "コネクター交差の飛び越し記法を ON にしました"
-          : "コネクター交差の飛び越し記法を OFF にしました",
-      );
-      return;
+          ? 'コネクター交差の飛び越し記法を ON にしました'
+          : 'コネクター交差の飛び越し記法を OFF にしました',
+      )
+      return
     }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      connectors(),
-      nextVal,
-    );
-    setConnectors(updatedConns);
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, connectors(), nextVal)
+    setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(
         ops,
-        nextVal
-          ? "交差の飛び越し記法を ON にしました"
-          : "交差の飛び越し記法を OFF にしました",
-      );
+        nextVal ? '交差の飛び越し記法を ON にしました' : '交差の飛び越し記法を OFF にしました',
+      )
     } else {
       notify(
         nextVal
-          ? "コネクター交差の飛び越し記法を ON にしました"
-          : "コネクター交差の飛び越し記法を OFF にしました",
-      );
+          ? 'コネクター交差の飛び越し記法を ON にしました'
+          : 'コネクター交差の飛び越し記法を OFF にしました',
+      )
     }
-  };
+  }
 
   // 初期化（保存済みセッションがあれば復元）
   const initialize = async () => {
-    setBusy(true);
+    setBusy(true)
     try {
-      await preloadBundledFonts();
-      const savedRaw = localStorage.getItem(STORAGE_KEY);
+      await preloadBundledFonts()
+      const savedRaw = localStorage.getItem(STORAGE_KEY)
       if (savedRaw) {
-        const saved = JSON.parse(savedRaw);
+        const saved = JSON.parse(savedRaw)
 
         try {
-          const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY);
-          if (savedConn) setConnectors(JSON.parse(savedConn));
-	  const savedPorts = localStorage.getItem(PORT_COUNTS_STORAGE_KEY);
-         if (savedPorts) setNodePortCounts(JSON.parse(savedPorts));
-
+          const savedConn = localStorage.getItem(CONNECTOR_STORAGE_KEY)
+          if (savedConn) setConnectors(JSON.parse(savedConn))
+          const savedPorts = localStorage.getItem(PORT_COUNTS_STORAGE_KEY)
+          if (savedPorts) setNodePortCounts(JSON.parse(savedPorts))
         } catch {
           // ignore
         }
 
-        const restored = await validateEditorDocument(
-          saved.document,
-          conversionOptions(),
-        );
-        await syncExportAndSave(restored, saved.name || "Restored.svg");
-        return;
+        const restored = await validateEditorDocument(saved.document, conversionOptions())
+        await syncExportAndSave(restored, saved.name || 'Restored.svg')
+        return
       }
-      const initial = await createEditorDocument(
-        DEFAULT_SVG,
-        conversionOptions(),
-      );
-      await syncExportAndSave(initial, "Init.svg");
+      const initial = await createEditorDocument(DEFAULT_SVG, conversionOptions())
+      await syncExportAndSave(initial, 'Init.svg')
     } catch (e: any) {
-      const fallback = await createEditorDocument(DEFAULT_SVG, { fonts: [] });
-      await syncExportAndSave(fallback, "Init.svg");
-      notify(e.message || "初期スライドを読み込みました", false);
+      const fallback = await createEditorDocument(DEFAULT_SVG, { fonts: [] })
+      await syncExportAndSave(fallback, 'Init.svg')
+      notify(e.message || '初期スライドを読み込みました', false)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const show_sample = async () => {
-    if (busy()) return;
-    setBusy(true);
+    if (busy()) return
+    setBusy(true)
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(CONNECTOR_STORAGE_KEY);
-      setConnectors({});
-      setConnectorMode(null);
-localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
-setNodePortCounts({});
+      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(CONNECTOR_STORAGE_KEY)
+      setConnectors({})
+      setConnectorMode(null)
+      localStorage.removeItem(PORT_COUNTS_STORAGE_KEY)
+      setNodePortCounts({})
 
+      setSelectedIds(new Set<string>())
+      setActiveExample(null)
+      setZoom('fit')
 
-      setSelectedIds(new Set<string>());
-      setActiveExample(null);
-      setZoom("fit");
+      const initial = await createEditorDocument(SAMPLE_SVG, conversionOptions())
 
-      const initial = await createEditorDocument(
-        SAMPLE_SVG,
-        conversionOptions(),
-      );
-
-      await syncExportAndSave(initial, "Sample.svg");
-      notify("セッションをリセットして初期スライドに戻しました");
+      await syncExportAndSave(initial, 'Sample.svg')
+      notify('セッションをリセットして初期スライドに戻しました')
     } catch (e: any) {
-      notify(e.message || "リセットに失敗しました", true);
+      notify(e.message || 'リセットに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 編集トランザクション実行（接続中コネクターの自動追従＋交差飛び越し更新付き）
   const edit = async (operations: any[], successMessage?: string) => {
-    const current = doc();
-    if (!current || busy()) return false;
-    setBusy(true);
+    const current = doc()
+    if (!current || busy()) return false
+    setBusy(true)
     try {
       let next = await applyEditorEdits(
         current,
-        { baseRevision: current.revision, actor: "human", operations },
+        { baseRevision: current.revision, actor: 'human', operations },
         conversionOptions(),
-      );
+      )
 
       // 移動・リサイズ・回転・頂点変更・削除があった場合、接続中コネクターと交差ブリッジを自動追従させる
-      const hasGeomOrDeleteOp = operations.some((op) =>
-        [
-          "translate",
-          "scale",
-          "scaleXY",
-          "rotate",
-          "setCommands",
-          "delete",
-        ].includes(op.type),
-      );
-      const connMap = connectors();
+      const hasGeomOrDeleteOp = operations.some(op =>
+        ['translate', 'scale', 'scaleXY', 'rotate', 'setCommands', 'delete'].includes(op.type),
+      )
+      const connMap = connectors()
 
       if (hasGeomOrDeleteOp && Object.keys(connMap).length > 0) {
-        const { ops: followOps, updatedConns } = buildAllConnectorOps(
-          next.scene.nodes,
-          connMap,
-        );
+        const { ops: followOps, updatedConns } = buildAllConnectorOps(next.scene.nodes, connMap)
 
         if (followOps.length > 0) {
           next = await applyEditorEdits(
             next,
             {
               baseRevision: next.revision,
-              actor: "human",
+              actor: 'human',
               operations: followOps,
             },
             conversionOptions(),
-          );
-          setConnectors(updatedConns);
+          )
+          setConnectors(updatedConns)
         }
       }
 
-      await syncExportAndSave(next);
-      if (successMessage) notify(successMessage);
-      return true;
+      await syncExportAndSave(next)
+      if (successMessage) notify(successMessage)
+      return true
     } catch (e: any) {
-      notify(e.message || "変更の適用に失敗しました", true);
-      return false;
+      notify(e.message || '変更の適用に失敗しました', true)
+      return false
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const undo = async () => {
-    const current = doc();
-    if (!current || !canUndo() || busy()) return;
-    setBusy(true);
+    const current = doc()
+    if (!current || !canUndo() || busy()) return
+    setBusy(true)
     try {
       const next = await undoEditorEdit(
         current,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
-      await syncExportAndSave(next);
+      )
+      await syncExportAndSave(next)
     } catch (e: any) {
-      notify(e.message, true);
+      notify(e.message, true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const redo = async () => {
-    const current = doc();
-    if (!current || !canRedo() || busy()) return;
-    setBusy(true);
+    const current = doc()
+    if (!current || !canRedo() || busy()) return
+    setBusy(true)
     try {
       const next = await redoEditorEdit(
         current,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
-      await syncExportAndSave(next);
+      )
+      await syncExportAndSave(next)
     } catch (e: any) {
-      notify(e.message, true);
+      notify(e.message, true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
   // 登録済みフォントの中から、指定テキストの全文字・ウェイトを描画できるフォントを自動選択する
   const pickCompatibleFont = (
     text: string,
     requestedFamily: string,
     weight: 400 | 700 = 400,
   ): string => {
-    const registered = fonts();
-    if (!registered.length) return requestedFamily || "Noto Sans JP";
+    const registered = fonts()
+    if (!registered.length) return requestedFamily || 'Noto Sans JP'
 
-    const cleanRequested = requestedFamily
-      .trim()
-      .replace(/^(['"])(.*)\1$/, "$2");
+    const cleanRequested = requestedFamily.trim().replace(/^(['"])(.*)\1$/, '$2')
 
-    const parsedEntries = registered.map((spec) => {
+    const parsedEntries = registered.map(spec => {
       try {
-        return { spec, font: create(Buffer.from(spec.bytes)) };
+        return { spec, font: create(Buffer.from(spec.bytes)) }
       } catch {
-        return { spec, font: null };
+        return { spec, font: null }
       }
-    });
+    })
 
     const hasAllGlyphs = (font: any) => {
-      if (!font) return false;
+      if (!font) return false
       for (const ch of text) {
-        const cp = ch.codePointAt(0);
+        const cp = ch.codePointAt(0)
         if (cp !== undefined && !font.hasGlyphForCodePoint(cp)) {
-          return false;
+          return false
         }
       }
-      return true;
-    };
+      return true
+    }
 
     // 1. 元の指定フォント＋指定ウェイトが登録済みかつ全文字対応ならそのまま使う
     const exactMatch = parsedEntries.find(
-      (e) =>
+      e =>
         e.spec.family.toLowerCase() === cleanRequested.toLowerCase() &&
         e.spec.weight === weight &&
         hasAllGlyphs(e.font),
-    );
-    if (exactMatch) return exactMatch.spec.family;
+    )
+    if (exactMatch) return exactMatch.spec.family
 
     // 2. 指定ウェイト＋全文字（日本語含む）に対応している登録済みフォントを優先選択
     const capableWithWeight = parsedEntries.find(
-      (e) => e.spec.weight === weight && hasAllGlyphs(e.font),
-    );
-    if (capableWithWeight) return capableWithWeight.spec.family;
+      e => e.spec.weight === weight && hasAllGlyphs(e.font),
+    )
+    if (capableWithWeight) return capableWithWeight.spec.family
 
     // 3. ウェイト問わず全文字に対応しているフォントをフォールバック選択
-    const capable = parsedEntries.find((e) => hasAllGlyphs(e.font));
-    if (capable) return capable.spec.family;
+    const capable = parsedEntries.find(e => hasAllGlyphs(e.font))
+    if (capable) return capable.spec.family
 
-    return registered[0].family;
-  };
+    return registered[0].family
+  }
 
   // SVG / Project JSON インポート
   const importFile = async (file: File) => {
-    if (!file || busy()) return;
-    setBusy(true);
+    if (!file || busy()) return
+    setBusy(true)
     try {
+      const rawText = await file.text()
+      const isProject = /\.json$/i.test(file.name)
 
-      const rawText = await file.text();
-      const isProject = /\.json$/i.test(file.name);
-
-      let parsedJson: any = null;
-      let restoredConnectors: Record<string, ConnectorRecord> = {};
-      let restoredPortCounts: Record<string, number> = {};
-      let restoredLineJump: boolean | undefined = undefined;
+      let parsedJson: any = null
+      let restoredConnectors: Record<string, ConnectorRecord> = {}
+      let restoredPortCounts: Record<string, number> = {}
+      let restoredLineJump: boolean | undefined = undefined
 
       if (isProject) {
-        parsedJson = JSON.parse(rawText);
-        if (parsedJson && typeof parsedJson === "object" && parsedJson.studioMeta) {
-          restoredConnectors = parsedJson.studioMeta.connectors ?? {};
-          restoredPortCounts = parsedJson.studioMeta.nodePortCounts ?? {};
-          if (typeof parsedJson.studioMeta.lineJump === "boolean") {
-            restoredLineJump = parsedJson.studioMeta.lineJump;
+        parsedJson = JSON.parse(rawText)
+        if (parsedJson && typeof parsedJson === 'object' && parsedJson.studioMeta) {
+          restoredConnectors = parsedJson.studioMeta.connectors ?? {}
+          restoredPortCounts = parsedJson.studioMeta.nodePortCounts ?? {}
+          if (typeof parsedJson.studioMeta.lineJump === 'boolean') {
+            restoredLineJump = parsedJson.studioMeta.lineJump
           }
           // コアの validateEditorDocument に渡す前に studioMeta を分離
-          const { studioMeta: _ignored, ...coreDoc } = parsedJson;
-          parsedJson = coreDoc;
+          const { studioMeta: _ignored, ...coreDoc } = parsedJson
+          parsedJson = coreDoc
         }
       }
 
       const text = isProject
         ? rawText
-        : inlineSvgStyles(rawText, (txt, ff, w) =>
-            pickCompatibleFont(txt, ff, w),
-          );
+        : inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
 
       const candidate = isProject
         ? await validateEditorDocument(parsedJson, conversionOptions())
-        : await createEditorDocument(text, conversionOptions());
+        : await createEditorDocument(text, conversionOptions())
 
-      const current = doc();
+      const current = doc()
       const next = current
         ? await replaceEditorDocument(
             current,
@@ -834,52 +765,45 @@ setNodePortCounts({});
             { baseRevision: current.revision },
             conversionOptions(),
           )
-        : candidate;
+        : candidate
 
       // コネクター接続情報・接続ポイント数・飛び越し設定を復元（SVG単体インポート時はクリア）
-      setConnectors(isProject ? restoredConnectors : {});
-      setNodePortCounts(isProject ? restoredPortCounts : {});
+      setConnectors(isProject ? restoredConnectors : {})
+      setNodePortCounts(isProject ? restoredPortCounts : {})
       if (isProject && restoredLineJump !== undefined) {
-        setLineJump(restoredLineJump);
+        setLineJump(restoredLineJump)
       }
       try {
         localStorage.setItem(
           PORT_COUNTS_STORAGE_KEY,
           JSON.stringify(isProject ? restoredPortCounts : {}),
-        );
+        )
       } catch {
         // ignore
       }
 
-      await syncExportAndSave(next, file.name);
-      setActiveExample(null);
+      await syncExportAndSave(next, file.name)
+      setActiveExample(null)
 
-      notify(
-        isProject ? "プロジェクトを開きました" : "SVGをインポートしました",
-      );
+      notify(isProject ? 'プロジェクトを開きました' : 'SVGをインポートしました')
     } catch (e: any) {
-      notify(e.message || "ファイルの読み込みに失敗しました", true);
+      notify(e.message || 'ファイルの読み込みに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // examples/ 内のサンプルSVGをID指定で読み込む
   const loadExample = async (exampleId: string) => {
-    if (!exampleId || busy()) return;
-    const item = EXAMPLE_LIST.find((ex) => ex.id === exampleId);
-    if (!item) return;
+    if (!exampleId || busy()) return
+    const item = EXAMPLE_LIST.find(ex => ex.id === exampleId)
+    if (!item) return
 
-    setBusy(true);
+    setBusy(true)
     try {
-      const processedSvg = inlineSvgStyles(item.svg, (txt, ff, w) =>
-        pickCompatibleFont(txt, ff, w),
-      );
-      const candidate = await createEditorDocument(
-        processedSvg,
-        conversionOptions(),
-      );
-      const current = doc();
+      const processedSvg = inlineSvgStyles(item.svg, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
+      const candidate = await createEditorDocument(processedSvg, conversionOptions())
+      const current = doc()
       const next = current
         ? await replaceEditorDocument(
             current,
@@ -887,108 +811,104 @@ setNodePortCounts({});
             { baseRevision: current.revision },
             conversionOptions(),
           )
-        : candidate;
+        : candidate
 
-      const fileName = item.id.split("/").pop() || item.id;
-      await syncExportAndSave(next, fileName);
-      setActiveExample(item.id);
+      const fileName = item.id.split('/').pop() || item.id
+      await syncExportAndSave(next, fileName)
+      setActiveExample(item.id)
 
-      notify(`サンプルを読み込みました: ${item.label}`);
+      notify(`サンプルを読み込みました: ${item.label}`)
     } catch (e: any) {
-      notify(e.message || "サンプルの読み込みに失敗しました", true);
+      notify(e.message || 'サンプルの読み込みに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const stepExample = async (delta: -1 | 1) => {
-    if (!EXAMPLE_LIST.length || busy()) return;
-    const currentId = activeExample();
-    const idx = currentId
-      ? EXAMPLE_LIST.findIndex((ex) => ex.id === currentId)
-      : -1;
+    if (!EXAMPLE_LIST.length || busy()) return
+    const currentId = activeExample()
+    const idx = currentId ? EXAMPLE_LIST.findIndex(ex => ex.id === currentId) : -1
 
     const nextIdx =
       idx === -1
         ? delta === 1
           ? 0
           : EXAMPLE_LIST.length - 1
-        : (idx + delta + EXAMPLE_LIST.length) % EXAMPLE_LIST.length;
+        : (idx + delta + EXAMPLE_LIST.length) % EXAMPLE_LIST.length
 
-    await loadExample(EXAMPLE_LIST[nextIdx].id);
-  };
+    await loadExample(EXAMPLE_LIST[nextIdx].id)
+  }
 
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {
-    setBusy(true);
+    setBusy(true)
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const parsed = create(Buffer.from(bytes));
-      const weight = parsed["OS/2"]?.usWeightClass === 700 ? 700 : 400;
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const parsed = create(Buffer.from(bytes))
+      const weight = parsed['OS/2']?.usWeightClass === 700 ? 700 : 400
       const isItalic = Boolean(
-        parsed.italicAngle ||
-          parsed.head?.macStyle?.italic ||
-          parsed["OS/2"]?.fsSelection?.italic,
-      );
-      const style = isItalic ? "italic" : "normal";
+        parsed.italicAngle || parsed.head?.macStyle?.italic || parsed['OS/2']?.fsSelection?.italic,
+      )
+      const style = isItalic ? 'italic' : 'normal'
 
       const newSpec: LoadedFontSpec = {
         family: parsed.familyName,
         bytes,
         weight,
         style,
-      };
+      }
 
       const filtered = fonts().filter(
-        (f) =>
+        f =>
           !(
             f.family.toLowerCase() === newSpec.family.toLowerCase() &&
             f.weight === newSpec.weight &&
             f.style === newSpec.style
           ),
-      );
-      setFonts([...filtered, newSpec]);
-      notify(`フォント登録完了: ${newSpec.family} (${weight} / ${style})`);
+      )
+      setFonts([...filtered, newSpec])
+      notify(`フォント登録完了: ${newSpec.family} (${weight} / ${style})`)
     } catch (e: any) {
-      notify(`フォントの読み込みに失敗しました: ${e.message}`, true);
+      notify(`フォントの読み込みに失敗しました: ${e.message}`, true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 各種エクスポート（PPTX / SVG / Project JSON / ZIP）
   const downloadFile = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-  };
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.append(a)
+    a.click()
+    a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  }
 
-  const exportArtifact = async (type: "pptx" | "svg" | "json" | "zip") => {
-    const current = doc();
-    if (!current || busy()) return;
-    setBusy(true);
+  const exportArtifact = async (type: 'pptx' | 'svg' | 'json' | 'zip') => {
+    const current = doc()
+    if (!current || busy()) return
+    setBusy(true)
     try {
-      const result = await exportEditorDocument(current, conversionOptions());
-      if (type === "pptx") {
+      const result = await exportEditorDocument(current, conversionOptions())
+      if (type === 'pptx') {
         downloadFile(
           new Blob([result.pptx], {
-            type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
           }),
-          "editable.pptx",
-        );
-      } else if (type === "svg") {
+          'editable.pptx',
+        )
+      } else if (type === 'svg') {
         downloadFile(
           new Blob([result.normalizedSvg], {
-            type: "image/svg+xml;charset=utf-8",
+            type: 'image/svg+xml;charset=utf-8',
           }),
-          "updated.svg",
-        );
-      } else if (type === "json") {
+          'updated.svg',
+        )
+      } else if (type === 'json') {
         const payload = {
           ...current,
           studioMeta: {
@@ -996,15 +916,15 @@ setNodePortCounts({});
             nodePortCounts: nodePortCounts(),
             lineJump: lineJump(),
           },
-        };
+        }
         downloadFile(
           new Blob([JSON.stringify(payload, null, 2)], {
-            type: "application/json",
+            type: 'application/json',
           }),
-          "project.json",
-        );
-      } else if (type === "zip") {
-        const zip = new JSZip();
+          'project.json',
+        )
+      } else if (type === 'zip') {
+        const zip = new JSZip()
         const payload = {
           ...current,
           studioMeta: {
@@ -1012,376 +932,355 @@ setNodePortCounts({});
             nodePortCounts: nodePortCounts(),
             lineJump: lineJump(),
           },
-        };
-        zip.file("source.svg", current.sourceSvg);
-        zip.file("updated.svg", result.normalizedSvg);
-        zip.file("editable.pptx", result.pptx);
-        zip.file("project.json", JSON.stringify(payload, null, 2));
-        zip.file("report.json", JSON.stringify(result.manifest, null, 2));
+        }
+        zip.file('source.svg', current.sourceSvg)
+        zip.file('updated.svg', result.normalizedSvg)
+        zip.file('editable.pptx', result.pptx)
+        zip.file('project.json', JSON.stringify(payload, null, 2))
+        zip.file('report.json', JSON.stringify(result.manifest, null, 2))
         const blob = await zip.generateAsync({
-          type: "blob",
-          compression: "DEFLATE",
-        });
-        downloadFile(blob, "edited-slide.zip");
+          type: 'blob',
+          compression: 'DEFLATE',
+        })
+        downloadFile(blob, 'edited-slide.zip')
       }
 
-      notify("ダウンロードを開始しました");
+      notify('ダウンロードを開始しました')
     } catch (e: any) {
-      notify(e.message || "エクスポートに失敗しました", true);
+      notify(e.message || 'エクスポートに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const selectObject = (id: string | null, additive = false) => {
     if (id === null) {
-      setSelectedIds(new Set());
-      return;
+      setSelectedIds(new Set())
+      return
     }
 
     // 同じグループに属するIDをすべて収集
-    const prefix = getGroupPrefix(id);
+    const prefix = getGroupPrefix(id)
     const groupMemberIds = prefix
       ? nodes()
           .filter((n: any) => n.id.startsWith(prefix))
           .map((n: any) => n.id)
-      : [id];
+      : [id]
 
-    setSelectedIds((prev) => {
-      const next = new Set(additive ? prev : []);
-      const isAlreadySelected = groupMemberIds.every((mid) => next.has(mid));
+    setSelectedIds(prev => {
+      const next = new Set(additive ? prev : [])
+      const isAlreadySelected = groupMemberIds.every(mid => next.has(mid))
       if (additive && isAlreadySelected) {
-        groupMemberIds.forEach((mid) => next.delete(mid));
+        groupMemberIds.forEach(mid => next.delete(mid))
       } else {
-        groupMemberIds.forEach((mid) => next.add(mid));
+        groupMemberIds.forEach(mid => next.add(mid))
       }
-      return next;
-    });
-  };
+      return next
+    })
+  }
 
   // 既存セッションをリセットして初期スライドに戻す
   const resetSession = async () => {
-    if (busy()) return;
-    setBusy(true);
+    if (busy()) return
+    setBusy(true)
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(CONNECTOR_STORAGE_KEY);
-      setConnectors({});
-      setConnectorMode(null);
-localStorage.removeItem(PORT_COUNTS_STORAGE_KEY);
-setNodePortCounts({});
+      localStorage.removeItem(STORAGE_KEY)
+      localStorage.removeItem(CONNECTOR_STORAGE_KEY)
+      setConnectors({})
+      setConnectorMode(null)
+      localStorage.removeItem(PORT_COUNTS_STORAGE_KEY)
+      setNodePortCounts({})
 
-
-      setSelectedIds(new Set<string>());
-      setActiveExample(null);
-      setZoom("fit");
-      const initial = await createEditorDocument(
-        DEFAULT_SVG,
-        conversionOptions(),
-      );
-      await syncExportAndSave(initial, "Sample.svg");
-      notify("セッションをリセットして初期スライドに戻しました");
+      setSelectedIds(new Set<string>())
+      setActiveExample(null)
+      setZoom('fit')
+      const initial = await createEditorDocument(DEFAULT_SVG, conversionOptions())
+      await syncExportAndSave(initial, 'Sample.svg')
+      notify('セッションをリセットして初期スライドに戻しました')
     } catch (e: any) {
-      notify(e.message || "リセットに失敗しました", true);
+      notify(e.message || 'リセットに失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
-  let addCount = 0;
+  let addCount = 0
 
   // キャンバス中央に新規図形・テキストを追加する
   const addObject = async (kind: AddShapeKind) => {
-    const current = doc();
-    if (!current || busy()) return;
-    setBusy(true);
+    const current = doc()
+    if (!current || busy()) return
+    setBusy(true)
     try {
-      const w = current.scene?.width ?? 960;
-      const h = current.scene?.height ?? 540;
-      const offset = (addCount++ % 6) * 18;
-      const cx = Math.round(w / 2) + offset;
-      const cy = Math.round(h / 2) + offset;
-      const uid = `${kind}-${Date.now().toString(36)}`;
+      const w = current.scene?.width ?? 960
+      const h = current.scene?.height ?? 540
+      const offset = (addCount++ % 6) * 18
+      const cx = Math.round(w / 2) + offset
+      const cy = Math.round(h / 2) + offset
+      const uid = `${kind}-${Date.now().toString(36)}`
 
       const shapes: Record<AddShapeKind, { svg: string; label: string }> = {
         text: {
-          label: "テキスト",
-          svg: `<text id="${uid}" x="${cx}" y="${cy}" font-family="${pickCompatibleFont("新規テキスト", "Noto Sans JP", 700)}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`,
+          label: 'テキスト',
+          svg: `<text id="${uid}" x="${cx}" y="${cy}" font-family="${pickCompatibleFont('新規テキスト', 'Noto Sans JP', 700)}" font-size="20" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">新規テキスト</text>`,
         },
         rect: {
-          label: "矩形",
+          label: '矩形',
           svg: `<rect id="${uid}" x="${cx - 90}" y="${cy - 45}" width="180" height="90" fill="#EFF6FF" fill-opacity="1" stroke="#2563EB" stroke-opacity="1" stroke-width="2"/>`,
         },
-        "round-rect": {
-          label: "角丸ボックス",
+        'round-rect': {
+          label: '角丸ボックス',
           svg: `<rect id="${uid}" x="${cx - 90}" y="${cy - 45}" width="180" height="90" rx="14" fill="#F0FDFA" fill-opacity="1" stroke="#0D9488" stroke-opacity="1" stroke-width="2"/>`,
         },
         circle: {
-          label: "円",
+          label: '円',
           svg: `<circle id="${uid}" cx="${cx}" cy="${cy}" r="48" fill="#FFF7ED" fill-opacity="1" stroke="#EA580C" stroke-opacity="1" stroke-width="2"/>`,
         },
         diamond: {
-          label: "ひし形（分岐）",
+          label: 'ひし形（分岐）',
           svg: `<polygon id="${uid}" points="${cx},${cy - 50} ${cx + 75},${cy} ${cx},${cy + 50} ${cx - 75},${cy}" fill="#FEFCE8" fill-opacity="1" stroke="#CA8A04" stroke-opacity="1" stroke-width="2"/>`,
         },
         callout: {
-          label: "吹き出し",
+          label: '吹き出し',
           svg: `<path id="${uid}" d="M ${cx - 85} ${cy - 42} H ${cx + 85} V ${cy + 24} H ${cx + 12} L ${cx - 8} ${cy + 44} L ${cx - 8} ${cy + 24} H ${cx - 85} Z" fill="#F8FAFC" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         line: {
-          label: "直線",
+          label: '直線',
           svg: `<line id="${uid}" x1="${cx - 80}" y1="${cy}" x2="${cx + 80}" y2="${cy}" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round"/>`,
         },
         arrow: {
-          label: "矢印",
+          label: '矢印',
           svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
-        "double-arrow": {
-          label: "双方向矢印",
+        'double-arrow': {
+          label: '双方向矢印',
           svg: `<path id="${uid}" d="M ${cx - 68} ${cy} L ${cx + 68} ${cy} M ${cx - 68} ${cy - 7} L ${cx - 80} ${cy} L ${cx - 68} ${cy + 7} Z M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
-        "dashed-arrow": {
-          label: "破線矢印",
+        'dashed-arrow': {
+          label: '破線矢印',
           svg: `<path id="${uid}" d="M ${cx - 80} ${cy} L ${cx + 68} ${cy} M ${cx + 68} ${cy - 7} L ${cx + 80} ${cy} L ${cx + 68} ${cy + 7} Z" fill="#475569" fill-opacity="1" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
         ellipse: {
-          label: "楕円",
+          label: '楕円',
           svg: `<ellipse id="${uid}" cx="${cx}" cy="${cy}" rx="85" ry="48" fill="#FDF2F8" fill-opacity="1" stroke="#DB2777" stroke-opacity="1" stroke-width="2"/>`,
         },
         triangle: {
-          label: "三角形",
+          label: '三角形',
           svg: `<polygon id="${uid}" points="${cx},${cy - 52} ${cx + 68},${cy + 48} ${cx - 68},${cy + 48}" fill="#F0FDF4" fill-opacity="1" stroke="#16A34A" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         parallelogram: {
-          label: "平行四辺形（入出力）",
+          label: '平行四辺形（入出力）',
           svg: `<polygon id="${uid}" points="${cx - 65},${cy - 45} ${cx + 90},${cy - 45} ${cx + 65},${cy + 45} ${cx - 90},${cy + 45}" fill="#EEF2FF" fill-opacity="1" stroke="#4F46E5" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         hexagon: {
-          label: "六角形（準備・プロセス）",
+          label: '六角形（準備・プロセス）',
           svg: `<polygon id="${uid}" points="${cx - 58},${cy - 46} ${cx + 58},${cy - 46} ${cx + 88},${cy} ${cx + 58},${cy + 46} ${cx - 58},${cy + 46} ${cx - 88},${cy}" fill="#F5F3FF" fill-opacity="1" stroke="#7C3AED" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         cylinder: {
-          label: "円柱（データベース）",
+          label: '円柱（データベース）',
           svg: `<path id="${uid}" d="M ${cx - 52} ${cy - 42} A 52 16 0 0 1 ${cx + 52} ${cy - 42} V ${cy + 42} A 52 16 0 0 1 ${cx - 52} ${cy + 42} Z M ${cx - 52} ${cy - 42} A 52 16 0 0 0 ${cx + 52} ${cy - 42}" fill="#ECFEFF" fill-opacity="1" stroke="#0891B2" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         star: {
-          label: "星形",
+          label: '星形',
           svg: `<polygon id="${uid}" points="${cx},${cy - 54} ${cx + 16},${cy - 18} ${cx + 54},${cy - 14} ${cx + 25},${cy + 12} ${cx + 34},${cy + 50} ${cx},${cy + 30} ${cx - 34},${cy + 50} ${cx - 25},${cy + 12} ${cx - 54},${cy - 14} ${cx - 16},${cy - 18}" fill="#FEFCE8" fill-opacity="1" stroke="#EAB308" stroke-opacity="1" stroke-width="2" stroke-linejoin="round"/>`,
         },
         brace: {
-          label: "ブレース括弧（グループ化）",
+          label: 'ブレース括弧（グループ化）',
           svg: `<path id="${uid}" d="M ${cx - 12} ${cy - 65} C ${cx + 4} ${cy - 65} ${cx + 4} ${cy - 50} ${cx + 4} ${cy - 32} L ${cx + 4} ${cy - 12} C ${cx + 4} ${cy - 4} ${cx + 10} ${cy} ${cx + 18} ${cy} C ${cx + 10} ${cy} ${cx + 4} ${cy + 4} ${cx + 4} ${cy + 12} L ${cx + 4} ${cy + 32} C ${cx + 4} ${cy + 50} ${cx + 4} ${cy + 65} ${cx - 12} ${cy + 65}" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round"/>`,
         },
-        "elbow-arrow": {
-          label: "カギ線矢印（クランク）",
+        'elbow-arrow': {
+          label: 'カギ線矢印（クランク）',
           svg: `<path id="${uid}" d="M ${cx - 80} ${cy - 35} H ${cx} V ${cy + 35} H ${cx + 68} M ${cx + 68} ${cy + 28} L ${cx + 80} ${cy + 35} L ${cx + 68} ${cy + 42} Z" fill="none" stroke="#475569" stroke-opacity="1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
         },
-      };
+      }
 
-      const chosen = shapes[kind];
-      const updatedSvg = current.sourceSvg.replace(
-        /<\/svg>\s*$/i,
-        `${chosen.svg}\n</svg>\n`,
-      );
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      );
+      const chosen = shapes[kind]
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${chosen.svg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       const next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
+      )
 
-      await syncExportAndSave(next);
-      setSelectedIds(new Set([uid]));
-      notify(`${chosen.label}を追加しました`);
+      await syncExportAndSave(next)
+      setSelectedIds(new Set([uid]))
+      notify(`${chosen.label}を追加しました`)
     } catch (e: any) {
-      notify(e.message || "オブジェクトの追加に失敗しました", true);
+      notify(e.message || 'オブジェクトの追加に失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 図形の重なり順序を変更する（最前面 / 1つ前面 / 1つ背面 / 最背面）
   const moveLayerOrder = async (
-    direction: "front" | "forward" | "backward" | "back",
+    direction: 'front' | 'forward' | 'backward' | 'back',
     targetIds?: string[],
   ) => {
-    const ids = targetIds ?? [...selectedIds()];
-    if (!ids.length || busy()) return;
+    const ids = targetIds ?? [...selectedIds()]
+    if (!ids.length || busy()) return
 
-    if (direction === "front" || direction === "back") {
-      await edit([{ type: "reorder", ids, placement: direction }]);
-      return;
+    if (direction === 'front' || direction === 'back') {
+      await edit([{ type: 'reorder', ids, placement: direction }])
+      return
     }
 
-    const currentNodes = nodes();
-    const idSet = new Set(ids);
-    const nextOrder = [...currentNodes];
+    const currentNodes = nodes()
+    const idSet = new Set(ids)
+    const nextOrder = [...currentNodes]
 
-    if (direction === "forward") {
+    if (direction === 'forward') {
       for (let i = nextOrder.length - 2; i >= 0; i--) {
         if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i + 1].id)) {
-          [nextOrder[i], nextOrder[i + 1]] = [nextOrder[i + 1], nextOrder[i]];
+          ;[nextOrder[i], nextOrder[i + 1]] = [nextOrder[i + 1], nextOrder[i]]
         }
       }
-    } else if (direction === "backward") {
+    } else if (direction === 'backward') {
       for (let i = 1; i < nextOrder.length; i++) {
         if (idSet.has(nextOrder[i].id) && !idSet.has(nextOrder[i - 1].id)) {
-          [nextOrder[i], nextOrder[i - 1]] = [nextOrder[i - 1], nextOrder[i]];
+          ;[nextOrder[i], nextOrder[i - 1]] = [nextOrder[i - 1], nextOrder[i]]
         }
       }
     }
 
-    if (nextOrder.every((n, idx) => n.id === currentNodes[idx].id)) return;
+    if (nextOrder.every((n, idx) => n.id === currentNodes[idx].id)) return
 
-    const operations = nextOrder.map((n) => ({
-      type: "reorder",
+    const operations = nextOrder.map(n => ({
+      type: 'reorder',
       ids: [n.id],
-      placement: "front",
-    }));
-    await edit(operations);
-  };
+      placement: 'front',
+    }))
+    await edit(operations)
+  }
   // IDからグループプレフィックス（grp-xxxx--）を取得
   const getGroupPrefix = (id: string): string | null => {
-    const match = id.match(/^(grp-[a-z0-9]+--)/);
-    return match ? match[1] : null;
-  };
+    const match = id.match(/^(grp-[a-z0-9]+--)/)
+    return match ? match[1] : null
+  }
 
   // 選択中オブジェクトをグループ化（Ctrl+G）
   const groupSelected = async () => {
-    const current = doc();
-    const targets = selectedNodes();
-    if (!current || targets.length < 2 || busy()) return;
+    const current = doc()
+    const targets = selectedNodes()
+    if (!current || targets.length < 2 || busy()) return
 
-    setBusy(true);
+    setBusy(true)
     try {
-      const groupPrefix = `grp-${Date.now().toString(36)}--`;
-      const targetIdSet = new Set(targets.map((n: any) => n.id));
-      const newSelectedIds = new Set<string>();
+      const groupPrefix = `grp-${Date.now().toString(36)}--`
+      const targetIdSet = new Set(targets.map((n: any) => n.id))
+      const newSelectedIds = new Set<string>()
 
       const nextNodes = current.scene.nodes.map((node: any) => {
-        if (!targetIdSet.has(node.id)) return node;
-        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
-        const nextId = `${groupPrefix}${baseId}`;
-        newSelectedIds.add(nextId);
-        return { ...node, id: nextId };
-      });
+        if (!targetIdSet.has(node.id)) return node
+        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        const nextId = `${groupPrefix}${baseId}`
+        newSelectedIds.add(nextId)
+        return { ...node, id: nextId }
+      })
 
-      let updatedSvg = current.sourceSvg;
+      let updatedSvg = current.sourceSvg
       for (const node of targets) {
-        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, "");
-        const nextId = `${groupPrefix}${baseId}`;
-        updatedSvg = updatedSvg.replace(`id="${node.id}"`, `id="${nextId}"`);
+        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        const nextId = `${groupPrefix}${baseId}`
+        updatedSvg = updatedSvg.replace(`id="${node.id}"`, `id="${nextId}"`)
       }
 
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      );
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       const shadowOps = nextNodes
         .filter((n: any) => n.shadow && newSelectedIds.has(n.id))
         .map((n: any) => ({
-          type: "update",
+          type: 'update',
           id: n.id,
           changes: { shadow: { ...n.shadow } },
-        }));
+        }))
 
       let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
+      )
       if (shadowOps.length > 0) {
         next = await applyEditorEdits(
           next,
           {
             baseRevision: next.revision,
-            actor: "human",
+            actor: 'human',
             operations: shadowOps,
           },
           conversionOptions(),
-        );
+        )
       }
 
-      await syncExportAndSave(next);
-      setSelectedIds(newSelectedIds);
-      notify(`${targets.length}個のオブジェクトをグループ化しました`);
+      await syncExportAndSave(next)
+      setSelectedIds(newSelectedIds)
+      notify(`${targets.length}個のオブジェクトをグループ化しました`)
     } catch (e: any) {
-      notify(e.message || "グループ化に失敗しました", true);
+      notify(e.message || 'グループ化に失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 選択中のグループを解除（Ctrl+Shift+G）
   const ungroupSelected = async () => {
-    const current = doc();
-    const targets = selectedNodes();
-    if (!current || !targets.length || busy()) return;
+    const current = doc()
+    const targets = selectedNodes()
+    if (!current || !targets.length || busy()) return
 
-    const groupedTargets = targets.filter((n: any) => getGroupPrefix(n.id));
-    if (!groupedTargets.length) return;
+    const groupedTargets = targets.filter((n: any) => getGroupPrefix(n.id))
+    if (!groupedTargets.length) return
 
-    setBusy(true);
+    setBusy(true)
     try {
-      const nextSelectedIds = new Set<string>(
-        [...selectedIds()].filter((id) => !getGroupPrefix(id)),
-      );
+      const nextSelectedIds = new Set<string>([...selectedIds()].filter(id => !getGroupPrefix(id)))
 
-      let updatedSvg = current.sourceSvg;
-      const shadowOps: any[] = [];
+      let updatedSvg = current.sourceSvg
+      const shadowOps: any[] = []
 
       for (const node of groupedTargets) {
-        const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, "");
-        nextSelectedIds.add(ungroupedId);
-        updatedSvg = updatedSvg.replace(
-          `id="${node.id}"`,
-          `id="${ungroupedId}"`,
-        );
+        const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, '')
+        nextSelectedIds.add(ungroupedId)
+        updatedSvg = updatedSvg.replace(`id="${node.id}"`, `id="${ungroupedId}"`)
         if (node.shadow) {
           shadowOps.push({
-            type: "update",
+            type: 'update',
             id: ungroupedId,
             changes: { shadow: { ...node.shadow } },
-          });
+          })
         }
       }
 
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      );
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
+      )
       if (shadowOps.length > 0) {
         next = await applyEditorEdits(
           next,
           {
             baseRevision: next.revision,
-            actor: "human",
+            actor: 'human',
             operations: shadowOps,
           },
           conversionOptions(),
-        );
+        )
       }
 
-      await syncExportAndSave(next);
-      setSelectedIds(nextSelectedIds);
-      notify("グループを解除しました");
+      await syncExportAndSave(next)
+      setSelectedIds(nextSelectedIds)
+      notify('グループを解除しました')
     } catch (e: any) {
-      notify(e.message || "グループ解除に失敗しました", true);
+      notify(e.message || 'グループ解除に失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 新規コネクターを作成して接続情報を登録（既存コネクターとの交差飛び越しも自動適用）
   const addConnector = async (
@@ -1389,95 +1288,83 @@ setNodePortCounts({});
     start: ConnectorEndpoint,
     end: ConnectorEndpoint,
   ) => {
-    const current = doc();
-    if (!current || busy()) return;
-    setBusy(true);
+    const current = doc()
+    if (!current || busy()) return
+    setBusy(true)
     try {
-      const uid = `conn-${Date.now().toString(36)}`;
-      const nodeMap = new Map<string, any>(
-        current.scene.nodes.map((n: any) => [n.id, n]),
-      );
+      const uid = `conn-${Date.now().toString(36)}`
+      const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
       const startBox =
-        start.nodeId && nodeMap.get(start.nodeId)?.kind === "path"
+        start.nodeId && nodeMap.get(start.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(start.nodeId).commands)
-          : null;
+          : null
       const endBox =
-        end.nodeId && nodeMap.get(end.nodeId)?.kind === "path"
+        end.nodeId && nodeMap.get(end.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(end.nodeId).commands)
-          : null;
+          : null
 
-      const pts = computeConnectorPoints(start, end, style, startBox, endBox);
-      const cmds = buildConnectorCommands(pts);
-      const dStr = cmds.map((c) => c.join(" ")).join(" ");
+      const pts = computeConnectorPoints(start, end, style, startBox, endBox)
+      const cmds = buildConnectorCommands(pts)
+      const dStr = cmds.map(c => c.join(' ')).join(' ')
 
-      const svgFrag = `<path id="${uid}" d="${dStr}" fill="none" stroke="#2563EB" stroke-opacity="1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-      const updatedSvg = current.sourceSvg.replace(
-        /<\/svg>\s*$/i,
-        `${svgFrag}\n</svg>\n`,
-      );
+      const svgFrag = `<path id="${uid}" d="${dStr}" fill="none" stroke="#2563EB" stroke-opacity="1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${svgFrag}\n</svg>\n`)
 
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      );
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
-      );
+      )
 
       const nextConnMap: Record<string, ConnectorRecord> = {
         ...connectors(),
         [uid]: { id: uid, style, start, end },
-      };
+      }
 
       // 飛び越し記法が ON で既存コネクターがある場合は全コネクターの交差ブリッジを再計算
       if (lineJump() && Object.keys(nextConnMap).length > 1) {
-        const { ops, updatedConns } = buildAllConnectorOps(
-          next.scene.nodes,
-          nextConnMap,
-          true,
-        );
+        const { ops, updatedConns } = buildAllConnectorOps(next.scene.nodes, nextConnMap, true)
         if (ops.length > 0) {
           next = await applyEditorEdits(
             next,
             {
               baseRevision: next.revision,
-              actor: "human",
+              actor: 'human',
               operations: ops,
             },
             conversionOptions(),
-          );
+          )
         }
-        setConnectors(updatedConns);
+        setConnectors(updatedConns)
       } else {
-        setConnectors(nextConnMap);
+        setConnectors(nextConnMap)
       }
 
-      await syncExportAndSave(next);
-      setSelectedIds(new Set([uid]));
-      setConnectorMode(null);
-      notify("コネクターを接続しました");
+      await syncExportAndSave(next)
+      setSelectedIds(new Set([uid]))
+      setConnectorMode(null)
+      notify('コネクターを接続しました')
     } catch (e: any) {
-      notify(e.message || "コネクターの作成に失敗しました", true);
+      notify(e.message || 'コネクターの作成に失敗しました', true)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   // 既存コネクターの始点・終点を更新（繋ぎ直し＋全コネクターの交差飛び越し再計算）
   const updateConnectorEndpoint = async (
     connectorId: string,
-    endType: "start" | "end",
+    endType: 'start' | 'end',
     endpoint: ConnectorEndpoint,
   ) => {
-    const current = doc();
-    const rec = connectors()[connectorId];
-    if (!current || !rec) return;
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec) return
 
-    const nextStart = endType === "start" ? endpoint : rec.start;
-    const nextEnd = endType === "end" ? endpoint : rec.end;
+    const nextStart = endType === 'start' ? endpoint : rec.start
+    const nextEnd = endType === 'end' ? endpoint : rec.end
 
     const nextConnMap: Record<string, ConnectorRecord> = {
       ...connectors(),
@@ -1486,18 +1373,15 @@ setNodePortCounts({});
         start: nextStart,
         end: nextEnd,
       },
-    };
+    }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    );
-    setConnectors(updatedConns);
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
+    setConnectors(updatedConns)
 
     if (ops.length > 0) {
-      await edit(ops);
+      await edit(ops)
     }
-  };
+  }
 
   return {
     doc,
@@ -1547,30 +1431,30 @@ setNodePortCounts({});
     addFontFile,
     exportArtifact,
     selectObject,
-  };
+  }
 }
 
-export type EditorStore = ReturnType<typeof createEditorStore>;
+export type EditorStore = ReturnType<typeof createEditorStore>
 
-const rawExampleModules = import.meta.glob("../../examples/**/*.svg", {
-  query: "?raw",
-  import: "default",
+const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
+  query: '?raw',
+  import: 'default',
   eager: true,
-}) as Record<string, string>;
+}) as Record<string, string>
 
 export interface ExampleItem {
-  id: string;
-  label: string;
-  svg: string;
+  id: string
+  label: string
+  svg: string
 }
 
 export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
   .map(([path, svg]) => {
-    const shortPath = path.replace(/^.*\/examples\//, "");
+    const shortPath = path.replace(/^.*\/examples\//, '')
     return {
       id: shortPath,
-      label: shortPath.replace("/", " / "),
+      label: shortPath.replace('/', ' / '),
       svg,
-    };
+    }
   })
-  .sort((a, b) => a.id.localeCompare(b.id));
+  .sort((a, b) => a.id.localeCompare(b.id))

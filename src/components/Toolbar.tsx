@@ -1,21 +1,15 @@
-import { For, Show } from "solid-js";
-import {
-  EXAMPLE_LIST,
-  type AddShapeKind,
-  type EditorStore,
-} from "../state/editorStore";
+import { For, Show } from 'solid-js'
+import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
 
 export default function Toolbar(props: { store: EditorStore }) {
-  let svgInput!: HTMLInputElement;
-  let fontInput!: HTMLInputElement;
-  let exportDetails!: HTMLDetailsElement;
+  let svgInput!: HTMLInputElement
+  let fontInput!: HTMLInputElement
+  let exportDetails!: HTMLDetailsElement
 
   const dimensions = () => {
-    const scene = props.store.doc()?.scene;
-    return scene
-      ? `${Math.round(scene.width)} × ${Math.round(scene.height)}`
-      : "";
-  };
+    const scene = props.store.doc()?.scene
+    return scene ? `${Math.round(scene.width)} × ${Math.round(scene.height)}` : ''
+  }
 
   return (
     <>
@@ -38,9 +32,7 @@ export default function Toolbar(props: { store: EditorStore }) {
             {props.store.docName()}
           </span>
           <div class="document-meta">
-            <Show when={props.store.doc()}>
-              {(d) => <span>revision {d().revision}</span>}
-            </Show>
+            <Show when={props.store.doc()}>{d => <span>revision {d().revision}</span>}</Show>
             <span class="meta-dot">·</span>
             <span>ブラウザ内自動保存</span>
           </div>
@@ -71,18 +63,16 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="header-sample-select"
             aria-label="サンプル図解を選択"
             disabled={props.store.busy()}
-            value={props.store.activeExample() ?? ""}
-            onChange={(e) => {
-              const id = e.currentTarget.value;
-              if (id) props.store.loadExample(id);
+            value={props.store.activeExample() ?? ''}
+            onChange={e => {
+              const id = e.currentTarget.value
+              if (id) props.store.loadExample(id)
             }}
           >
             <option value="" disabled>
               サンプルを選択 ({EXAMPLE_LIST.length}件)…
             </option>
-            <For each={EXAMPLE_LIST}>
-              {(item) => <option value={item.id}>{item.label}</option>}
-            </For>
+            <For each={EXAMPLE_LIST}>{item => <option value={item.id}>{item.label}</option>}</For>
           </select>
 
           <button
@@ -112,18 +102,14 @@ export default function Toolbar(props: { store: EditorStore }) {
             type="button"
             class="button button-outline theme-toggle-button"
             title={
-              props.store.theme() === "dark"
-                ? "ライトモードに切り替え"
-                : "ダークモードに切り替え"
+              props.store.theme() === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'
             }
             aria-label={
-              props.store.theme() === "dark"
-                ? "ライトモードに切り替え"
-                : "ダークモードに切り替え"
+              props.store.theme() === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え'
             }
             onClick={props.store.toggleTheme}
           >
-            {props.store.theme() === "dark" ? "☀️ Light" : "🌙 Dark"}
+            {props.store.theme() === 'dark' ? '☀️ Light' : '🌙 Dark'}
           </button>
 
           <button
@@ -143,10 +129,10 @@ export default function Toolbar(props: { store: EditorStore }) {
             onClick={() => {
               if (
                 window.confirm(
-                  "現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？",
+                  '現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？',
                 )
               ) {
-                props.store.resetSession();
+                props.store.resetSession()
               }
             }}
           >
@@ -161,10 +147,10 @@ export default function Toolbar(props: { store: EditorStore }) {
             onClick={() => {
               if (
                 window.confirm(
-                  "現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？",
+                  '現在の作業内容と保存済みセッションをリセットして初期スライドに戻しますか？',
                 )
               ) {
-                props.store.show_sample();
+                props.store.show_sample()
               }
             }}
           >
@@ -187,8 +173,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                 type="button"
                 disabled={props.store.busy()}
                 onClick={() => {
-                  exportDetails.open = false;
-                  props.store.exportArtifact("pptx");
+                  exportDetails.open = false
+                  props.store.exportArtifact('pptx')
                 }}
               >
                 <strong>PowerPoint (.pptx)</strong>
@@ -198,8 +184,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                 type="button"
                 disabled={props.store.busy()}
                 onClick={() => {
-                  exportDetails.open = false;
-                  props.store.exportArtifact("svg");
+                  exportDetails.open = false
+                  props.store.exportArtifact('svg')
                 }}
               >
                 <strong>正規化 SVG (.svg)</strong>
@@ -209,8 +195,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                 type="button"
                 disabled={props.store.busy()}
                 onClick={() => {
-                  exportDetails.open = false;
-                  props.store.exportArtifact("json");
+                  exportDetails.open = false
+                  props.store.exportArtifact('json')
                 }}
               >
                 <strong>プロジェクト保存 (.json)</strong>
@@ -220,8 +206,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                 type="button"
                 disabled={props.store.busy()}
                 onClick={() => {
-                  exportDetails.open = false;
-                  props.store.exportArtifact("zip");
+                  exportDetails.open = false
+                  props.store.exportArtifact('zip')
                 }}
               >
                 <strong>一式まとめて ZIP (.zip)</strong>
@@ -235,10 +221,10 @@ export default function Toolbar(props: { store: EditorStore }) {
             type="file"
             accept=".svg,.json"
             hidden
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              if (file) props.store.importFile(file);
-              e.currentTarget.value = "";
+            onChange={e => {
+              const file = e.currentTarget.files?.[0]
+              if (file) props.store.importFile(file)
+              e.currentTarget.value = ''
             }}
           />
           <input
@@ -246,10 +232,10 @@ export default function Toolbar(props: { store: EditorStore }) {
             type="file"
             accept=".ttf,.otf"
             hidden
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              if (file) props.store.addFontFile(file);
-              e.currentTarget.value = "";
+            onChange={e => {
+              const file = e.currentTarget.files?.[0]
+              if (file) props.store.addFontFile(file)
+              e.currentTarget.value = ''
             }}
           />
         </div>
@@ -282,16 +268,12 @@ export default function Toolbar(props: { store: EditorStore }) {
           </button>
 
           <span class="toolbar-divider" />
-          <div
-            class="shape-icon-group"
-            role="group"
-            aria-label="図形とテキストを追加"
-          >
+          <div class="shape-icon-group" role="group" aria-label="図形とテキストを追加">
             {(
               [
                 {
-                  kind: "text",
-                  title: "テキストを追加",
+                  kind: 'text',
+                  title: 'テキストを追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -305,8 +287,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "rect",
-                  title: "矩形を追加",
+                  kind: 'rect',
+                  title: '矩形を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <rect
@@ -322,8 +304,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "round-rect",
-                  title: "角丸ボックスを追加",
+                  kind: 'round-rect',
+                  title: '角丸ボックスを追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <rect
@@ -340,8 +322,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "circle",
-                  title: "円を追加",
+                  kind: 'circle',
+                  title: '円を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <circle
@@ -356,8 +338,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "diamond",
-                  title: "ひし形（分岐）を追加",
+                  kind: 'diamond',
+                  title: 'ひし形（分岐）を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <polygon
@@ -370,8 +352,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "callout",
-                  title: "吹き出しを追加",
+                  kind: 'callout',
+                  title: '吹き出しを追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -385,8 +367,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "line",
-                  title: "直線を追加",
+                  kind: 'line',
+                  title: '直線を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <line
@@ -402,8 +384,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "arrow",
-                  title: "矢印を追加",
+                  kind: 'arrow',
+                  title: '矢印を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -418,8 +400,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "double-arrow",
-                  title: "双方向矢印を追加",
+                  kind: 'double-arrow',
+                  title: '双方向矢印を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -434,8 +416,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "dashed-arrow",
-                  title: "破線矢印を追加",
+                  kind: 'dashed-arrow',
+                  title: '破線矢印を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -450,8 +432,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "ellipse",
-                  title: "楕円を追加",
+                  kind: 'ellipse',
+                  title: '楕円を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <ellipse
@@ -467,8 +449,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "triangle",
-                  title: "三角形を追加",
+                  kind: 'triangle',
+                  title: '三角形を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <polygon
@@ -482,8 +464,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "parallelogram",
-                  title: "平行四辺形を追加",
+                  kind: 'parallelogram',
+                  title: '平行四辺形を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <polygon
@@ -497,8 +479,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "hexagon",
-                  title: "六角形を追加",
+                  kind: 'hexagon',
+                  title: '六角形を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <polygon
@@ -512,8 +494,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "cylinder",
-                  title: "円柱（データベース）を追加",
+                  kind: 'cylinder',
+                  title: '円柱（データベース）を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <ellipse
@@ -535,8 +517,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "star",
-                  title: "星形を追加",
+                  kind: 'star',
+                  title: '星形を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <polygon
@@ -550,8 +532,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "brace",
-                  title: "ブレース括弧を追加",
+                  kind: 'brace',
+                  title: 'ブレース括弧を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -565,8 +547,8 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
                 {
-                  kind: "elbow-arrow",
-                  title: "カギ線矢印を追加",
+                  kind: 'elbow-arrow',
+                  title: 'カギ線矢印を追加',
                   svg: (
                     <svg viewBox="0 0 16 16" width="14" height="14">
                       <path
@@ -581,7 +563,7 @@ export default function Toolbar(props: { store: EditorStore }) {
                   ),
                 },
               ] as { kind: AddShapeKind; title: string; svg: any }[]
-            ).map((item) => (
+            ).map(item => (
               <button
                 type="button"
                 class="button button-outline shape-icon-button"
@@ -602,15 +584,13 @@ export default function Toolbar(props: { store: EditorStore }) {
           <button
             type="button"
             class={`button button-outline shape-icon-button${
-              props.store.connectorMode() === "straight" ? " is-active" : ""
+              props.store.connectorMode() === 'straight' ? ' is-active' : ''
             }`}
             title="直線コネクター接続（図形の接続点間をドラッグ）"
-            aria-pressed={props.store.connectorMode() === "straight"}
+            aria-pressed={props.store.connectorMode() === 'straight'}
             disabled={props.store.busy() || !props.store.doc()}
             onClick={() =>
-              props.store.setConnectorMode((prev) =>
-                prev === "straight" ? null : "straight",
-              )
+              props.store.setConnectorMode(prev => (prev === 'straight' ? null : 'straight'))
             }
           >
             <svg viewBox="0 0 16 16" width="14" height="14">
@@ -629,15 +609,13 @@ export default function Toolbar(props: { store: EditorStore }) {
           <button
             type="button"
             class={`button button-outline shape-icon-button${
-              props.store.connectorMode() === "elbow" ? " is-active" : ""
+              props.store.connectorMode() === 'elbow' ? ' is-active' : ''
             }`}
             title="カギ線コネクター接続（直角折れ線で図形を接続）"
-            aria-pressed={props.store.connectorMode() === "elbow"}
+            aria-pressed={props.store.connectorMode() === 'elbow'}
             disabled={props.store.busy() || !props.store.doc()}
             onClick={() =>
-              props.store.setConnectorMode((prev) =>
-                prev === "elbow" ? null : "elbow",
-              )
+              props.store.setConnectorMode(prev => (prev === 'elbow' ? null : 'elbow'))
             }
           >
             <svg viewBox="0 0 16 16" width="14" height="14">
@@ -653,16 +631,15 @@ export default function Toolbar(props: { store: EditorStore }) {
             </svg>
           </button>
 
-
           <button
             type="button"
             class={`button button-outline shape-icon-button${
-              props.store.lineJump() ? " is-active" : ""
+              props.store.lineJump() ? ' is-active' : ''
             }`}
             title={
               props.store.lineJump()
-                ? "コネクター交差の飛び越し記法：ON（クリックでOFF）"
-                : "コネクター交差の飛び越し記法：OFF（クリックでON）"
+                ? 'コネクター交差の飛び越し記法：ON（クリックでOFF）'
+                : 'コネクター交差の飛び越し記法：OFF（クリックでON）'
             }
             aria-pressed={props.store.lineJump()}
             disabled={props.store.busy() || !props.store.doc()}
@@ -687,7 +664,6 @@ export default function Toolbar(props: { store: EditorStore }) {
               />
             </svg>
           </button>
-
         </div>
 
         <div class="toolbar-group">
@@ -700,18 +676,14 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="zoom-select"
             aria-label="表示倍率"
             value={props.store.zoom()}
-            onChange={(e) => props.store.setZoom(e.currentTarget.value)}
+            onChange={e => props.store.setZoom(e.currentTarget.value)}
           >
             <option value="fit">画面に合わせる</option>
             <option value="0.5">50%</option>
             <option value="1">100%</option>
             <option value="1.5">150%</option>
             <option value="2">200%</option>
-            <Show
-              when={
-                !["fit", "0.5", "1", "1.5", "2"].includes(props.store.zoom())
-              }
-            >
+            <Show when={!['fit', '0.5', '1', '1.5', '2'].includes(props.store.zoom())}>
               <option value={props.store.zoom()}>
                 {Math.round(Number(props.store.zoom()) * 100)}%
               </option>
@@ -720,5 +692,5 @@ export default function Toolbar(props: { store: EditorStore }) {
         </div>
       </div>
     </>
-  );
+  )
 }

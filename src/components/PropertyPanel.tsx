@@ -1,64 +1,49 @@
-import { Show, For, createMemo } from "solid-js";
-import type { EditorStore } from "../state/editorStore";
+import { Show, For, createMemo } from 'solid-js'
+import type { EditorStore } from '../state/editorStore'
 
-type DashPreset = "solid" | "dash" | "dot" | "dash-dot";
+type DashPreset = 'solid' | 'dash' | 'dot' | 'dash-dot'
 
 function detectDashPreset(dash?: number[]): DashPreset {
-  if (!dash || dash.length === 0) return "solid";
-  if (dash.length >= 4) return "dash-dot";
-  if (dash[0] <= 2.5) return "dot";
-  return "dash";
+  if (!dash || dash.length === 0) return 'solid'
+  if (dash.length >= 4) return 'dash-dot'
+  if (dash[0] <= 2.5) return 'dot'
+  return 'dash'
 }
 
-function buildDashArray(
-  preset: DashPreset,
-  strokeWidth: number,
-): number[] | undefined {
-  const w = Math.max(1, strokeWidth);
+function buildDashArray(preset: DashPreset, strokeWidth: number): number[] | undefined {
+  const w = Math.max(1, strokeWidth)
   switch (preset) {
-    case "solid":
-      return undefined;
-    case "dash":
-      return [Number((w * 4).toFixed(1)), Number((w * 3).toFixed(1))];
-    case "dot":
-      return [Number(w.toFixed(1)), Number((w * 2).toFixed(1))];
-    case "dash-dot":
+    case 'solid':
+      return undefined
+    case 'dash':
+      return [Number((w * 4).toFixed(1)), Number((w * 3).toFixed(1))]
+    case 'dot':
+      return [Number(w.toFixed(1)), Number((w * 2).toFixed(1))]
+    case 'dash-dot':
       return [
         Number((w * 4).toFixed(1)),
         Number((w * 2).toFixed(1)),
         Number(w.toFixed(1)),
         Number((w * 2).toFixed(1)),
-      ];
+      ]
   }
 }
 
 export default function PropertyPanel(props: { store: EditorStore }) {
-  const selected = () => props.store.selectedNodes();
-  const isMulti = createMemo(() => selected().length > 1);
-  const singleNode = createMemo(() =>
-    selected().length === 1 ? selected()[0] : null,
-  );
+  const selected = () => props.store.selectedNodes()
+  const isMulti = createMemo(() => selected().length > 1)
+  const singleNode = createMemo(() => (selected().length === 1 ? selected()[0] : null))
 
   // 選択中のノードを種類別に分類
-  const textNodes = createMemo(() =>
-    selected().filter((n: any) => n.kind === "text"),
-  );
-  const pathNodes = createMemo(() =>
-    selected().filter((n: any) => n.kind === "path"),
-  );
+  const textNodes = createMemo(() => selected().filter((n: any) => n.kind === 'text'))
+  const pathNodes = createMemo(() => selected().filter((n: any) => n.kind === 'path'))
 
   // 代表値（最初の該当ノード）を取得
-  const repText = createMemo(() => textNodes()[0] ?? null);
-  const repPath = createMemo(() => pathNodes()[0] ?? null);
-  const repFillNode = createMemo(
-    () => selected().find((n: any) => n.fill) ?? selected()[0] ?? null,
-  );
-  const repStrokeNode = createMemo(
-    () => pathNodes().find((n: any) => n.stroke) ?? repPath(),
-  );
-  const repShadowNode = createMemo(
-    () => pathNodes().find((n: any) => n.shadow) ?? repPath(),
-  );
+  const repText = createMemo(() => textNodes()[0] ?? null)
+  const repPath = createMemo(() => pathNodes()[0] ?? null)
+  const repFillNode = createMemo(() => selected().find((n: any) => n.fill) ?? selected()[0] ?? null)
+  const repStrokeNode = createMemo(() => pathNodes().find((n: any) => n.stroke) ?? repPath())
+  const repShadowNode = createMemo(() => pathNodes().find((n: any) => n.shadow) ?? repPath())
 
   // 対象ノード群へ一括で update オペレーションを発行
   const updateTargets = (
@@ -66,27 +51,26 @@ export default function PropertyPanel(props: { store: EditorStore }) {
     buildChanges: (node: any) => Record<string, any> | null,
   ) => {
     const ops = targets
-      .map((node) => {
-        const changes = buildChanges(node);
-        if (!changes || Object.keys(changes).length === 0) return null;
-        return { type: "update", id: node.id, changes };
+      .map(node => {
+        const changes = buildChanges(node)
+        if (!changes || Object.keys(changes).length === 0) return null
+        return { type: 'update', id: node.id, changes }
       })
-      .filter(Boolean);
+      .filter(Boolean)
     if (ops.length > 0) {
-      props.store.edit(ops);
+      props.store.edit(ops)
     }
-  };
+  }
 
   // PropertyPanel コンポーネント内のパス分類付近に追加
   const nonConnectorPaths = createMemo(() =>
     pathNodes().filter((n: any) => !props.store.connectors()[n.id]),
-  );
+  )
   const currentPortCount = createMemo(() => {
-    const first = nonConnectorPaths()[0];
-    if (!first) return 1;
-    return props.store.nodePortCounts()[first.id] ?? 1;
-  });
-
+    const first = nonConnectorPaths()[0]
+    if (!first) return 1
+    return props.store.nodePortCounts()[first.id] ?? 1
+  })
 
   return (
     <aside class="panel properties-panel">
@@ -94,7 +78,7 @@ export default function PropertyPanel(props: { store: EditorStore }) {
         <h2>
           プロパティ
           <Show when={isMulti()}>
-            <span class="selection-label" style={{ "margin-left": "8px" }}>
+            <span class="selection-label" style={{ 'margin-left': '8px' }}>
               ({selected().length}件一括)
             </span>
           </Show>
@@ -112,8 +96,8 @@ export default function PropertyPanel(props: { store: EditorStore }) {
         >
           <Show when={isMulti()}>
             <p class="multi-selection-note">
-              {selected().length}個のオブジェクトを選択中（図形{" "}
-              {pathNodes().length} / テキスト {textNodes().length}
+              {selected().length}個のオブジェクトを選択中（図形 {pathNodes().length} / テキスト{' '}
+              {textNodes().length}
               ）。変更は該当する全要素に一括適用されます。
             </p>
           </Show>
@@ -128,16 +112,16 @@ export default function PropertyPanel(props: { store: EditorStore }) {
 
               {/* 文字列内容は単一選択時のみ編集可能 */}
               <Show when={singleNode()}>
-                {(node) => (
+                {node => (
                   <label class="field field-full">
                     <span>内容</span>
                     <input
                       type="text"
                       value={node().text}
-                      onChange={(e) => {
-                        const val = e.currentTarget.value;
+                      onChange={e => {
+                        const val = e.currentTarget.value
                         if (val.trim()) {
-                          updateTargets([node()], () => ({ text: val }));
+                          updateTargets([node()], () => ({ text: val }))
                         }
                       }}
                     />
@@ -149,20 +133,20 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 <span>フォント</span>
                 <select
                   value={repText()!.fontFamily}
-                  onChange={(e) => {
-                    const fontFamily = e.currentTarget.value;
-                    updateTargets(textNodes(), () => ({ fontFamily }));
+                  onChange={e => {
+                    const fontFamily = e.currentTarget.value
+                    updateTargets(textNodes(), () => ({ fontFamily }))
                   }}
                 >
                   <For
                     each={[
                       ...new Set([
                         repText()!.fontFamily,
-                        ...props.store.fonts().map((f) => f.family),
+                        ...props.store.fonts().map(f => f.family),
                       ]),
                     ]}
                   >
-                    {(fam) => <option value={fam}>{fam}</option>}
+                    {fam => <option value={fam}>{fam}</option>}
                   </For>
                 </select>
               </label>
@@ -175,10 +159,10 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     step="any"
                     min="0.1"
                     value={repText()!.fontSize}
-                    onChange={(e) => {
-                      const v = Number(e.currentTarget.value);
+                    onChange={e => {
+                      const v = Number(e.currentTarget.value)
                       if (v > 0) {
-                        updateTargets(textNodes(), () => ({ fontSize: v }));
+                        updateTargets(textNodes(), () => ({ fontSize: v }))
                       }
                     }}
                   />
@@ -187,9 +171,9 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   <span>配置</span>
                   <select
                     value={repText()!.anchor}
-                    onChange={(e) => {
-                      const anchor = e.currentTarget.value;
-                      updateTargets(textNodes(), () => ({ anchor }));
+                    onChange={e => {
+                      const anchor = e.currentTarget.value
+                      updateTargets(textNodes(), () => ({ anchor }))
                     }}
                   >
                     <option value="start">左揃え</option>
@@ -211,11 +195,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   <input
                     type="checkbox"
                     checked={pathNodes().some((n: any) => Boolean(n.fill))}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
+                    onChange={e => {
+                      const checked = e.currentTarget.checked
                       updateTargets(pathNodes(), () => ({
-                        fill: checked ? { color: "EFF6FF", opacity: 1 } : null,
-                      }));
+                        fill: checked ? { color: 'EFF6FF', opacity: 1 } : null,
+                      }))
                     }}
                   />
                   <span>図形の塗り有効</span>
@@ -229,18 +213,18 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   type="color"
                   class="paint-swatch"
                   value={`#${repFillNode()!.fill.color}`}
-                  onChange={(e) => {
-                    const color = e.currentTarget.value.slice(1).toUpperCase();
-                    updateTargets(selected(), (node) => {
+                  onChange={e => {
+                    const color = e.currentTarget.value.slice(1).toUpperCase()
+                    updateTargets(selected(), node => {
                       // 塗りが有効な要素、またはテキスト要素の色を一括変更
                       if (node.fill) {
-                        return { fill: { ...node.fill, color } };
+                        return { fill: { ...node.fill, color } }
                       }
-                      if (node.kind === "path") {
-                        return { fill: { color, opacity: 1 } };
+                      if (node.kind === 'path') {
+                        return { fill: { color, opacity: 1 } }
                       }
-                      return null;
-                    });
+                      return null
+                    })
                   }}
                 />
                 <input
@@ -248,16 +232,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   min="0"
                   max="100"
                   value={Math.round(repFillNode()!.fill.opacity * 100)}
-                  onChange={(e) => {
-                    const op = Math.max(
-                      0,
-                      Math.min(100, Number(e.currentTarget.value) || 0),
-                    );
-                    updateTargets(selected(), (node) =>
-                      node.fill
-                        ? { fill: { ...node.fill, opacity: op / 100 } }
-                        : null,
-                    );
+                  onChange={e => {
+                    const op = Math.max(0, Math.min(100, Number(e.currentTarget.value) || 0))
+                    updateTargets(selected(), node =>
+                      node.fill ? { fill: { ...node.fill, opacity: op / 100 } } : null,
+                    )
                   }}
                 />
                 <span>%</span>
@@ -277,20 +256,20 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   <input
                     type="checkbox"
                     checked={pathNodes().some((n: any) => Boolean(n.stroke))}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
+                    onChange={e => {
+                      const checked = e.currentTarget.checked
                       updateTargets(pathNodes(), () => ({
                         stroke: checked
                           ? {
-                              color: "2563EB",
+                              color: '2563EB',
                               opacity: 1,
                               width: 2,
-                              linecap: "round",
-                              linejoin: "round",
+                              linecap: 'round',
+                              linejoin: 'round',
                               miterlimit: 4,
                             }
                           : null,
-                      }));
+                      }))
                     }}
                   />
                   <span>有効</span>
@@ -303,15 +282,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     type="color"
                     class="paint-swatch"
                     value={`#${repStrokeNode()!.stroke.color}`}
-                    onChange={(e) => {
-                      const color = e.currentTarget.value
-                        .slice(1)
-                        .toUpperCase();
-                      updateTargets(pathNodes(), (node) =>
-                        node.stroke
-                          ? { stroke: { ...node.stroke, color } }
-                          : null,
-                      );
+                    onChange={e => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase()
+                      updateTargets(pathNodes(), node =>
+                        node.stroke ? { stroke: { ...node.stroke, color } } : null,
+                      )
                     }}
                   />
                   <input
@@ -319,16 +294,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     min="0"
                     max="100"
                     value={Math.round(repStrokeNode()!.stroke.opacity * 100)}
-                    onChange={(e) => {
-                      const op = Math.max(
-                        0,
-                        Math.min(100, Number(e.currentTarget.value) || 0),
-                      );
-                      updateTargets(pathNodes(), (node) =>
-                        node.stroke
-                          ? { stroke: { ...node.stroke, opacity: op / 100 } }
-                          : null,
-                      );
+                    onChange={e => {
+                      const op = Math.max(0, Math.min(100, Number(e.currentTarget.value) || 0))
+                      updateTargets(pathNodes(), node =>
+                        node.stroke ? { stroke: { ...node.stroke, opacity: op / 100 } } : null,
+                      )
                     }}
                   />
                   <span>%</span>
@@ -342,20 +312,17 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                       min="0.5"
                       max="100"
                       value={repStrokeNode()!.stroke.width}
-                      onChange={(e) => {
-                        const w = Math.max(
-                          0.5,
-                          Number(e.currentTarget.value) || 1,
-                        );
-                        updateTargets(pathNodes(), (node) => {
-                          if (!node.stroke) return null;
-                          const preset = detectDashPreset(node.stroke.dash);
-                          const nextStroke: any = { ...node.stroke, width: w };
-                          const dash = buildDashArray(preset, w);
-                          if (dash) nextStroke.dash = dash;
-                          else delete nextStroke.dash;
-                          return { stroke: nextStroke };
-                        });
+                      onChange={e => {
+                        const w = Math.max(0.5, Number(e.currentTarget.value) || 1)
+                        updateTargets(pathNodes(), node => {
+                          if (!node.stroke) return null
+                          const preset = detectDashPreset(node.stroke.dash)
+                          const nextStroke: any = { ...node.stroke, width: w }
+                          const dash = buildDashArray(preset, w)
+                          if (dash) nextStroke.dash = dash
+                          else delete nextStroke.dash
+                          return { stroke: nextStroke }
+                        })
                       }}
                     />
                   </label>
@@ -363,19 +330,16 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     <span>線種</span>
                     <select
                       value={detectDashPreset(repStrokeNode()!.stroke.dash)}
-                      onChange={(e) => {
-                        const preset = e.currentTarget.value as DashPreset;
-                        updateTargets(pathNodes(), (node) => {
-                          if (!node.stroke) return null;
-                          const nextStroke: any = { ...node.stroke };
-                          const dash = buildDashArray(
-                            preset,
-                            node.stroke.width,
-                          );
-                          if (dash) nextStroke.dash = dash;
-                          else delete nextStroke.dash;
-                          return { stroke: nextStroke };
-                        });
+                      onChange={e => {
+                        const preset = e.currentTarget.value as DashPreset
+                        updateTargets(pathNodes(), node => {
+                          if (!node.stroke) return null
+                          const nextStroke: any = { ...node.stroke }
+                          const dash = buildDashArray(preset, node.stroke.width)
+                          if (dash) nextStroke.dash = dash
+                          else delete nextStroke.dash
+                          return { stroke: nextStroke }
+                        })
                       }}
                     >
                       <option value="solid">実線</option>
@@ -398,19 +362,19 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   <input
                     type="checkbox"
                     checked={pathNodes().some((n: any) => Boolean(n.shadow))}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
+                    onChange={e => {
+                      const checked = e.currentTarget.checked
                       updateTargets(pathNodes(), () => ({
                         shadow: checked
                           ? {
-                              color: "0F172A",
+                              color: '0F172A',
                               opacity: 0.22,
                               blur: 8,
                               distance: 4,
                               angle: 45,
                             }
                           : null,
-                      }));
+                      }))
                     }}
                   />
                   <span>有効</span>
@@ -423,15 +387,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     type="color"
                     class="paint-swatch"
                     value={`#${repShadowNode()!.shadow.color}`}
-                    onChange={(e) => {
-                      const color = e.currentTarget.value
-                        .slice(1)
-                        .toUpperCase();
-                      updateTargets(pathNodes(), (node) =>
-                        node.shadow
-                          ? { shadow: { ...node.shadow, color } }
-                          : null,
-                      );
+                    onChange={e => {
+                      const color = e.currentTarget.value.slice(1).toUpperCase()
+                      updateTargets(pathNodes(), node =>
+                        node.shadow ? { shadow: { ...node.shadow, color } } : null,
+                      )
                     }}
                   />
                   <input
@@ -439,16 +399,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     min="0"
                     max="100"
                     value={Math.round(repShadowNode()!.shadow.opacity * 100)}
-                    onChange={(e) => {
-                      const op = Math.max(
-                        0,
-                        Math.min(100, Number(e.currentTarget.value) || 0),
-                      );
-                      updateTargets(pathNodes(), (node) =>
-                        node.shadow
-                          ? { shadow: { ...node.shadow, opacity: op / 100 } }
-                          : null,
-                      );
+                    onChange={e => {
+                      const op = Math.max(0, Math.min(100, Number(e.currentTarget.value) || 0))
+                      updateTargets(pathNodes(), node =>
+                        node.shadow ? { shadow: { ...node.shadow, opacity: op / 100 } } : null,
+                      )
                     }}
                   />
                   <span>%</span>
@@ -462,16 +417,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                       min="0"
                       max="100"
                       value={repShadowNode()!.shadow.blur}
-                      onChange={(e) => {
-                        const blur = Math.max(
-                          0,
-                          Number(e.currentTarget.value) || 0,
-                        );
-                        updateTargets(pathNodes(), (node) =>
-                          node.shadow
-                            ? { shadow: { ...node.shadow, blur } }
-                            : null,
-                        );
+                      onChange={e => {
+                        const blur = Math.max(0, Number(e.currentTarget.value) || 0)
+                        updateTargets(pathNodes(), node =>
+                          node.shadow ? { shadow: { ...node.shadow, blur } } : null,
+                        )
                       }}
                     />
                   </label>
@@ -483,16 +433,11 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                       min="0"
                       max="200"
                       value={repShadowNode()!.shadow.distance}
-                      onChange={(e) => {
-                        const distance = Math.max(
-                          0,
-                          Number(e.currentTarget.value) || 0,
-                        );
-                        updateTargets(pathNodes(), (node) =>
-                          node.shadow
-                            ? { shadow: { ...node.shadow, distance } }
-                            : null,
-                        );
+                      onChange={e => {
+                        const distance = Math.max(0, Number(e.currentTarget.value) || 0)
+                        updateTargets(pathNodes(), node =>
+                          node.shadow ? { shadow: { ...node.shadow, distance } } : null,
+                        )
                       }}
                     />
                   </label>
@@ -506,38 +451,35 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             <section class="property-section">
               <h3>
                 コネクター接続点
-                <Show when={nonConnectorPaths().length > 1}>
-                  {" "}
-                  ({nonConnectorPaths().length}件)
-                </Show>
+                <Show when={nonConnectorPaths().length > 1}> ({nonConnectorPaths().length}件)</Show>
               </h3>
               <label class="field field-full">
                 <span>1辺あたりのポイント数 (均等配置: 1〜8)</span>
-                <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
+                <div style={{ display: 'flex', gap: '6px', 'align-items': 'center' }}>
                   <input
                     type="number"
                     min="1"
                     max="8"
                     step="1"
                     value={currentPortCount()}
-                    onChange={(e) => {
+                    onChange={e => {
                       const v = Math.max(
                         1,
                         Math.min(8, Math.floor(Number(e.currentTarget.value) || 1)),
-                      );
+                      )
                       props.store.setNodePortCount(
                         nonConnectorPaths().map((n: any) => n.id),
                         v,
-                      );
+                      )
                     }}
                   />
-                  {[1, 2, 3, 4].map((preset) => (
+                  {[1, 2, 3, 4].map(preset => (
                     <button
                       type="button"
                       class={`button button-outline${
-                        currentPortCount() === preset ? " is-active" : ""
+                        currentPortCount() === preset ? ' is-active' : ''
                       }`}
-                      style={{ height: "32px", padding: "0 8px" }}
+                      style={{ height: '32px', padding: '0 8px' }}
                       onClick={() =>
                         props.store.setNodePortCount(
                           nonConnectorPaths().map((n: any) => n.id),
@@ -553,15 +495,14 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             </section>
           </Show>
 
-
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
-            <div class="property-grid" style={{ "margin-bottom": "8px" }}>
+            <div class="property-grid" style={{ 'margin-bottom': '8px' }}>
               <button
                 type="button"
                 class="button button-outline"
                 title="一番手前に移動"
-                onClick={() => props.store.moveLayerOrder("front")}
+                onClick={() => props.store.moveLayerOrder('front')}
               >
                 最前面へ
               </button>
@@ -569,7 +510,7 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 type="button"
                 class="button button-outline"
                 title="1つ手前に移動"
-                onClick={() => props.store.moveLayerOrder("forward")}
+                onClick={() => props.store.moveLayerOrder('forward')}
               >
                 1つ前面へ
               </button>
@@ -577,7 +518,7 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 type="button"
                 class="button button-outline"
                 title="1つ奥に移動"
-                onClick={() => props.store.moveLayerOrder("backward")}
+                onClick={() => props.store.moveLayerOrder('backward')}
               >
                 1つ背面へ
               </button>
@@ -585,13 +526,13 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 type="button"
                 class="button button-outline"
                 title="一番奥に移動"
-                onClick={() => props.store.moveLayerOrder("back")}
+                onClick={() => props.store.moveLayerOrder('back')}
               >
                 最背面へ
               </button>
             </div>
 
-            <div class="property-grid" style={{ "margin-bottom": "8px" }}>
+            <div class="property-grid" style={{ 'margin-bottom': '8px' }}>
               <button
                 type="button"
                 class="button button-outline"
@@ -605,9 +546,7 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                 type="button"
                 class="button button-outline"
                 title="選択中のグループを解除 (Ctrl+Shift+G)"
-                disabled={
-                  !selected().some((n: any) => props.store.getGroupPrefix(n.id))
-                }
+                disabled={!selected().some((n: any) => props.store.getGroupPrefix(n.id))}
                 onClick={() => props.store.ungroupSelected()}
               >
                 グループ解除
@@ -617,7 +556,7 @@ export default function PropertyPanel(props: { store: EditorStore }) {
             <button
               type="button"
               class="button button-outline"
-              style={{ width: "100%", "margin-bottom": "8px" }}
+              style={{ width: '100%', 'margin-bottom': '8px' }}
               onClick={() => props.store.duplicateSelected()}
             >
               選択オブジェクトを複製 (Ctrl+D)
@@ -627,8 +566,8 @@ export default function PropertyPanel(props: { store: EditorStore }) {
               class="delete-button"
               onClick={() =>
                 props.store.edit(
-                  [{ type: "delete", ids: [...props.store.selectedIds()] }],
-                  "削除しました",
+                  [{ type: 'delete', ids: [...props.store.selectedIds()] }],
+                  '削除しました',
                 )
               }
             >
@@ -638,5 +577,5 @@ export default function PropertyPanel(props: { store: EditorStore }) {
         </Show>
       </div>
     </aside>
-  );
+  )
 }
