@@ -718,6 +718,8 @@ export function createEditorStore() {
           : 'オートルーティングに戻しました',
       )
     }
+    // コネクターの選択状態を確実に維持（オレンジ色のひし形ハンドルを即時表示）
+    setSelectedIds(new Set([connectorId]))
   }
 
   // ドラッグ操作で確定した新しい中継点配列を保存
@@ -746,7 +748,9 @@ export function createEditorStore() {
     if (ops.length > 0) {
       await edit(ops)
     }
+    setSelectedIds(new Set([connectorId]))
   }
+
 
 
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
