@@ -596,6 +596,25 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   />
                 </label>
               </Show>
+              {/* 中継点の手動調整トグル（カギ線コネクター単一選択時のみ表示） */}
+              <Show when={singleConnector()?.style === 'elbow'}>
+                <div class="paint-heading" style={{ 'margin-top': '12px', 'margin-bottom': '4px' }}>
+                  <span style={{ 'font-size': '10px', color: 'var(--text-sub)' }}>
+                    中継点の手動制御
+                  </span>
+                  <label class="toggle-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(singleConnector()!.manualRoute)}
+                      onChange={() =>
+                        props.store.toggleConnectorManualRoute(singleConnector()!.id)
+                      }
+                    />
+                    <span>{singleConnector()!.manualRoute ? 'ON' : 'OFF (自動)'}</span>
+                  </label>
+                </div>
+              </Show>
+
             </section>
           </Show>
 

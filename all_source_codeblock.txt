@@ -25,6 +25,7 @@
 |  |  |--- preview.js
 |  |--- main.tsx
 |  |--- state
+|  |  |--- 1
 |  |  |--- editorStore.ts
 |  |--- styles.css
 |--- translate_en_to_jp.py
@@ -271,13 +272,14 @@ export default function App() {
 
 import { createEffect, onSettled, createSignal, Show } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
+
 import {
   type PortSide,
   type ConnectorEndpoint,
-  //getNodePorts,
   getNodePortsList,
   findNearestPort,
   computeConnectorPoints,
+  resolveConnectorRoutePoints,
   buildConnectorCommands,
 } from '../core/connectorRouting'
 
@@ -345,7 +347,7 @@ export default function Canvas(props: { store: EditorStore }) {
   }
 
   let gesture: {
-    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect'
+    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
     handleDir?: HandleDir
     pointerId: number
     start: DOMPoint
@@ -386,7 +388,14 @@ export default function Canvas(props: { store: EditorStore }) {
     reconnectEnd?: 'start' | 'end'
     reconnectEndpoint?: ConnectorEndpoint
     reconnectPreview?: any[][]
+    // カギ線中継点ドラッグ用
+    waypointConnId?: string
+    waypointSegIndex?: number
+    waypointAxis?: 'x' | 'y'
+    baseWaypoints?: [number, number][]
+    workingWaypoints?: [number, number][]
   } | null = null
+
   const getSelectionBounds = (selectedIds: Set<string>) => {
     const list = [...selectedIds].map(id => boxMap.get(id)).filter(Boolean) as {
       x: number
@@ -666,6 +675,48 @@ export default function Canvas(props: { store: EditorStore }) {
           handle.setAttribute('data-conn-end', endKey)
           overlayGroup.append(handle)
         }
+
+        // カギ線かつ「中継点の手動制御」が ON の場合、各中間セグメントの中央にひし形ハンドルを表示
+        if (connRec.style === 'elbow' && connRec.manualRoute) {
+          const pts: [number, number][] =
+            gesture?.mode === 'waypoint' &&
+            gesture.waypointConnId === singleId &&
+            gesture.workingWaypoints
+              ? gesture.workingWaypoints
+              : resolveConnectorRoutePoints(
+                  connRec,
+                  connRec.start.nodeId ? boxMap.get(connRec.start.nodeId) : null,
+                  connRec.end.nodeId ? boxMap.get(connRec.end.nodeId) : null,
+                )
+
+          const halfW = 4.6 / currentZoom
+          // 両端の図形ポート直結セグメント（i=0 と i=pts.length-2）を除く中間セグメントを操作対象にする
+          for (let i = 1; i < pts.length - 2; i++) {
+            const [x1, y1] = pts[i]
+            const [x2, y2] = pts[i + 1]
+            const isHoriz = Math.abs(y1 - y2) < 0.5 && Math.abs(x1 - x2) > 2
+            const isVert = Math.abs(x1 - x2) < 0.5 && Math.abs(y1 - y2) > 2
+            if (!isHoriz && !isVert) continue
+
+            const mx = (x1 + x2) / 2
+            const my = (y1 + y2) / 2
+            const axis = isHoriz ? 'y' : 'x'
+
+            const diamond = document.createElementNS(SVG_NS, 'polygon')
+            diamond.setAttribute(
+              'points',
+              `${mx},${my - halfW} ${mx + halfW},${my} ${mx},${my + halfW} ${mx - halfW},${my}`,
+            )
+            diamond.setAttribute('class', 'connector-waypoint-handle')
+            diamond.setAttribute('data-waypoint-conn', singleId)
+            diamond.setAttribute('data-waypoint-seg', String(i))
+            diamond.setAttribute('data-waypoint-axis', axis)
+            diamond.style.cursor = axis === 'y' ? 'ns-resize' : 'ew-resize'
+            overlayGroup.append(diamond)
+          }
+        }
+
+
         return
       }
     }
@@ -1113,6 +1164,49 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
 
+    // 0-A2. カギ線コネクターの中継点（ひし形ハンドル）ドラッグ開始
+    const wpConnId = target.getAttribute('data-waypoint-conn')
+    const wpSegAttr = target.getAttribute('data-waypoint-seg')
+    const wpAxis = target.getAttribute('data-waypoint-axis') as 'x' | 'y' | null
+    if (wpConnId && wpSegAttr !== null && wpAxis) {
+      const rec = props.store.connectors()[wpConnId]
+      if (rec && rec.style === 'elbow' && rec.manualRoute) {
+        const pts = resolveConnectorRoutePoints(
+          rec,
+          rec.start.nodeId ? boxMap.get(rec.start.nodeId) : null,
+          rec.end.nodeId ? boxMap.get(rec.end.nodeId) : null,
+        )
+        e.preventDefault()
+        scrollContainer.setPointerCapture(e.pointerId)
+        gesture = {
+          mode: 'waypoint',
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [wpConnId],
+          initialSelected: new Set([wpConnId]),
+          dx: 0,
+          dy: 0,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          angleDeg: 0,
+          uniform: false,
+          moved: false,
+          waypointConnId: wpConnId,
+          waypointSegIndex: Number(wpSegAttr),
+          waypointAxis: wpAxis,
+          baseWaypoints: pts.map(p => [p[0], p[1]]),
+          workingWaypoints: pts.map(p => [p[0], p[1]]),
+        }
+        return
+      }
+    }
+
     // 0-B. コネクター新規接続モード中のドラッグ開始
     const cMode = props.store.connectorMode()
     if (cMode) {
@@ -1411,6 +1505,76 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
+  // カギ線中継点（セグメント）の平行スライドプレビュー
+  if (
+    gesture.mode === 'waypoint' &&
+    gesture.waypointConnId &&
+    gesture.baseWaypoints &&
+    gesture.waypointSegIndex !== undefined &&
+    gesture.waypointAxis
+  ) {
+    const rec = props.store.connectors()[gesture.waypointConnId]
+    if (rec) {
+      const idx = gesture.waypointSegIndex
+      const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [
+        p[0],
+        p[1],
+      ])
+      if (gesture.waypointAxis === 'x') {
+        const nextX = Number(
+          (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
+        )
+        nextPts[idx][0] = nextX
+        nextPts[idx + 1][0] = nextX
+      } else {
+        const nextY = Number(
+          (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
+        )
+        nextPts[idx][1] = nextY
+        nextPts[idx + 1][1] = nextY
+      }
+      gesture.workingWaypoints = nextPts
+/*
+      const cmds = buildConnectorCommands(nextPts, 11, {
+        startArrow: rec.startArrow ?? 'none',
+        endArrow: rec.endArrow ?? 'arrow',
+      })
+*/
+
+    // プレビュー時も他コネクターとの交差飛び越しを反映
+      const otherSegs = Object.values(latestState.connectors)
+        .filter((c: any) => c.id !== gesture!.waypointConnId)
+        .flatMap((c: any) => {
+          const pts = resolveConnectorRoutePoints(
+            c,
+            c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
+            c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
+          )
+          const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
+          for (let j = 0; j < pts.length - 1; j++) {
+            segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
+          }
+          return segs
+        })
+
+      const cmds = buildConnectorCommands(nextPts, 11, {
+        lineJump: props.store.lineJump(),
+        otherSegments: otherSegs,
+        startArrow: rec.startArrow ?? 'none',
+        endArrow: rec.endArrow ?? 'arrow',
+      })
+
+      elementMap
+        .get(gesture.waypointConnId)
+        ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
+      drawSelection(latestState.selectedIds, zoomScale())
+    }
+    return
+  }
+
+
+
+
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (gesture.mode === 'reconnect' && gesture.reconnectId && gesture.reconnectEnd) {
       const rec = props.store.connectors()[gesture.reconnectId]
@@ -1619,6 +1783,23 @@ export default function Canvas(props: { store: EditorStore }) {
       }
       return
     }
+
+
+  if (completed.mode === 'waypoint') {
+    if (
+      completed.moved &&
+      completed.waypointConnId &&
+      completed.workingWaypoints
+    ) {
+      props.store.updateConnectorWaypoints(
+        completed.waypointConnId,
+        completed.workingWaypoints,
+      )
+    } else {
+      drawSelection(latestState.selectedIds, zoomScale())
+    }
+    return
+  }
 
     if (completed.mode === 'marquee') {
       if (!completed.moved) {
@@ -2666,6 +2847,25 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   />
                 </label>
               </Show>
+              {/* 中継点の手動調整トグル（カギ線コネクター単一選択時のみ表示） */}
+              <Show when={singleConnector()?.style === 'elbow'}>
+                <div class="paint-heading" style={{ 'margin-top': '12px', 'margin-bottom': '4px' }}>
+                  <span style={{ 'font-size': '10px', color: 'var(--text-sub)' }}>
+                    中継点の手動制御
+                  </span>
+                  <label class="toggle-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(singleConnector()!.manualRoute)}
+                      onChange={() =>
+                        props.store.toggleConnectorManualRoute(singleConnector()!.id)
+                      }
+                    />
+                    <span>{singleConnector()!.manualRoute ? 'ON' : 'OFF (自動)'}</span>
+                  </label>
+                </div>
+              </Show>
+
             </section>
           </Show>
 
@@ -3470,25 +3670,6 @@ export default function Toolbar(props: { store: EditorStore }) {
 
 ```ts:./src/core/connectorRouting.ts
 
-/*
-export type PortSide = 'top' | 'right' | 'bottom' | 'left'
-export type ConnectorStyle = 'straight' | 'elbow'
-
-export interface ConnectorEndpoint {
-  nodeId: string | null // null の場合は自由座標に配置
-  port: PortSide
-  t?: number // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
-  x: number
-  y: number
-}
-
-export interface ConnectorRecord {
-  id: string
-  style: ConnectorStyle
-  start: ConnectorEndpoint
-  end: ConnectorEndpoint
-}
-*/
 
 export interface BoxBounds {
   x: number
@@ -3550,6 +3731,8 @@ export interface ConnectorRecord {
   startArrow?: ArrowHeadStyle
   endArrow?: ArrowHeadStyle
   labelId?: string
+  manualRoute?: boolean
+  waypoints?: [number, number][]
 }
 
 
@@ -3782,6 +3965,59 @@ function sideDir(side: PortSide): [number, number] {
     case 'left':
       return [-1, 0]
   }
+}
+
+// 手動中継点（manualRoute）が有効な場合は、始点・終点と接続しつつ直角を維持した経由点配列を返す
+export function resolveConnectorRoutePoints(
+  rec: ConnectorRecord,
+  startBox?: BoxBounds | null,
+  endBox?: BoxBounds | null,
+): [number, number][] {
+  if (
+    rec.style === 'elbow' &&
+    rec.manualRoute &&
+    Array.isArray(rec.waypoints) &&
+    rec.waypoints.length >= 2
+  ) {
+    const pts: [number, number][] = rec.waypoints.map(p => [p[0], p[1]])
+    const sx = rec.start.x
+    const sy = rec.start.y
+    const ex = rec.end.x
+    const ey = rec.end.y
+
+    // 始点・終点の移動に合わせて直角を維持しつつ追従
+    pts[0] = [sx, sy]
+    if (pts.length >= 3) {
+      const startHorizontal =
+        rec.start.port === 'left' || rec.start.port === 'right'
+      if (startHorizontal) {
+        pts[1] = [pts[1][0], sy]
+      } else {
+        pts[1] = [sx, pts[1][1]]
+      }
+    }
+
+    const lastIdx = pts.length - 1
+    pts[lastIdx] = [ex, ey]
+    if (pts.length >= 3) {
+      const endHorizontal = rec.end.port === 'left' || rec.end.port === 'right'
+      if (endHorizontal) {
+        pts[lastIdx - 1] = [pts[lastIdx - 1][0], ey]
+      } else {
+        pts[lastIdx - 1] = [ex, pts[lastIdx - 1][1]]
+      }
+    }
+
+    return pts
+  }
+
+  return computeConnectorPoints(
+    rec.start,
+    rec.end,
+    rec.style,
+    startBox,
+    endBox,
+  )
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
@@ -8085,6 +8321,7 @@ import {
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
@@ -8093,6 +8330,7 @@ import {
   type LineSegment,
   resolvePortPosition,
   computeConnectorPoints,
+  resolveConnectorRoutePoints,
   buildConnectorCommands,
   computePathBox,
   extractSegments,
@@ -8525,7 +8763,7 @@ export function createEditorStore() {
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-
+/*
       const pts = computeConnectorPoints(
         nextStart,
         nextEnd,
@@ -8533,6 +8771,9 @@ export function createEditorStore() {
         startBox,
         endBox,
       )
+      */
+      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox)
+
       routedList.push({
         id: rec.id,
         rec: nextRec,
@@ -8730,6 +8971,89 @@ export function createEditorStore() {
       setBusy(false)
     }
   }
+
+  // カギ線コネクターの中継点手動調整モードを ON / OFF
+  const toggleConnectorManualRoute = async (connectorId: string) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || rec.style !== 'elbow' || busy()) return
+
+    const nextManual = !rec.manualRoute
+    const nodeMap = new Map<string, any>(
+      current.scene.nodes.map((n: any) => [n.id, n]),
+    )
+    const startBox =
+      rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
+        ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
+        : null
+    const endBox =
+      rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === 'path'
+        ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
+        : null
+
+    // ON にする際は現在のオートルーティング経由点を初期中継点としてスナップショット保存
+    const initialWaypoints = nextManual
+      ? computeConnectorPoints(rec.start, rec.end, 'elbow', startBox, endBox)
+      : undefined
+
+    const nextConnMap: Record<string, ConnectorRecord> = {
+      ...connectors(),
+      [connectorId]: {
+        ...rec,
+        manualRoute: nextManual,
+        waypoints: initialWaypoints,
+      },
+    }
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(
+        ops,
+        nextManual
+          ? '中継点の手動調整を ON にしました'
+          : 'オートルーティングに戻しました',
+      )
+    } else {
+      notify(
+        nextManual
+          ? '中継点の手動調整を ON にしました'
+          : 'オートルーティングに戻しました',
+      )
+    }
+  }
+
+  // ドラッグ操作で確定した新しい中継点配列を保存
+  const updateConnectorWaypoints = async (
+    connectorId: string,
+    waypoints: [number, number][],
+  ) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || busy()) return
+
+    const nextConnMap: Record<string, ConnectorRecord> = {
+      ...connectors(),
+      [connectorId]: {
+        ...rec,
+        manualRoute: true,
+        waypoints,
+      },
+    }
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(ops)
+    }
+  }
+
 
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
   const buildAllConnectorOps__ = (
@@ -9774,6 +10098,8 @@ export function createEditorStore() {
     selectObject,
     setConnectorArrows,
     setConnectorLabel,
+    toggleConnectorManualRoute,
+    updateConnectorWaypoints,
   }
 }
 
@@ -11419,6 +11745,19 @@ summary.button-outline:hover {
 
 .layer-order-btn:disabled {
   opacity: 0.2;
+}
+
+/* カギ線コネクターの中継点調整（ひし形ハンドル） */
+.connector-waypoint-handle {
+  fill: #f59e0b;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+}
+
+.connector-waypoint-handle:hover {
+  fill: #d97706;
 }
 
 

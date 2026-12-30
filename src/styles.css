@@ -1608,3 +1608,16 @@ summary.button-outline:hover {
   opacity: 0.2;
 }
 
+/* カギ線コネクターの中継点調整（ひし形ハンドル） */
+.connector-waypoint-handle {
+  fill: #f59e0b;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+}
+
+.connector-waypoint-handle:hover {
+  fill: #d97706;
+}
+

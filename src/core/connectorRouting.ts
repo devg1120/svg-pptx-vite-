@@ -1,22 +1,3 @@
-/*
-export type PortSide = 'top' | 'right' | 'bottom' | 'left'
-export type ConnectorStyle = 'straight' | 'elbow'
-
-export interface ConnectorEndpoint {
-  nodeId: string | null // null の場合は自由座標に配置
-  port: PortSide
-  t?: number // 辺上の相対位置 (0〜1、デフォルト 0.5 = 中央)
-  x: number
-  y: number
-}
-
-export interface ConnectorRecord {
-  id: string
-  style: ConnectorStyle
-  start: ConnectorEndpoint
-  end: ConnectorEndpoint
-}
-*/
 
 export interface BoxBounds {
   x: number
@@ -78,6 +59,8 @@ export interface ConnectorRecord {
   startArrow?: ArrowHeadStyle
   endArrow?: ArrowHeadStyle
   labelId?: string
+  manualRoute?: boolean
+  waypoints?: [number, number][]
 }
 
 
@@ -310,6 +293,59 @@ function sideDir(side: PortSide): [number, number] {
     case 'left':
       return [-1, 0]
   }
+}
+
+// 手動中継点（manualRoute）が有効な場合は、始点・終点と接続しつつ直角を維持した経由点配列を返す
+export function resolveConnectorRoutePoints(
+  rec: ConnectorRecord,
+  startBox?: BoxBounds | null,
+  endBox?: BoxBounds | null,
+): [number, number][] {
+  if (
+    rec.style === 'elbow' &&
+    rec.manualRoute &&
+    Array.isArray(rec.waypoints) &&
+    rec.waypoints.length >= 2
+  ) {
+    const pts: [number, number][] = rec.waypoints.map(p => [p[0], p[1]])
+    const sx = rec.start.x
+    const sy = rec.start.y
+    const ex = rec.end.x
+    const ey = rec.end.y
+
+    // 始点・終点の移動に合わせて直角を維持しつつ追従
+    pts[0] = [sx, sy]
+    if (pts.length >= 3) {
+      const startHorizontal =
+        rec.start.port === 'left' || rec.start.port === 'right'
+      if (startHorizontal) {
+        pts[1] = [pts[1][0], sy]
+      } else {
+        pts[1] = [sx, pts[1][1]]
+      }
+    }
+
+    const lastIdx = pts.length - 1
+    pts[lastIdx] = [ex, ey]
+    if (pts.length >= 3) {
+      const endHorizontal = rec.end.port === 'left' || rec.end.port === 'right'
+      if (endHorizontal) {
+        pts[lastIdx - 1] = [pts[lastIdx - 1][0], ey]
+      } else {
+        pts[lastIdx - 1] = [ex, pts[lastIdx - 1][1]]
+      }
+    }
+
+    return pts
+  }
+
+  return computeConnectorPoints(
+    rec.start,
+    rec.end,
+    rec.style,
+    startBox,
+    endBox,
+  )
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）

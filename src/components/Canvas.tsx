@@ -1,12 +1,13 @@
 import { createEffect, onSettled, createSignal, Show } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
+
 import {
   type PortSide,
   type ConnectorEndpoint,
-  //getNodePorts,
   getNodePortsList,
   findNearestPort,
   computeConnectorPoints,
+  resolveConnectorRoutePoints,
   buildConnectorCommands,
 } from '../core/connectorRouting'
 
@@ -64,6 +65,7 @@ export default function Canvas(props: { store: EditorStore }) {
   const elementMap = new Map<string, SVGGraphicsElement>()
   const boxMap = new Map<string, { x: number; y: number; width: number; height: number }>()
 
+
   let latestState = {
     scene: null as any,
     zoom: 'fit',
@@ -71,10 +73,12 @@ export default function Canvas(props: { store: EditorStore }) {
     editingVertexId: null as string | null,
     connectorMode: null as 'straight' | 'elbow' | null,
     nodePortCounts: {} as Record<string, number>,
+    connectors: {} as Record<string, any>,
   }
 
+
   let gesture: {
-    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect'
+    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
     handleDir?: HandleDir
     pointerId: number
     start: DOMPoint
@@ -115,7 +119,14 @@ export default function Canvas(props: { store: EditorStore }) {
     reconnectEnd?: 'start' | 'end'
     reconnectEndpoint?: ConnectorEndpoint
     reconnectPreview?: any[][]
+    // カギ線中継点ドラッグ用
+    waypointConnId?: string
+    waypointSegIndex?: number
+    waypointAxis?: 'x' | 'y'
+    baseWaypoints?: [number, number][]
+    workingWaypoints?: [number, number][]
   } | null = null
+
   const getSelectionBounds = (selectedIds: Set<string>) => {
     const list = [...selectedIds].map(id => boxMap.get(id)).filter(Boolean) as {
       x: number
@@ -395,6 +406,48 @@ export default function Canvas(props: { store: EditorStore }) {
           handle.setAttribute('data-conn-end', endKey)
           overlayGroup.append(handle)
         }
+
+        // カギ線かつ「中継点の手動制御」が ON の場合、各中間セグメントの中央にひし形ハンドルを表示
+        if (connRec.style === 'elbow' && connRec.manualRoute) {
+          const pts: [number, number][] =
+            gesture?.mode === 'waypoint' &&
+            gesture.waypointConnId === singleId &&
+            gesture.workingWaypoints
+              ? gesture.workingWaypoints
+              : resolveConnectorRoutePoints(
+                  connRec,
+                  connRec.start.nodeId ? boxMap.get(connRec.start.nodeId) : null,
+                  connRec.end.nodeId ? boxMap.get(connRec.end.nodeId) : null,
+                )
+
+          const halfW = 4.6 / currentZoom
+          // 両端の図形ポート直結セグメント（i=0 と i=pts.length-2）を除く中間セグメントを操作対象にする
+          for (let i = 1; i < pts.length - 2; i++) {
+            const [x1, y1] = pts[i]
+            const [x2, y2] = pts[i + 1]
+            const isHoriz = Math.abs(y1 - y2) < 0.5 && Math.abs(x1 - x2) > 2
+            const isVert = Math.abs(x1 - x2) < 0.5 && Math.abs(y1 - y2) > 2
+            if (!isHoriz && !isVert) continue
+
+            const mx = (x1 + x2) / 2
+            const my = (y1 + y2) / 2
+            const axis = isHoriz ? 'y' : 'x'
+
+            const diamond = document.createElementNS(SVG_NS, 'polygon')
+            diamond.setAttribute(
+              'points',
+              `${mx},${my - halfW} ${mx + halfW},${my} ${mx},${my + halfW} ${mx - halfW},${my}`,
+            )
+            diamond.setAttribute('class', 'connector-waypoint-handle')
+            diamond.setAttribute('data-waypoint-conn', singleId)
+            diamond.setAttribute('data-waypoint-seg', String(i))
+            diamond.setAttribute('data-waypoint-axis', axis)
+            diamond.style.cursor = axis === 'y' ? 'ns-resize' : 'ew-resize'
+            overlayGroup.append(diamond)
+          }
+        }
+
+
         return
       }
     }
@@ -842,6 +895,49 @@ export default function Canvas(props: { store: EditorStore }) {
       }
     }
 
+    // 0-A2. カギ線コネクターの中継点（ひし形ハンドル）ドラッグ開始
+    const wpConnId = target.getAttribute('data-waypoint-conn')
+    const wpSegAttr = target.getAttribute('data-waypoint-seg')
+    const wpAxis = target.getAttribute('data-waypoint-axis') as 'x' | 'y' | null
+    if (wpConnId && wpSegAttr !== null && wpAxis) {
+      const rec = props.store.connectors()[wpConnId]
+      if (rec && rec.style === 'elbow' && rec.manualRoute) {
+        const pts = resolveConnectorRoutePoints(
+          rec,
+          rec.start.nodeId ? boxMap.get(rec.start.nodeId) : null,
+          rec.end.nodeId ? boxMap.get(rec.end.nodeId) : null,
+        )
+        e.preventDefault()
+        scrollContainer.setPointerCapture(e.pointerId)
+        gesture = {
+          mode: 'waypoint',
+          pointerId: e.pointerId,
+          start: pt,
+          current: pt,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          bounds: { x: pt.x, y: pt.y, width: 0, height: 0 },
+          ids: [wpConnId],
+          initialSelected: new Set([wpConnId]),
+          dx: 0,
+          dy: 0,
+          originX: pt.x,
+          originY: pt.y,
+          scaleX: 1,
+          scaleY: 1,
+          angleDeg: 0,
+          uniform: false,
+          moved: false,
+          waypointConnId: wpConnId,
+          waypointSegIndex: Number(wpSegAttr),
+          waypointAxis: wpAxis,
+          baseWaypoints: pts.map(p => [p[0], p[1]]),
+          workingWaypoints: pts.map(p => [p[0], p[1]]),
+        }
+        return
+      }
+    }
+
     // 0-B. コネクター新規接続モード中のドラッグ開始
     const cMode = props.store.connectorMode()
     if (cMode) {
@@ -1140,6 +1236,76 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
+  // カギ線中継点（セグメント）の平行スライドプレビュー
+  if (
+    gesture.mode === 'waypoint' &&
+    gesture.waypointConnId &&
+    gesture.baseWaypoints &&
+    gesture.waypointSegIndex !== undefined &&
+    gesture.waypointAxis
+  ) {
+    const rec = props.store.connectors()[gesture.waypointConnId]
+    if (rec) {
+      const idx = gesture.waypointSegIndex
+      const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [
+        p[0],
+        p[1],
+      ])
+      if (gesture.waypointAxis === 'x') {
+        const nextX = Number(
+          (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
+        )
+        nextPts[idx][0] = nextX
+        nextPts[idx + 1][0] = nextX
+      } else {
+        const nextY = Number(
+          (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
+        )
+        nextPts[idx][1] = nextY
+        nextPts[idx + 1][1] = nextY
+      }
+      gesture.workingWaypoints = nextPts
+/*
+      const cmds = buildConnectorCommands(nextPts, 11, {
+        startArrow: rec.startArrow ?? 'none',
+        endArrow: rec.endArrow ?? 'arrow',
+      })
+*/
+
+    // プレビュー時も他コネクターとの交差飛び越しを反映
+      const otherSegs = Object.values(latestState.connectors)
+        .filter((c: any) => c.id !== gesture!.waypointConnId)
+        .flatMap((c: any) => {
+          const pts = resolveConnectorRoutePoints(
+            c,
+            c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
+            c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
+          )
+          const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
+          for (let j = 0; j < pts.length - 1; j++) {
+            segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
+          }
+          return segs
+        })
+
+      const cmds = buildConnectorCommands(nextPts, 11, {
+        lineJump: props.store.lineJump(),
+        otherSegments: otherSegs,
+        startArrow: rec.startArrow ?? 'none',
+        endArrow: rec.endArrow ?? 'arrow',
+      })
+
+      elementMap
+        .get(gesture.waypointConnId)
+        ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
+      drawSelection(latestState.selectedIds, zoomScale())
+    }
+    return
+  }
+
+
+
+
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (gesture.mode === 'reconnect' && gesture.reconnectId && gesture.reconnectEnd) {
       const rec = props.store.connectors()[gesture.reconnectId]
@@ -1348,6 +1514,23 @@ export default function Canvas(props: { store: EditorStore }) {
       }
       return
     }
+
+
+  if (completed.mode === 'waypoint') {
+    if (
+      completed.moved &&
+      completed.waypointConnId &&
+      completed.workingWaypoints
+    ) {
+      props.store.updateConnectorWaypoints(
+        completed.waypointConnId,
+        completed.workingWaypoints,
+      )
+    } else {
+      drawSelection(latestState.selectedIds, zoomScale())
+    }
+    return
+  }
 
     if (completed.mode === 'marquee') {
       if (!completed.moved) {

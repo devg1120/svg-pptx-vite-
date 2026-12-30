@@ -15,6 +15,7 @@ import {
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
@@ -23,6 +24,7 @@ import {
   type LineSegment,
   resolvePortPosition,
   computeConnectorPoints,
+  resolveConnectorRoutePoints,
   buildConnectorCommands,
   computePathBox,
   extractSegments,
@@ -455,7 +457,7 @@ export function createEditorStore() {
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-
+/*
       const pts = computeConnectorPoints(
         nextStart,
         nextEnd,
@@ -463,6 +465,9 @@ export function createEditorStore() {
         startBox,
         endBox,
       )
+      */
+      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox)
+
       routedList.push({
         id: rec.id,
         rec: nextRec,
@@ -660,6 +665,89 @@ export function createEditorStore() {
       setBusy(false)
     }
   }
+
+  // カギ線コネクターの中継点手動調整モードを ON / OFF
+  const toggleConnectorManualRoute = async (connectorId: string) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || rec.style !== 'elbow' || busy()) return
+
+    const nextManual = !rec.manualRoute
+    const nodeMap = new Map<string, any>(
+      current.scene.nodes.map((n: any) => [n.id, n]),
+    )
+    const startBox =
+      rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
+        ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
+        : null
+    const endBox =
+      rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === 'path'
+        ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
+        : null
+
+    // ON にする際は現在のオートルーティング経由点を初期中継点としてスナップショット保存
+    const initialWaypoints = nextManual
+      ? computeConnectorPoints(rec.start, rec.end, 'elbow', startBox, endBox)
+      : undefined
+
+    const nextConnMap: Record<string, ConnectorRecord> = {
+      ...connectors(),
+      [connectorId]: {
+        ...rec,
+        manualRoute: nextManual,
+        waypoints: initialWaypoints,
+      },
+    }
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(
+        ops,
+        nextManual
+          ? '中継点の手動調整を ON にしました'
+          : 'オートルーティングに戻しました',
+      )
+    } else {
+      notify(
+        nextManual
+          ? '中継点の手動調整を ON にしました'
+          : 'オートルーティングに戻しました',
+      )
+    }
+  }
+
+  // ドラッグ操作で確定した新しい中継点配列を保存
+  const updateConnectorWaypoints = async (
+    connectorId: string,
+    waypoints: [number, number][],
+  ) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || busy()) return
+
+    const nextConnMap: Record<string, ConnectorRecord> = {
+      ...connectors(),
+      [connectorId]: {
+        ...rec,
+        manualRoute: true,
+        waypoints,
+      },
+    }
+
+    const { ops, updatedConns } = buildAllConnectorOps(
+      current.scene.nodes,
+      nextConnMap,
+    )
+    setConnectors(updatedConns)
+    if (ops.length > 0) {
+      await edit(ops)
+    }
+  }
+
 
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
   const buildAllConnectorOps__ = (
@@ -1704,6 +1792,8 @@ export function createEditorStore() {
     selectObject,
     setConnectorArrows,
     setConnectorLabel,
+    toggleConnectorManualRoute,
+    updateConnectorWaypoints,
   }
 }
 
