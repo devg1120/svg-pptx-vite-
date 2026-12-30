@@ -1509,3 +1509,102 @@ summary.button-outline:hover {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* レイヤー行の選択ボタンと▲▼順序変更ボタン */
+.layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 0;
+}
+
+.layer-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.layer-select-btn:hover:not(:disabled) {
+  background: transparent !important;
+}
+
+.layer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.layer-icon-text {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.layer-icon-connector {
+  color: #2563eb;
+}
+
+.layer-icon-shape {
+  color: #64748b;
+}
+
+.layer-row[aria-pressed="true"] .layer-icon,
+.layer-row.is-selected .layer-icon {
+  color: var(--accent);
+}
+
+.layer-row[aria-pressed="true"]:after {
+  display: none;
+}
+
+.layer-order-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+
+.layer-row:hover .layer-order-actions,
+.layer-row.is-selected .layer-order-actions {
+  opacity: 1;
+}
+
+.layer-order-btn {
+  width: 18px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 8px;
+  line-height: 1;
+  color: var(--text-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.layer-order-btn:hover:not(:disabled) {
+  background: var(--panel-sub);
+  border-color: var(--line-strong);
+  color: var(--accent);
+}
+
+.layer-order-btn:disabled {
+  opacity: 0.2;
+}
+
