@@ -347,7 +347,7 @@ export default function Canvas(props: { store: EditorStore }) {
     zoom: 'fit',
     selectedIds: new Set<string>(),
     editingVertexId: null as string | null,
-    connectorMode: null as 'straight' | 'elbow' | null,
+    connectorMode: null as 'straight' | 'elbow' | 'curved' | null,
     nodePortCounts: {} as Record<string, number>,
     connectors: {} as Record<string, any>,
   }
@@ -621,12 +621,17 @@ export default function Canvas(props: { store: EditorStore }) {
           gesture.connStart.nodeId ? boxMap.get(gesture.connStart.nodeId) : null,
           gesture.connEnd.nodeId ? boxMap.get(gesture.connEnd.nodeId) : null,
         )
-        const cmds = buildConnectorCommands(pts)
+        const cmds = buildConnectorCommands(pts, 11, {
+          style: cMode,
+          start: gesture.connStart,
+          end: gesture.connEnd,
+        })
         const preview = document.createElementNS(SVG_NS, 'path')
         preview.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
         preview.setAttribute('class', 'connector-preview-path')
         overlayGroup.append(preview)
       }
+
       return
     }
 
@@ -2941,6 +2946,8 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   </select>
                 </label>
               </div>
+
+
               {/* 中央テキストラベル（単一コネクター選択時のみ表示） */}
               <Show when={singleConnector()}>
                 <label class="field field-full" style={{ 'margin-top': '10px' }}>
@@ -2961,7 +2968,22 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     }}
                   />
                 </label>
+
+                <div class="paint-heading" style={{ 'margin-top': '8px', 'margin-bottom': '4px' }}>
+                  <span style={{ 'font-size': '10px', color: 'var(--text-sub)' }}>
+                    ラベル白抜きピル背景
+                  </span>
+                  <label class="toggle-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(singleConnector()!.labelBg)}
+                      onChange={() => props.store.toggleConnectorLabelBg(singleConnector()!.id)}
+                    />
+                    <span>{singleConnector()!.labelBg ? 'ON' : 'OFF'}</span>
+                  </label>
+                </div>
               </Show>
+
               {/* 中継点の手動調整トグル（カギ線コネクター単一選択時のみ表示） */}
               <Show when={singleConnector()?.style === 'elbow'}>
                 <div class="paint-heading" style={{ 'margin-top': '12px', 'margin-bottom': '4px' }}>
@@ -3716,6 +3738,31 @@ export default function Toolbar(props: { store: EditorStore }) {
             </svg>
           </button>
 
+       <button
+         type="button"
+         class={`button button-outline shape-icon-button${
+           props.store.connectorMode() === 'curved' ? ' is-active' : ''
+         }`}
+         title="曲線コネクター接続（滑らかなベジェ曲線で図形を接続）"
+         aria-pressed={props.store.connectorMode() === 'curved'}
+         disabled={props.store.busy() || !props.store.doc()}
+         onClick={() =>
+           props.store.setConnectorMode(prev => (prev === 'curved' ? null : 'curved'))
+         }
+       >
+         <svg viewBox="0 0 16 16" width="14" height="14">
+           <circle cx="2.8" cy="12.5" r="1.8" fill="currentColor" />
+           <path
+             d="M4.2 12.5C8.5 12.5 7.5 3.5 12.5 3.5M9.8 2l3 1.5-1.6 2.9"
+             stroke="currentColor"
+             stroke-width="1.5"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             fill="none"
+           />
+         </svg>
+       </button>
+
           <button
             type="button"
             class={`button button-outline shape-icon-button${
@@ -3867,6 +3914,13 @@ export interface LineSegment {
   y2: number
 }
 
+export interface LabelPlacement {
+  x: number
+  y: number
+  /** その地点での線の進行角度（ラジアン） */
+  angle: number
+}
+
 export function resolvePortPosition(
   box: BoxBounds,
   port: PortSide,
@@ -3885,9 +3939,12 @@ export function resolvePortPosition(
   }
 }
 
+
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
-export type ConnectorStyle = 'straight' | 'elbow'
+export type ConnectorStyle = 'straight' | 'elbow' | 'curved'
 export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
+
+
 
 export interface ConnectorEndpoint {
   nodeId: string | null // null の場合は自由座標に配置
@@ -3897,6 +3954,7 @@ export interface ConnectorEndpoint {
   y: number
 }
 
+
 export interface ConnectorRecord {
   id: string
   style: ConnectorStyle
@@ -3905,8 +3963,149 @@ export interface ConnectorRecord {
   startArrow?: ArrowHeadStyle
   endArrow?: ArrowHeadStyle
   labelId?: string
+  labelBg?: boolean
+  labelBgId?: string
   manualRoute?: boolean
   waypoints?: [number, number][]
+}
+
+
+// 曲線コネクター（3次ベジェ）の制御点 c1, c2 と t=0.5 中央点を計算
+export function computeCurvedBezier(
+  start: ConnectorEndpoint,
+  end: ConnectorEndpoint,
+): {
+  p0: [number, number]
+  c1: [number, number]
+  c2: [number, number]
+  p3: [number, number]
+  mid: { x: number; y: number }
+} {
+  const sx = start.x
+  const sy = start.y
+  const ex = end.x
+  const ey = end.y
+  const dist = Math.hypot(ex - sx, ey - sy)
+  const handleLen = Math.max(36, Math.min(180, dist * 0.45))
+
+  const [sdx, sdy] = sideDir(start.port)
+  const [edx, edy] = sideDir(end.port)
+
+  const c1: [number, number] = [
+    Number((sx + sdx * handleLen).toFixed(2)),
+    Number((sy + sdy * handleLen).toFixed(2)),
+  ]
+  const c2: [number, number] = [
+    Number((ex + edx * handleLen).toFixed(2)),
+    Number((ey + edy * handleLen).toFixed(2)),
+  ]
+
+  // 3次ベジェの t=0.5 における厳密座標: 0.125*P0 + 0.375*C1 + 0.375*C2 + 0.125*P3
+  const midX = 0.125 * sx + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * ex
+  const midY = 0.125 * sy + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * ey
+
+  return {
+    p0: [sx, sy],
+    c1,
+    c2,
+    p3: [ex, ey],
+    mid: { x: Number(midX.toFixed(2)), y: Number(midY.toFixed(2)) },
+  }
+}
+
+
+export interface LabelPlacement {
+  x: number
+  y: number
+  /** その地点での線の進行角度（ラジアン） */
+  angle: number
+}
+
+// 折れ線経由点配列の総延長の中央地点（50%地点）の座標と線の角度を算出
+export function getRouteMidPlacement(points: [number, number][]): LabelPlacement {
+  if (!points.length) return { x: 0, y: 0, angle: 0 }
+  if (points.length === 1) return { x: points[0][0], y: points[0][1], angle: 0 }
+
+  const segLengths: number[] = []
+  let total = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
+    segLengths.push(len)
+    total += len
+  }
+
+  if (total <= 0.001) {
+    return { x: points[0][0], y: points[0][1], angle: 0 }
+  }
+
+  const half = total / 2
+  let acc = 0
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]
+    if (acc + segLen >= half && segLen > 0) {
+      const ratio = (half - acc) / segLen
+      const dx = points[i + 1][0] - points[i][0]
+      const dy = points[i + 1][1] - points[i][1]
+      const x = points[i][0] + dx * ratio
+      const y = points[i][1] + dy * ratio
+      return {
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        angle: Math.atan2(dy, dx),
+      }
+    }
+    acc += segLen
+  }
+
+  const last = points[points.length - 1]
+  return { x: last[0], y: last[1], angle: 0 }
+}
+
+// コネクター全体（直線・カギ線・曲線）の正確な中央座標と線の角度を取得
+export function resolveConnectorLabelPlacement(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): LabelPlacement {
+  if (rec.style === 'curved') {
+    const { p0, c1, c2, p3, mid } = computeCurvedBezier(rec.start, rec.end)
+    // 3次ベジェ t=0.5 での接線ベクトル: 0.75 * (-P0 - C1 + C2 + P3)
+    const tx = -p0[0] - c1[0] + c2[0] + p3[0]
+    const ty = -p0[1] - c1[1] + c2[1] + p3[1]
+    return {
+      x: mid.x,
+      y: mid.y,
+      angle: Math.atan2(ty, tx),
+    }
+  }
+  return getRouteMidPlacement(points)
+}
+
+export function resolveConnectorLabelMidpoint(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): { x: number; y: number } {
+  const p = resolveConnectorLabelPlacement(rec, points)
+  return { x: p.x, y: p.y }
+}
+
+export function getRouteMidpoint(points: [number, number][]): {
+  x: number
+  y: number
+} {
+  const p = getRouteMidPlacement(points)
+  return { x: p.x, y: p.y }
+}
+
+/*
+// コネクター全体（直線・カギ線・曲線）の正確な中央座標を取得
+export function resolveConnectorLabelMidpoint(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): { x: number; y: number } {
+  if (rec.style === 'curved') {
+    return computeCurvedBezier(rec.start, rec.end).mid
+  }
+  return getRouteMidpoint(points)
 }
 
 // 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
@@ -3945,6 +4144,7 @@ export function getRouteMidpoint(points: [number, number][]): {
   const last = points[points.length - 1]
   return { x: last[0], y: last[1] }
 }
+*/
 
 // 端点座標 tip と進行角度 angle（外側へ向かう方向）に応じて矢印・菱形・丸のコマンドを追加
 function appendMarkerCommands(
@@ -4409,7 +4609,8 @@ export function computeConnectorPoints(
   return cleaned
 }
 
-// 折れ線座標配列から始点・終点ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
+
+
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
@@ -4419,8 +4620,34 @@ export function buildConnectorCommands(
     jumpRadius?: number
     startArrow?: ArrowHeadStyle
     endArrow?: ArrowHeadStyle
+    style?: ConnectorStyle
+    start?: ConnectorEndpoint
+    end?: ConnectorEndpoint
   },
 ): any[][] {
+  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
+  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
+
+  // 曲線コネクター（3次ベジェ曲線）の場合
+  if (options?.style === 'curved' && options.start && options.end) {
+    const { p0, c1, c2, p3 } = computeCurvedBezier(options.start, options.end)
+    const commands: any[][] = [
+      ['M', p0[0], p0[1]],
+      ['C', c1[0], c1[1], c2[0], c2[1], p3[0], p3[1]],
+    ]
+    if (startArrow !== 'none') {
+      const refPt = Math.hypot(c1[0] - p0[0], c1[1] - p0[1]) > 0.5 ? c1 : p3
+      const startAngle = Math.atan2(p0[1] - refPt[1], p0[0] - refPt[0])
+      appendMarkerCommands(commands, p0, startAngle, startArrow, arrowSize)
+    }
+    if (endArrow !== 'none') {
+      const refPt = Math.hypot(p3[0] - c2[0], p3[1] - c2[1]) > 0.5 ? c2 : p0
+      const endAngle = Math.atan2(p3[1] - refPt[1], p3[0] - refPt[0])
+      appendMarkerCommands(commands, p3, endAngle, endArrow, arrowSize)
+    }
+    return commands
+  }
+
   if (points.length < 2) {
     return [
       ['M', 0, 0],
@@ -4431,8 +4658,6 @@ export function buildConnectorCommands(
   const lineJump = Boolean(options?.lineJump)
   const otherSegments = options?.otherSegments ?? []
   const r = options?.jumpRadius ?? 6
-  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
-  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
   // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
   const k = 0.55228475 * r
 
@@ -9262,6 +9487,7 @@ import {
 
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
+
 import {
   type ConnectorRecord,
   type ConnectorStyle,
@@ -9275,7 +9501,10 @@ import {
   computePathBox,
   extractSegments,
   getRouteMidpoint,
+  resolveConnectorLabelMidpoint,
+  resolveConnectorLabelPlacement,
 } from '../core/connectorRouting'
+
 
 import { CONTAINER_PRESETS, type ContainerPresetKind } from '../core/containerPresets'
 
@@ -9653,6 +9882,88 @@ export function createEditorStore() {
     }, 0)
   }
 
+  // 白抜きピルOFF時：線の角度に応じて線と重ならない外側座標（横線なら上、縦線なら右側）を算出
+  const computeFloatingLabelPos = (
+    mid: { x: number; y: number; angle: number },
+    textWidth: number,
+  ): { x: number; y: number } => {
+    // 進行方向ベクトル (ux, uy) に対する法線ベクトル (nx, ny)
+    const ux = Math.cos(mid.angle)
+    const uy = Math.sin(mid.angle)
+    // 常に「上側または右側」へ逃がす法線を選択
+    let nx = uy
+    let ny = -ux
+    if (ny > 0.2 || (Math.abs(ny) <= 0.2 && nx < 0)) {
+      nx = -nx
+      ny = -ny
+    }
+
+    // テキストの半幅・半高に応じて線から十分離す
+    const halfW = Math.max(16, textWidth / 2)
+    const halfH = 8
+    const dist = Math.abs(nx) * (halfW + 8) + Math.abs(ny) * (halfH + 6)
+
+    return {
+      x: Number((mid.x + nx * dist).toFixed(2)),
+      y: Number((mid.y + ny * dist + 4).toFixed(2)),
+    }
+  }
+
+  // コネクターラベル背面の白抜きピル（角丸矩形）のベクターコマンドを生成
+  const buildLabelPillCommands = (cx: number, cy: number, textWidth: number) => {
+    const padX = 10
+    const w = Math.max(32, textWidth + padX * 2)
+    const h = 22
+    const rx = 6
+    const x = cx - w / 2
+    const y = cy - h / 2
+
+    return [
+      ['M', Number((x + rx).toFixed(2)), Number(y.toFixed(2))],
+      ['L', Number((x + w - rx).toFixed(2)), Number(y.toFixed(2))],
+      [
+        'C',
+        Number((x + w - rx * 0.45).toFixed(2)),
+        Number(y.toFixed(2)),
+        Number((x + w).toFixed(2)),
+        Number((y + rx * 0.45).toFixed(2)),
+        Number((x + w).toFixed(2)),
+        Number((y + rx).toFixed(2)),
+      ],
+      ['L', Number((x + w).toFixed(2)), Number((y + h - rx).toFixed(2))],
+      [
+        'C',
+        Number((x + w).toFixed(2)),
+        Number((y + h - rx * 0.45).toFixed(2)),
+        Number((x + w - rx * 0.45).toFixed(2)),
+        Number((y + h).toFixed(2)),
+        Number((x + w - rx).toFixed(2)),
+        Number((y + h).toFixed(2)),
+      ],
+      ['L', Number((x + rx).toFixed(2)), Number((y + h).toFixed(2))],
+      [
+        'C',
+        Number((x + rx * 0.45).toFixed(2)),
+        Number((y + h).toFixed(2)),
+        Number(x.toFixed(2)),
+        Number((y + h - rx * 0.45).toFixed(2)),
+        Number(x.toFixed(2)),
+        Number((y + h - rx).toFixed(2)),
+      ],
+      ['L', Number(x.toFixed(2)), Number((y + rx).toFixed(2))],
+      [
+        'C',
+        Number(x.toFixed(2)),
+        Number((y + rx * 0.45).toFixed(2)),
+        Number((x + rx * 0.45).toFixed(2)),
+        Number(y.toFixed(2)),
+        Number((x + rx).toFixed(2)),
+        Number(y.toFixed(2)),
+      ],
+      ['Z'],
+    ]
+  }
+
   // 全コネクターの最新ルート・始点終点マーカー・交差飛び越し・ラベル位置を再計算
   const buildAllConnectorOps = (
     sceneNodes: any[],
@@ -9698,6 +10009,8 @@ export function createEditorStore() {
         }
       }
 
+
+
       const nextRec: ConnectorRecord = {
         ...rec,
         start: nextStart,
@@ -9731,17 +10044,21 @@ export function createEditorStore() {
         segments: extractSegments(pts),
       })
     }
+
     const ops: any[] = []
     for (const item of routedList) {
       const otherSegments = routedList
-        .filter(other => other.id !== item.id)
+        .filter(other => other.id !== item.id && other.rec.style === 'elbow')
         .flatMap(other => other.segments)
 
       const cmds = buildConnectorCommands(item.points, 11, {
-        lineJump: useLineJump,
+        lineJump: useLineJump && item.rec.style === 'elbow',
         otherSegments,
         startArrow: item.rec.startArrow ?? 'none',
         endArrow: item.rec.endArrow ?? 'arrow',
+        style: item.rec.style,
+        start: item.rec.start,
+        end: item.rec.end,
       })
 
       const existing = nodeMap.get(item.id)
@@ -9753,14 +10070,20 @@ export function createEditorStore() {
         })
       }
 
-      // 紐づくテキストラベルが存在する場合、線の新しい中央座標へ自動移動
-      if (item.rec.labelId) {
-        const labelNode = nodeMap.get(item.rec.labelId)
-        if (labelNode && labelNode.kind === 'text') {
-          const mid = getRouteMidpoint(item.points)
-          const targetY = Number((mid.y - 8).toFixed(2))
-          const dx = mid.x - labelNode.x
-          const dy = targetY - labelNode.y
+      // 紐づくテキストラベルと白抜きピル座布団が存在する場合、線の中央へ自動追従
+
+   if (item.rec.labelId) {
+     const labelNode = nodeMap.get(item.rec.labelId)
+     if (labelNode && labelNode.kind === 'text') {
+       const mid = resolveConnectorLabelPlacement(item.rec, item.points)
+       const targetPos = item.rec.labelBgId
+         ? { x: mid.x, y: Number((mid.y + 4.5).toFixed(2)) }
+         : computeFloatingLabelPos(mid, labelNode.width ?? 40)
+
+       const dx = targetPos.x - labelNode.x
+       const dy = targetPos.y - labelNode.y
+
+
           if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
             ops.push({
               type: 'translate',
@@ -9769,15 +10092,34 @@ export function createEditorStore() {
               dy: Number(dy.toFixed(2)),
             })
           }
+
+          if (item.rec.labelBgId) {
+            const bgNode = nodeMap.get(item.rec.labelBgId)
+            if (bgNode && bgNode.kind === 'path') {
+              const pillCmds = buildLabelPillCommands(mid.x, mid.y, labelNode.width ?? 40)
+              if (JSON.stringify(bgNode.commands) !== JSON.stringify(pillCmds)) {
+                ops.push({
+                  type: 'setCommands',
+                  id: item.rec.labelBgId,
+                  commands: pillCmds,
+                })
+              }
+            }
+          }
         } else {
-          // ラベル側が削除されていたらリンクを解除
-          updatedConns[item.id] = { ...item.rec, labelId: undefined }
+          updatedConns[item.id] = {
+            ...item.rec,
+            labelId: undefined,
+            labelBgId: undefined,
+          }
         }
       }
     }
 
     return { ops, updatedConns }
+
   }
+
   // コネクターの始点・終点マーカー形状を変更（複数一括も対応）
   const setConnectorArrows = async (
     connectorIds: string[],
@@ -9809,7 +10151,7 @@ export function createEditorStore() {
     }
   }
 
-  // コネクター中央にテキストラベルを配置・更新・削除（空文字で削除）
+  // コネクター中央に「白抜きピル座布団＋テキストラベル」を配置・更新・削除
   const setConnectorLabel = async (connectorId: string, rawText: string) => {
     const current = doc()
     const rec = connectors()[connectorId]
@@ -9819,38 +10161,77 @@ export function createEditorStore() {
     const existingLabel = rec.labelId
       ? current.scene.nodes.find((n: any) => n.id === rec.labelId)
       : null
+    const existingBg = rec.labelBgId
+      ? current.scene.nodes.find((n: any) => n.id === rec.labelBgId)
+      : null
 
-    // 1. 空文字が入力された場合は既存ラベルを削除
+    // 1. 空文字が入力された場合は既存ラベルと座布団を削除
     if (!trimmed) {
       const nextConnMap = {
         ...connectors(),
-        [connectorId]: { ...rec, labelId: undefined },
+        [connectorId]: { ...rec, labelId: undefined, labelBgId: undefined },
       }
       setConnectors(nextConnMap)
-      if (existingLabel) {
-        await edit([{ type: 'delete', ids: [existingLabel.id] }], 'コネクターラベルを削除しました')
+      const delIds = [existingLabel?.id, existingBg?.id].filter(Boolean) as string[]
+      if (delIds.length > 0) {
+        await edit([{ type: 'delete', ids: delIds }], 'コネクターラベルを削除しました')
       }
       return
     }
 
-    // 2. すでにラベルが存在する場合は文言を更新
+    // 2. すでにラベルが存在する場合は文言を更新し、新しい文字幅に合わせて座布団幅も自動リサイズ
     if (existingLabel) {
       if (existingLabel.text !== trimmed) {
-        await edit(
-          [
+        setBusy(true)
+        try {
+          let next = await applyEditorEdits(
+            current,
             {
-              type: 'update',
-              id: existingLabel.id,
-              changes: { text: trimmed },
+              baseRevision: current.revision,
+              actor: 'human',
+              operations: [
+                {
+                  type: 'update',
+                  id: existingLabel.id,
+                  changes: { text: trimmed },
+                },
+              ],
             },
-          ],
-          'コネクターラベルを更新しました',
-        )
+            conversionOptions(),
+          )
+
+          if (existingBg) {
+            const { ops, updatedConns } = buildAllConnectorOps(
+              next.scene.nodes,
+              connectors(),
+            )
+            if (ops.length > 0) {
+              next = await applyEditorEdits(
+                next,
+                {
+                  baseRevision: next.revision,
+                  actor: 'human',
+                  operations: ops,
+                },
+                conversionOptions(),
+              )
+              setConnectors(updatedConns)
+            }
+          }
+
+          await syncExportAndSave(next)
+          notify('コネクターラベルを更新しました')
+        } catch (e: any) {
+          notify(e.message || 'ラベルの更新に失敗しました', true)
+        } finally {
+          setBusy(false)
+        }
       }
       return
     }
 
-    // 3. 新規ラベル <text> をコネクター中央座標に生成
+
+    // 3. 新規ラベルをコネクター中央へ生成（labelBg が true の場合のみ白抜きピル座布団を同梱）
     setBusy(true)
     try {
       const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
@@ -9863,36 +10244,179 @@ export function createEditorStore() {
           ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
           : null
 
-      const pts = computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
-      const mid = getRouteMidpoint(pts)
-      const labelId = `conn-label-${Date.now().toString(36)}`
-      const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
-      const escapedText = trimmed
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
 
-      const labelSvg = `<text id="${labelId}" x="${mid.x}" y="${Number((mid.y - 8).toFixed(2))}" font-family="${fontFamily}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
+   const pts = resolveConnectorRoutePoints(rec, startBox, endBox)
+   const mid = resolveConnectorLabelPlacement(rec, pts)
+   const stamp = Date.now().toString(36)
+   const useBg = Boolean(rec.labelBg)
+   const bgId = useBg ? `conn-label-bg-${stamp}` : undefined
+   const labelId = `conn-label-${stamp}`
+   const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
+   const escapedText = trimmed
+     .replaceAll('&', '&amp;')
+     .replaceAll('<', '&lt;')
+     .replaceAll('>', '&gt;')
+     .replaceAll('"', '&quot;')
 
-      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${labelSvg}\n</svg>\n`)
+   const estWidth = Math.max(36, trimmed.length * 10 + 18)
+   const bgSvg = useBg
+     ? `<rect id="${bgId}" x="${Number((mid.x - estWidth / 2).toFixed(2))}" y="${Number((mid.y - 11).toFixed(2))}" width="${estWidth}" height="22" rx="6" fill="#FFFFFF" fill-opacity="1" stroke="#CBD5E1" stroke-opacity="1" stroke-width="1.2"/>\n`
+     : ''
+   const pos = useBg
+     ? { x: mid.x, y: Number((mid.y + 4.5).toFixed(2)) }
+     : computeFloatingLabelPos(mid, estWidth - 18)
+
+   const labelSvg = `<text id="${labelId}" x="${pos.x}" y="${pos.y}" font-family="${fontFamily}" font-size="12" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
+
+
+
+      const updatedSvg = current.sourceSvg.replace(
+        /<\/svg>\s*$/i,
+        `${bgSvg}${labelSvg}\n</svg>\n`,
+      )
       const candidate = await createEditorDocument(updatedSvg, conversionOptions())
-      const next = await replaceEditorDocument(
+      let next = await replaceEditorDocument(
         current,
         candidate,
         { baseRevision: current.revision },
         conversionOptions(),
       )
 
-      setConnectors(prev => ({
-        ...prev,
-        [connectorId]: { ...rec, labelId },
-      }))
+      const nextConnMap: Record<string, ConnectorRecord> = {
+        ...connectors(),
+        [connectorId]: { ...rec, labelId, labelBgId: bgId },
+      }
+
+      if (useBg) {
+        const { ops, updatedConns } = buildAllConnectorOps(next.scene.nodes, nextConnMap)
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      } else {
+        setConnectors(nextConnMap)
+      }
+
       await syncExportAndSave(next)
       setSelectedIds(new Set([connectorId]))
       notify('コネクターにラベルを配置しました')
     } catch (e: any) {
       notify(e.message || 'ラベルの配置に失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+
+  }
+
+  // コネクターラベルの白抜きピル（背景座布団）の ON / OFF を切り替え
+  const toggleConnectorLabelBg = async (connectorId: string) => {
+    const current = doc()
+    const rec = connectors()[connectorId]
+    if (!current || !rec || busy()) return
+
+    const nextBgEnabled = !rec.labelBg
+    const existingLabel = rec.labelId
+      ? current.scene.nodes.find((n: any) => n.id === rec.labelId)
+      : null
+    const existingBg = rec.labelBgId
+      ? current.scene.nodes.find((n: any) => n.id === rec.labelBgId)
+      : null
+
+    // ラベルがまだ未入力の場合はフラグだけ切り替える
+    if (!existingLabel) {
+      setConnectors(prev => ({
+        ...prev,
+        [connectorId]: { ...rec, labelBg: nextBgEnabled, labelBgId: undefined },
+      }))
+      notify(
+        nextBgEnabled
+          ? 'ラベルの白抜きピル背景を ON にしました'
+          : 'ラベルの白抜きピル背景を OFF にしました',
+      )
+      return
+    }
+
+    // OFF にする場合：既存の白抜きピル図形を削除し、テキスト位置を線の少し上へ戻す
+    if (!nextBgEnabled) {
+      const nextConnMap: Record<string, ConnectorRecord> = {
+        ...connectors(),
+        [connectorId]: { ...rec, labelBg: false, labelBgId: undefined },
+      }
+      setConnectors(nextConnMap)
+      const ops: any[] = []
+      if (existingBg) {
+        ops.push({ type: 'delete', ids: [existingBg.id] })
+      }
+      const { ops: followOps } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
+      ops.push(...followOps)
+      if (ops.length > 0) {
+        await edit(ops, 'ラベルの白抜きピル背景を OFF にしました')
+      }
+      setSelectedIds(new Set([connectorId]))
+      return
+    }
+
+    // ON にする場合：既存ラベルの背面に白抜きピルを生成して最前面のテキストより1つ後ろへ配置
+    setBusy(true)
+    try {
+      const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
+      const startBox =
+        rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
+          : null
+      const endBox =
+        rec.end.nodeId && nodeMap.get(rec.end.nodeId)?.kind === 'path'
+          ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
+          : null
+
+      const pts = resolveConnectorRoutePoints(rec, startBox, endBox)
+      const mid = resolveConnectorLabelMidpoint(rec, pts)
+      const bgId = `conn-label-bg-${Date.now().toString(36)}`
+      const pillW = Math.max(32, (existingLabel.width ?? 40) + 20)
+      const bgSvg = `<rect id="${bgId}" x="${Number((mid.x - pillW / 2).toFixed(2))}" y="${Number((mid.y - 11).toFixed(2))}" width="${pillW}" height="22" rx="6" fill="#FFFFFF" fill-opacity="1" stroke="#CBD5E1" stroke-opacity="1" stroke-width="1.2"/>`
+
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${bgSvg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      )
+
+      const nextConnMap: Record<string, ConnectorRecord> = {
+        ...connectors(),
+        [connectorId]: { ...rec, labelBg: true, labelBgId: bgId },
+      }
+
+      // テキストをピルより前面に保ちつつ位置をピル中央へ合わせる
+      const { ops: followOps, updatedConns } = buildAllConnectorOps(next.scene.nodes, nextConnMap)
+      const finalOps = [...followOps, { type: 'reorder', ids: [existingLabel.id], placement: 'front' }]
+
+      next = await applyEditorEdits(
+        next,
+        {
+          baseRevision: next.revision,
+          actor: 'human',
+          operations: finalOps,
+        },
+        conversionOptions(),
+      )
+      setConnectors(updatedConns)
+
+      await syncExportAndSave(next)
+      setSelectedIds(new Set([connectorId]))
+      notify('ラベルの白抜きピル背景を ON にしました')
+    } catch (e: any) {
+      notify(e.message || '白抜きピルの生成に失敗しました', true)
     } finally {
       setBusy(false)
     }
@@ -10961,6 +11485,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
     }
   }
 
+
   // 新規コネクターを作成して接続情報を登録（既存コネクターとの交差飛び越しも自動適用）
   const addConnector = async (
     style: ConnectorStyle,
@@ -10983,7 +11508,11 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
           : null
 
       const pts = computeConnectorPoints(start, end, style, startBox, endBox)
-      const cmds = buildConnectorCommands(pts)
+      const cmds = buildConnectorCommands(pts, 11, {
+        style,
+        start,
+        end,
+      })
       const dStr = cmds.map(c => c.join(' ')).join(' ')
 
       const svgFrag = `<path id="${uid}" d="${dStr}" fill="none" stroke="#2563EB" stroke-opacity="1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -11003,7 +11532,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
       }
 
       // 飛び越し記法が ON で既存コネクターがある場合は全コネクターの交差ブリッジを再計算
-      if (lineJump() && Object.keys(nextConnMap).length > 1) {
+      if (lineJump() && style === 'elbow' && Object.keys(nextConnMap).length > 1) {
         const { ops, updatedConns } = buildAllConnectorOps(next.scene.nodes, nextConnMap, true)
         if (ops.length > 0) {
           next = await applyEditorEdits(
@@ -11022,8 +11551,8 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
       }
 
       await syncExportAndSave(next)
-      setSelectedIds(new Set([uid]))
-      setConnectorMode(null)
+      setSelectedIds(new Set([uid]));
+      setConnectorMode(null);
       notify('コネクターを接続しました')
     } catch (e: any) {
       notify(e.message || 'コネクターの作成に失敗しました', true)
@@ -11031,6 +11560,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
       setBusy(false)
     }
   }
+
 
   // 既存コネクターの始点・終点を更新（繋ぎ直し＋全コネクターの交差飛び越し再計算）
   const updateConnectorEndpoint = async (
@@ -11117,6 +11647,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
     toggleConnectorManualRoute,
     updateConnectorWaypoints,
     addDiagramIcon,
+    toggleConnectorLabelBg,
   }
 }
 

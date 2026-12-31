@@ -19,6 +19,13 @@ export interface LineSegment {
   y2: number
 }
 
+export interface LabelPlacement {
+  x: number
+  y: number
+  /** その地点での線の進行角度（ラジアン） */
+  angle: number
+}
+
 export function resolvePortPosition(
   box: BoxBounds,
   port: PortSide,
@@ -37,9 +44,12 @@ export function resolvePortPosition(
   }
 }
 
+
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
-export type ConnectorStyle = 'straight' | 'elbow'
+export type ConnectorStyle = 'straight' | 'elbow' | 'curved'
 export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
+
+
 
 export interface ConnectorEndpoint {
   nodeId: string | null // null の場合は自由座標に配置
@@ -49,6 +59,7 @@ export interface ConnectorEndpoint {
   y: number
 }
 
+
 export interface ConnectorRecord {
   id: string
   style: ConnectorStyle
@@ -57,8 +68,143 @@ export interface ConnectorRecord {
   startArrow?: ArrowHeadStyle
   endArrow?: ArrowHeadStyle
   labelId?: string
+  labelBg?: boolean
+  labelBgId?: string
   manualRoute?: boolean
   waypoints?: [number, number][]
+}
+
+
+// 曲線コネクター（3次ベジェ）の制御点 c1, c2 と t=0.5 中央点を計算
+export function computeCurvedBezier(
+  start: ConnectorEndpoint,
+  end: ConnectorEndpoint,
+): {
+  p0: [number, number]
+  c1: [number, number]
+  c2: [number, number]
+  p3: [number, number]
+  mid: { x: number; y: number }
+} {
+  const sx = start.x
+  const sy = start.y
+  const ex = end.x
+  const ey = end.y
+  const dist = Math.hypot(ex - sx, ey - sy)
+  const handleLen = Math.max(36, Math.min(180, dist * 0.45))
+
+  const [sdx, sdy] = sideDir(start.port)
+  const [edx, edy] = sideDir(end.port)
+
+  const c1: [number, number] = [
+    Number((sx + sdx * handleLen).toFixed(2)),
+    Number((sy + sdy * handleLen).toFixed(2)),
+  ]
+  const c2: [number, number] = [
+    Number((ex + edx * handleLen).toFixed(2)),
+    Number((ey + edy * handleLen).toFixed(2)),
+  ]
+
+  // 3次ベジェの t=0.5 における厳密座標: 0.125*P0 + 0.375*C1 + 0.375*C2 + 0.125*P3
+  const midX = 0.125 * sx + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * ex
+  const midY = 0.125 * sy + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * ey
+
+  return {
+    p0: [sx, sy],
+    c1,
+    c2,
+    p3: [ex, ey],
+    mid: { x: Number(midX.toFixed(2)), y: Number(midY.toFixed(2)) },
+  }
+}
+
+
+
+// 折れ線経由点配列の総延長の中央地点（50%地点）の座標と線の角度を算出
+export function getRouteMidPlacement(points: [number, number][]): LabelPlacement {
+  if (!points.length) return { x: 0, y: 0, angle: 0 }
+  if (points.length === 1) return { x: points[0][0], y: points[0][1], angle: 0 }
+
+  const segLengths: number[] = []
+  let total = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
+    segLengths.push(len)
+    total += len
+  }
+
+  if (total <= 0.001) {
+    return { x: points[0][0], y: points[0][1], angle: 0 }
+  }
+
+  const half = total / 2
+  let acc = 0
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]
+    if (acc + segLen >= half && segLen > 0) {
+      const ratio = (half - acc) / segLen
+      const dx = points[i + 1][0] - points[i][0]
+      const dy = points[i + 1][1] - points[i][1]
+      const x = points[i][0] + dx * ratio
+      const y = points[i][1] + dy * ratio
+      return {
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        angle: Math.atan2(dy, dx),
+      }
+    }
+    acc += segLen
+  }
+
+  const last = points[points.length - 1]
+  return { x: last[0], y: last[1], angle: 0 }
+}
+
+// コネクター全体（直線・カギ線・曲線）の正確な中央座標と線の角度を取得
+export function resolveConnectorLabelPlacement(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): LabelPlacement {
+  if (rec.style === 'curved') {
+    const { p0, c1, c2, p3, mid } = computeCurvedBezier(rec.start, rec.end)
+    // 3次ベジェ t=0.5 での接線ベクトル: 0.75 * (-P0 - C1 + C2 + P3)
+    const tx = -p0[0] - c1[0] + c2[0] + p3[0]
+    const ty = -p0[1] - c1[1] + c2[1] + p3[1]
+    return {
+      x: mid.x,
+      y: mid.y,
+      angle: Math.atan2(ty, tx),
+    }
+  }
+  return getRouteMidPlacement(points)
+}
+
+export function resolveConnectorLabelMidpoint(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): { x: number; y: number } {
+  const p = resolveConnectorLabelPlacement(rec, points)
+  return { x: p.x, y: p.y }
+}
+
+export function getRouteMidpoint(points: [number, number][]): {
+  x: number
+  y: number
+} {
+  const p = getRouteMidPlacement(points)
+  return { x: p.x, y: p.y }
+}
+
+/*
+// コネクター全体（直線・カギ線・曲線）の正確な中央座標を取得
+export function resolveConnectorLabelMidpoint(
+  rec: ConnectorRecord,
+  points: [number, number][],
+): { x: number; y: number } {
+  if (rec.style === 'curved') {
+    return computeCurvedBezier(rec.start, rec.end).mid
+  }
+  return getRouteMidpoint(points)
 }
 
 // 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
@@ -97,6 +243,7 @@ export function getRouteMidpoint(points: [number, number][]): {
   const last = points[points.length - 1]
   return { x: last[0], y: last[1] }
 }
+*/
 
 // 端点座標 tip と進行角度 angle（外側へ向かう方向）に応じて矢印・菱形・丸のコマンドを追加
 function appendMarkerCommands(
@@ -561,7 +708,8 @@ export function computeConnectorPoints(
   return cleaned
 }
 
-// 折れ線座標配列から始点・終点ヘッド付きの SVG commands 配列を生成（飛び越しブリッジ対応）
+
+
 export function buildConnectorCommands(
   points: [number, number][],
   arrowSize = 11,
@@ -571,8 +719,34 @@ export function buildConnectorCommands(
     jumpRadius?: number
     startArrow?: ArrowHeadStyle
     endArrow?: ArrowHeadStyle
+    style?: ConnectorStyle
+    start?: ConnectorEndpoint
+    end?: ConnectorEndpoint
   },
 ): any[][] {
+  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
+  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
+
+  // 曲線コネクター（3次ベジェ曲線）の場合
+  if (options?.style === 'curved' && options.start && options.end) {
+    const { p0, c1, c2, p3 } = computeCurvedBezier(options.start, options.end)
+    const commands: any[][] = [
+      ['M', p0[0], p0[1]],
+      ['C', c1[0], c1[1], c2[0], c2[1], p3[0], p3[1]],
+    ]
+    if (startArrow !== 'none') {
+      const refPt = Math.hypot(c1[0] - p0[0], c1[1] - p0[1]) > 0.5 ? c1 : p3
+      const startAngle = Math.atan2(p0[1] - refPt[1], p0[0] - refPt[0])
+      appendMarkerCommands(commands, p0, startAngle, startArrow, arrowSize)
+    }
+    if (endArrow !== 'none') {
+      const refPt = Math.hypot(p3[0] - c2[0], p3[1] - c2[1]) > 0.5 ? c2 : p0
+      const endAngle = Math.atan2(p3[1] - refPt[1], p3[0] - refPt[0])
+      appendMarkerCommands(commands, p3, endAngle, endArrow, arrowSize)
+    }
+    return commands
+  }
+
   if (points.length < 2) {
     return [
       ['M', 0, 0],
@@ -583,8 +757,6 @@ export function buildConnectorCommands(
   const lineJump = Boolean(options?.lineJump)
   const otherSegments = options?.otherSegments ?? []
   const r = options?.jumpRadius ?? 6
-  const startArrow: ArrowHeadStyle = options?.startArrow ?? 'none'
-  const endArrow: ArrowHeadStyle = options?.endArrow ?? 'arrow'
   // 半円を3次ベジェ曲線で近似する係数 (4/3 * tan(pi/8))
   const k = 0.55228475 * r
 

@@ -564,6 +564,8 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                   </select>
                 </label>
               </div>
+
+
               {/* 中央テキストラベル（単一コネクター選択時のみ表示） */}
               <Show when={singleConnector()}>
                 <label class="field field-full" style={{ 'margin-top': '10px' }}>
@@ -584,7 +586,22 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     }}
                   />
                 </label>
+
+                <div class="paint-heading" style={{ 'margin-top': '8px', 'margin-bottom': '4px' }}>
+                  <span style={{ 'font-size': '10px', color: 'var(--text-sub)' }}>
+                    ラベル白抜きピル背景
+                  </span>
+                  <label class="toggle-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(singleConnector()!.labelBg)}
+                      onChange={() => props.store.toggleConnectorLabelBg(singleConnector()!.id)}
+                    />
+                    <span>{singleConnector()!.labelBg ? 'ON' : 'OFF'}</span>
+                  </label>
+                </div>
               </Show>
+
               {/* 中継点の手動調整トグル（カギ線コネクター単一選択時のみ表示） */}
               <Show when={singleConnector()?.style === 'elbow'}>
                 <div class="paint-heading" style={{ 'margin-top': '12px', 'margin-bottom': '4px' }}>

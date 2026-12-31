@@ -73,7 +73,7 @@ export default function Canvas(props: { store: EditorStore }) {
     zoom: 'fit',
     selectedIds: new Set<string>(),
     editingVertexId: null as string | null,
-    connectorMode: null as 'straight' | 'elbow' | null,
+    connectorMode: null as 'straight' | 'elbow' | 'curved' | null,
     nodePortCounts: {} as Record<string, number>,
     connectors: {} as Record<string, any>,
   }
@@ -347,12 +347,17 @@ export default function Canvas(props: { store: EditorStore }) {
           gesture.connStart.nodeId ? boxMap.get(gesture.connStart.nodeId) : null,
           gesture.connEnd.nodeId ? boxMap.get(gesture.connEnd.nodeId) : null,
         )
-        const cmds = buildConnectorCommands(pts)
+        const cmds = buildConnectorCommands(pts, 11, {
+          style: cMode,
+          start: gesture.connStart,
+          end: gesture.connEnd,
+        })
         const preview = document.createElementNS(SVG_NS, 'path')
         preview.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
         preview.setAttribute('class', 'connector-preview-path')
         overlayGroup.append(preview)
       }
+
       return
     }
 

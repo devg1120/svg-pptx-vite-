@@ -639,6 +639,31 @@ export default function Toolbar(props: { store: EditorStore }) {
             </svg>
           </button>
 
+       <button
+         type="button"
+         class={`button button-outline shape-icon-button${
+           props.store.connectorMode() === 'curved' ? ' is-active' : ''
+         }`}
+         title="曲線コネクター接続（滑らかなベジェ曲線で図形を接続）"
+         aria-pressed={props.store.connectorMode() === 'curved'}
+         disabled={props.store.busy() || !props.store.doc()}
+         onClick={() =>
+           props.store.setConnectorMode(prev => (prev === 'curved' ? null : 'curved'))
+         }
+       >
+         <svg viewBox="0 0 16 16" width="14" height="14">
+           <circle cx="2.8" cy="12.5" r="1.8" fill="currentColor" />
+           <path
+             d="M4.2 12.5C8.5 12.5 7.5 3.5 12.5 3.5M9.8 2l3 1.5-1.6 2.9"
+             stroke="currentColor"
+             stroke-width="1.5"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             fill="none"
+           />
+         </svg>
+       </button>
+
           <button
             type="button"
             class={`button button-outline shape-icon-button${
