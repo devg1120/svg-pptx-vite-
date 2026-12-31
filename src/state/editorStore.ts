@@ -29,6 +29,8 @@ import {
   getRouteMidpoint,
 } from '../core/connectorRouting'
 
+import { CONTAINER_PRESETS, type ContainerPresetKind } from '../core/containerPresets'
+
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
 import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
@@ -1431,6 +1433,66 @@ export function createEditorStore() {
     }
   }
 
+  // D2風コンテナ枠プリセットをグループ化した状態で追加（親枠は自動最背面配置）
+  const addContainer = async (kind: ContainerPresetKind) => {
+    const current = doc()
+    if (!current || busy()) return
+    const spec = CONTAINER_PRESETS.find(p => p.kind === kind)
+    if (!spec) return
+
+    setBusy(true)
+    try {
+      const w = current.scene?.width ?? 960
+      const h = current.scene?.height ?? 540
+      const offset = (addCount++ % 6) * 20
+      const cx = Math.round(w / 2) + offset
+      const cy = Math.round(h / 2) + offset
+      const groupPrefix = `grp-${Date.now().toString(36)}--`
+
+      const { svg, ids } = spec.buildSvg({
+        groupPrefix,
+        cx,
+        cy,
+        pickFont: (txt, ff, weight) => pickCompatibleFont(txt, ff, weight),
+      })
+
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${svg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      )
+
+      // VPCやゾーン等の親枠コンテナは、既存図形を隠さないよう自動的に最背面へ移動
+      if (spec.placeAtBack && ids.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          {
+            baseRevision: next.revision,
+            actor: 'human',
+            operations: [{ type: 'reorder', ids, placement: 'back' }],
+          },
+          conversionOptions(),
+        )
+      }
+
+      await syncExportAndSave(next)
+      setSelectedIds(new Set(ids))
+      notify(`${spec.label}を追加しました（ダブルクリックでタイトル等を個別編集できます）`)
+    } catch (e: any) {
+      notify(e.message || 'コンテナの追加に失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // グループ化を解除せずに、グループ内の特定1要素だけを選択状態にする（ダブルクリック編集用）
+  const selectSingleMember = (id: string) => {
+    setSelectedIds(new Set([id]))
+  }
+
   // 図形の重なり順序を変更する（最前面 / 1つ前面 / 1つ背面 / 最背面）
   const moveLayerOrder = async (
     direction: 'front' | 'forward' | 'backward' | 'back',
@@ -1728,6 +1790,8 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    addContainer,
+    selectSingleMember,
     clipboard,
     copySelected,
     pasteObjects,

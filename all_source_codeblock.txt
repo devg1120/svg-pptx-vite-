@@ -16,6 +16,7 @@
 |  |--- core
 |  |  |--- 1
 |  |  |--- connectorRouting.ts
+|  |  |--- containerPresets.ts
 |  |  |--- editor.js
 |  |  |--- fonts.js
 |  |  |--- index.js
@@ -283,6 +284,9 @@ import {
   buildConnectorCommands,
 } from '../core/connectorRouting'
 
+import { buildContainerResizeOps } from '../core/containerPresets'
+
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 type HandleDir = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -344,10 +348,12 @@ export default function Canvas(props: { store: EditorStore }) {
     editingVertexId: null as string | null,
     connectorMode: null as 'straight' | 'elbow' | null,
     nodePortCounts: {} as Record<string, number>,
+    connectors: {} as Record<string, any>,
   }
 
   let gesture: {
-    mode: 'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
+    mode:
+      'translate' | 'scale' | 'rotate' | 'vertex' | 'marquee' | 'connect' | 'reconnect' | 'waypoint'
     handleDir?: HandleDir
     pointerId: number
     start: DOMPoint
@@ -715,7 +721,6 @@ export default function Canvas(props: { store: EditorStore }) {
             overlayGroup.append(diamond)
           }
         }
-
 
         return
       }
@@ -1345,20 +1350,33 @@ export default function Canvas(props: { store: EditorStore }) {
           ?.getAttribute('data-object-id') ??
         null
 
-      // ダブルクリック判定（テキストなら文字編集、図形なら頂点編集モードへ）
+      // ダブルクリック判定（グループ内要素なら個別選択／テキストなら即編集／単一図形なら頂点編集）
       const now = Date.now()
       if (hit && hit === lastClickId && now - lastClickTime < 400) {
         lastClickTime = 0
         lastClickId = null
         const node = latestState.scene?.nodes?.find((n: any) => n.id === hit)
+        const isGrouped = Boolean(props.store.getGroupPrefix(hit))
+        const isAlreadySingleTarget =
+          latestState.selectedIds.size === 1 && latestState.selectedIds.has(hit)
+
         if (node?.kind === 'text') {
+          props.store.selectSingleMember(hit)
           if (startTextEdit(hit)) {
             e.preventDefault()
             e.stopPropagation()
             return
           }
         } else if (node?.kind === 'path') {
-          props.store.selectObject(hit, false)
+          if (isGrouped && !isAlreadySingleTarget) {
+            // グループ選択状態からのダブルクリック：まずグループ内の該当1要素だけを個別選択
+            props.store.selectSingleMember(hit)
+            e.preventDefault()
+            e.stopPropagation()
+            return
+          }
+          // すでに単一選択されている場合は頂点（可動点）編集モードへ移行
+          props.store.selectSingleMember(hit)
           setEditingVertexId(hit)
           e.preventDefault()
           e.stopPropagation()
@@ -1430,7 +1448,6 @@ export default function Canvas(props: { store: EditorStore }) {
 
       latestState.selectedIds = nextSelected
     }
-
     const bounds = getSelectionBounds(latestState.selectedIds)
     if (!bounds) return
 
@@ -1439,6 +1456,41 @@ export default function Canvas(props: { store: EditorStore }) {
     if (handleAttr) {
       if (handleAttr.includes('w')) originX = bounds.x + bounds.width
       if (handleAttr.includes('n')) originY = bounds.y + bounds.height
+    }
+
+    // 移動（translate）時、選択対象に親枠コンテナ（body / zone / box）が含まれる場合は
+    // その枠の内側に中心点が含まれる他の図形・テキストも相対位置を維持して一緒に移動させる
+    const movingIdSet = new Set<string>(latestState.selectedIds)
+    if (!handleAttr) {
+      const containerFrames = [...latestState.selectedIds]
+        .filter(id => /--(body|zone|box)$/.test(id))
+        .map(id => boxMap.get(id))
+        .filter(Boolean) as { x: number; y: number; width: number; height: number }[]
+
+      if (containerFrames.length > 0) {
+        const connIdSet = new Set<string>(Object.keys(latestState.connectors))
+        for (const [otherId, otherBox] of boxMap.entries()) {
+          if (movingIdSet.has(otherId) || connIdSet.has(otherId)) continue
+          const cx = otherBox.x + otherBox.width / 2
+          const cy = otherBox.y + otherBox.height / 2
+          const isInside = containerFrames.some(
+            f => cx >= f.x && cx <= f.x + f.width && cy >= f.y && cy <= f.y + f.height,
+          )
+          if (isInside) {
+            // グループ化された子パーツならグループ全員を同行させる
+            const childPrefix = props.store.getGroupPrefix(otherId)
+            if (childPrefix) {
+              for (const n of latestState.scene?.nodes ?? []) {
+                if (String(n.id).startsWith(childPrefix)) {
+                  movingIdSet.add(n.id)
+                }
+              }
+            } else {
+              movingIdSet.add(otherId)
+            }
+          }
+        }
+      }
     }
 
     e.preventDefault()
@@ -1452,7 +1504,7 @@ export default function Canvas(props: { store: EditorStore }) {
       clientX: e.clientX,
       clientY: e.clientY,
       bounds,
-      ids: [...latestState.selectedIds],
+      ids: [...movingIdSet],
       initialSelected: new Set(latestState.selectedIds),
       dx: 0,
       dy: 0,
@@ -1464,6 +1516,7 @@ export default function Canvas(props: { store: EditorStore }) {
       uniform: false,
       moved: false,
     }
+
   }
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return
@@ -1505,75 +1558,69 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
-  // カギ線中継点（セグメント）の平行スライドプレビュー
-  if (
-    gesture.mode === 'waypoint' &&
-    gesture.waypointConnId &&
-    gesture.baseWaypoints &&
-    gesture.waypointSegIndex !== undefined &&
-    gesture.waypointAxis
-  ) {
-    const rec = props.store.connectors()[gesture.waypointConnId]
-    if (rec) {
-      const idx = gesture.waypointSegIndex
-      const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [
-        p[0],
-        p[1],
-      ])
-      if (gesture.waypointAxis === 'x') {
-        const nextX = Number(
-          (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
-        )
-        nextPts[idx][0] = nextX
-        nextPts[idx + 1][0] = nextX
-      } else {
-        const nextY = Number(
-          (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
-        )
-        nextPts[idx][1] = nextY
-        nextPts[idx + 1][1] = nextY
-      }
-      gesture.workingWaypoints = nextPts
-/*
+    // カギ線中継点（セグメント）の平行スライドプレビュー
+    if (
+      gesture.mode === 'waypoint' &&
+      gesture.waypointConnId &&
+      gesture.baseWaypoints &&
+      gesture.waypointSegIndex !== undefined &&
+      gesture.waypointAxis
+    ) {
+      const rec = props.store.connectors()[gesture.waypointConnId]
+      if (rec) {
+        const idx = gesture.waypointSegIndex
+        const nextPts: [number, number][] = gesture.baseWaypoints.map(p => [p[0], p[1]])
+        if (gesture.waypointAxis === 'x') {
+          const nextX = Number(
+            (gesture.baseWaypoints[idx][0] + (pt.x - gesture.start.x)).toFixed(2),
+          )
+          nextPts[idx][0] = nextX
+          nextPts[idx + 1][0] = nextX
+        } else {
+          const nextY = Number(
+            (gesture.baseWaypoints[idx][1] + (pt.y - gesture.start.y)).toFixed(2),
+          )
+          nextPts[idx][1] = nextY
+          nextPts[idx + 1][1] = nextY
+        }
+        gesture.workingWaypoints = nextPts
+        /*
       const cmds = buildConnectorCommands(nextPts, 11, {
         startArrow: rec.startArrow ?? 'none',
         endArrow: rec.endArrow ?? 'arrow',
       })
 */
 
-    // プレビュー時も他コネクターとの交差飛び越しを反映
-      const otherSegs = Object.values(latestState.connectors)
-        .filter((c: any) => c.id !== gesture!.waypointConnId)
-        .flatMap((c: any) => {
-          const pts = resolveConnectorRoutePoints(
-            c,
-            c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
-            c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
-          )
-          const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
-          for (let j = 0; j < pts.length - 1; j++) {
-            segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
-          }
-          return segs
+        // プレビュー時も他コネクターとの交差飛び越しを反映
+        const otherSegs = Object.values(latestState.connectors)
+          .filter((c: any) => c.id !== gesture!.waypointConnId)
+          .flatMap((c: any) => {
+            const pts = resolveConnectorRoutePoints(
+              c,
+              c.start.nodeId ? boxMap.get(c.start.nodeId) : null,
+              c.end.nodeId ? boxMap.get(c.end.nodeId) : null,
+            )
+            const segs: { x1: number; y1: number; x2: number; y2: number }[] = []
+            for (let j = 0; j < pts.length - 1; j++) {
+              segs.push({ x1: pts[j][0], y1: pts[j][1], x2: pts[j + 1][0], y2: pts[j + 1][1] })
+            }
+            return segs
+          })
+
+        const cmds = buildConnectorCommands(nextPts, 11, {
+          lineJump: props.store.lineJump(),
+          otherSegments: otherSegs,
+          startArrow: rec.startArrow ?? 'none',
+          endArrow: rec.endArrow ?? 'arrow',
         })
 
-      const cmds = buildConnectorCommands(nextPts, 11, {
-        lineJump: props.store.lineJump(),
-        otherSegments: otherSegs,
-        startArrow: rec.startArrow ?? 'none',
-        endArrow: rec.endArrow ?? 'arrow',
-      })
-
-      elementMap
-        .get(gesture.waypointConnId)
-        ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
-      drawSelection(latestState.selectedIds, zoomScale())
+        elementMap
+          .get(gesture.waypointConnId)
+          ?.setAttribute('d', cmds.map((c: any[]) => c.join(' ')).join(' '))
+        drawSelection(latestState.selectedIds, zoomScale())
+      }
+      return
     }
-    return
-  }
-
-
-
 
     // 既存コネクターの端点繋ぎ直しプレビュー描画
     if (gesture.mode === 'reconnect' && gesture.reconnectId && gesture.reconnectEnd) {
@@ -1736,7 +1783,7 @@ export default function Canvas(props: { store: EditorStore }) {
       gesture.scaleX = sx
       gesture.scaleY = sy
     }
-
+/*
     const transform =
       gesture.mode === 'translate'
         ? `translate(${gesture.dx} ${gesture.dy})`
@@ -1746,6 +1793,74 @@ export default function Canvas(props: { store: EditorStore }) {
       elementMap.get(id)?.setAttribute('transform', transform)
     }
     drawSelection(latestState.selectedIds, zoomScale())
+*/
+    if (gesture.mode === 'translate') {
+      const transform = `translate(${gesture.dx} ${gesture.dy})`
+      for (const id of gesture.ids) {
+        elementMap.get(id)?.setAttribute('transform', transform)
+      }
+    } else {
+      // リサイズ（scale）プレビュー：単一コンテナグループならヘッダ高さ・バッジ・文字サイズを維持してプレビュー
+      const firstId = gesture.ids[0]
+      const groupPrefix = firstId ? props.store.getGroupPrefix(firstId) : null
+      const isSingleGroup =
+        Boolean(groupPrefix) &&
+        gesture.ids.length >= 2 &&
+        gesture.ids.every(id => id.startsWith(groupPrefix!))
+
+      const frameId = isSingleGroup
+        ? gesture.ids.find(id =>
+            ['body', 'zone', 'box', 'bg'].includes(
+              id.replace(/^(grp-[a-z0-9]+--)+/, ''),
+            ),
+          )
+        : undefined
+      const frameBox = frameId ? boxMap.get(frameId) : undefined
+
+      if (isSingleGroup && frameBox) {
+        const newX = gesture.originX + (frameBox.x - gesture.originX) * gesture.scaleX
+        const newY = gesture.originY + (frameBox.y - gesture.originY) * gesture.scaleY
+        const newW = frameBox.width * gesture.scaleX
+        const dx = newX - frameBox.x
+        const dy = newY - frameBox.y
+
+        for (const id of gesture.ids) {
+          const suffix = id.replace(/^(grp-[a-z0-9]+--)+/, '')
+          const node = latestState.scene?.nodes?.find((n: any) => n.id === id)
+
+          if (['body', 'zone', 'box', 'bg'].includes(suffix)) {
+            elementMap
+              .get(id)
+              ?.setAttribute(
+                'transform',
+                `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`,
+              )
+          } else if (suffix === 'header' || suffix.startsWith('line')) {
+            // 横幅だけ伸縮し、高さと上部Y位置を維持
+            elementMap
+              .get(id)
+              ?.setAttribute(
+                'transform',
+                `translate(${newX} ${newY}) scale(${gesture.scaleX} 1) translate(${-frameBox.x} ${-frameBox.y})`,
+              )
+          } else if (node?.kind === 'text' && node.anchor === 'middle') {
+            const textDx = newX + newW / 2 - node.x
+            elementMap.get(id)?.setAttribute('transform', `translate(${textDx} ${dy})`)
+          } else {
+            // バッジ・左揃えテキストはサイズを変えず位置だけ追従
+            elementMap.get(id)?.setAttribute('transform', `translate(${dx} ${dy})`)
+          }
+        }
+      } else {
+        const transform = `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`
+        for (const id of gesture.ids) {
+          elementMap.get(id)?.setAttribute('transform', transform)
+        }
+      }
+    }
+    drawSelection(latestState.selectedIds, zoomScale())
+
+
   }
 
   const onPointerUp = (e: PointerEvent) => {
@@ -1784,22 +1899,14 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
-
-  if (completed.mode === 'waypoint') {
-    if (
-      completed.moved &&
-      completed.waypointConnId &&
-      completed.workingWaypoints
-    ) {
-      props.store.updateConnectorWaypoints(
-        completed.waypointConnId,
-        completed.workingWaypoints,
-      )
-    } else {
-      drawSelection(latestState.selectedIds, zoomScale())
+    if (completed.mode === 'waypoint') {
+      if (completed.moved && completed.waypointConnId && completed.workingWaypoints) {
+        props.store.updateConnectorWaypoints(completed.waypointConnId, completed.workingWaypoints)
+      } else {
+        drawSelection(latestState.selectedIds, zoomScale())
+      }
+      return
     }
-    return
-  }
 
     if (completed.mode === 'marquee') {
       if (!completed.moved) {
@@ -1869,6 +1976,7 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
+
     if (completed.mode === 'translate') {
       props.store.edit([
         {
@@ -1878,28 +1986,60 @@ export default function Canvas(props: { store: EditorStore }) {
           dy: completed.dy,
         },
       ])
-    } else if (completed.uniform) {
-      props.store.edit([
-        {
-          type: 'scale',
-          ids: completed.ids,
-          originX: completed.originX,
-          originY: completed.originY,
-          scale: completed.scaleX,
-        },
-      ])
+
     } else {
-      props.store.edit([
-        {
-          type: 'scaleXY',
-          ids: completed.ids,
+      const firstId = completed.ids[0]
+      const groupPrefix = firstId ? props.store.getGroupPrefix(firstId) : null
+      const isSingleGroup =
+        Boolean(groupPrefix) &&
+        completed.ids.length >= 2 &&
+        completed.ids.every(id => id.startsWith(groupPrefix!))
+
+      if (isSingleGroup && latestState.scene?.nodes) {
+        const groupNodes = latestState.scene.nodes.filter((n: any) =>
+          String(n.id).startsWith(groupPrefix!),
+        )
+        const containerOps = buildContainerResizeOps({
+          groupNodes,
+          boxes: boxMap,
           originX: completed.originX,
           originY: completed.originY,
           scaleX: completed.scaleX,
           scaleY: completed.scaleY,
-        },
-      ])
+        })
+        if (containerOps && containerOps.length > 0) {
+          props.store.edit(containerOps)
+          return
+        }
+      }
+
+      if (completed.uniform) {
+        props.store.edit([
+          {
+            type: 'scale',
+            ids: completed.ids,
+            originX: completed.originX,
+            originY: completed.originY,
+            scale: completed.scaleX,
+          },
+        ])
+      } else {
+        props.store.edit([
+          {
+            type: 'scaleXY',
+            ids: completed.ids,
+            originX: completed.originX,
+            originY: completed.originY,
+            scaleX: completed.scaleX,
+            scaleY: completed.scaleY,
+          },
+        ])
+      }
     }
+
+
+
+
   }
 
   return (
@@ -1970,59 +2110,51 @@ export default function Canvas(props: { store: EditorStore }) {
 
 ```tsx:./src/components/LayerPanel.tsx
 
-import { For, Show, createMemo, createEffect } from "solid-js";
-import type { EditorStore } from "../state/editorStore";
-import { computePathBox } from "../core/connectorRouting";
-
+import { For, Show, createMemo, createEffect } from 'solid-js'
+import type { EditorStore } from '../state/editorStore'
+import { computePathBox } from '../core/connectorRouting'
 
 export default function LayerPanel(props: { store: EditorStore }) {
-  let layerListRef!: HTMLDivElement;
-  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse());
+  let layerListRef!: HTMLDivElement
+  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse())
 
   // キャンバス等で選択状態が変わったら、該当レイヤー行を自動で表示範囲内にスクロール
   createEffect(
     () => props.store.selectedIds(),
-    (ids) => {
-      if (!ids.size || !layerListRef) return;
+    ids => {
+      if (!ids.size || !layerListRef) return
       setTimeout(() => {
-        const firstId = [...ids][0];
+        const firstId = [...ids][0]
         const targetRow =
           layerListRef.querySelector<HTMLElement>(
             `.layer-row[data-layer-id="${CSS.escape(firstId)}"]`,
-          ) ??
-          layerListRef.querySelector<HTMLElement>(
-            '.layer-row[aria-pressed="true"]',
-          );
+          ) ?? layerListRef.querySelector<HTMLElement>('.layer-row[aria-pressed="true"]')
 
         if (targetRow) {
           targetRow.scrollIntoView({
-            block: "nearest",
-            behavior: "smooth",
-          });
+            block: 'nearest',
+            behavior: 'smooth',
+          })
         }
-      }, 0);
+      }, 0)
     },
-  );
-
+  )
 
   // オブジェクトの種別・実際の形状に応じたアイコンを返す
   const renderTypeIcon = (node: any) => {
-    if (node.kind === "text") {
+    if (node.kind === 'text') {
       return (
         <span class="layer-icon layer-icon-text" title="テキスト">
           T
         </span>
-      );
+      )
     }
 
-    const conn = props.store.connectors()[node.id];
+    const conn = props.store.connectors()[node.id]
     if (conn) {
-      if (conn.style === "elbow") {
+      if (conn.style === 'elbow') {
         return (
-          <span
-            class="layer-icon layer-icon-connector"
-            title="カギ線コネクター"
-          >
+          <span class="layer-icon layer-icon-connector" title="カギ線コネクター">
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
               <circle cx="2.8" cy="4.2" r="1.6" fill="currentColor" />
               <path
@@ -2035,7 +2167,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
               />
             </svg>
           </span>
-        );
+        )
       }
       return (
         <span class="layer-icon layer-icon-connector" title="直線コネクター">
@@ -2051,24 +2183,24 @@ export default function LayerPanel(props: { store: EditorStore }) {
             />
           </svg>
         </span>
-      );
+      )
     }
 
     // 一般図形：実際の commands からミニチュアSVGを動的生成して形状をそのまま表示
-    const box = computePathBox(node.commands ?? []);
-    const pad = Math.max(box.width, box.height) * 0.14 || 2;
-    const vw = Math.max(1, box.width + pad * 2);
-    const vh = Math.max(1, box.height + pad * 2);
-    const vx = box.x - pad;
-    const vy = box.y - pad;
-    const dStr = (node.commands ?? []).map((c: any[]) => c.join(" ")).join(" ");
+    const box = computePathBox(node.commands ?? [])
+    const pad = Math.max(box.width, box.height) * 0.14 || 2
+    const vw = Math.max(1, box.width + pad * 2)
+    const vh = Math.max(1, box.height + pad * 2)
+    const vx = box.x - pad
+    const vy = box.y - pad
+    const dStr = (node.commands ?? []).map((c: any[]) => c.join(' ')).join(' ')
 
-    const fillHex = node.fill ? `#${node.fill.color}` : "none";
+    const fillHex = node.fill ? `#${node.fill.color}` : 'none'
     const strokeHex = node.stroke
       ? `#${node.stroke.color}`
       : node.fill
         ? `#${node.fill.color}`
-        : "currentColor";
+        : 'currentColor'
 
     return (
       <span class="layer-icon layer-icon-shape" title="図形">
@@ -2082,7 +2214,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
           <path
             d={dStr}
             fill={fillHex}
-            fill-opacity={node.fill ? String(node.fill.opacity) : "0"}
+            fill-opacity={node.fill ? String(node.fill.opacity) : '0'}
             stroke={strokeHex}
             //stroke-width="1.6"
             stroke-width="1.0"
@@ -2092,27 +2224,24 @@ export default function LayerPanel(props: { store: EditorStore }) {
           />
         </svg>
       </span>
-    );
-  };
+    )
+  }
 
   // オブジェクトの種別に応じたアイコンを返す（テキスト / カギ線コネクタ / 直線コネクタ / 図形）
   const renderTypeIcon__ = (node: any) => {
-    if (node.kind === "text") {
+    if (node.kind === 'text') {
       return (
         <span class="layer-icon layer-icon-text" title="テキスト">
           T
         </span>
-      );
+      )
     }
 
-    const conn = props.store.connectors()[node.id];
+    const conn = props.store.connectors()[node.id]
     if (conn) {
-      if (conn.style === "elbow") {
+      if (conn.style === 'elbow') {
         return (
-          <span
-            class="layer-icon layer-icon-connector"
-            title="カギ線コネクター"
-          >
+          <span class="layer-icon layer-icon-connector" title="カギ線コネクター">
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
               <circle cx="2.8" cy="4.2" r="1.6" fill="currentColor" />
               <path
@@ -2125,7 +2254,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
               />
             </svg>
           </span>
-        );
+        )
       }
       return (
         <span class="layer-icon layer-icon-connector" title="直線コネクター">
@@ -2141,7 +2270,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
             />
           </svg>
         </span>
-      );
+      )
     }
 
     return (
@@ -2159,8 +2288,8 @@ export default function LayerPanel(props: { store: EditorStore }) {
           />
         </svg>
       </span>
-    );
-  };
+    )
+  }
   return (
     <aside class="panel layers-panel">
       <div class="panel-heading">
@@ -2173,33 +2302,29 @@ export default function LayerPanel(props: { store: EditorStore }) {
         >
           <For each={reversedNodes()}>
             {(rawNode: any, index: any) => {
-              const node = () =>
-                typeof rawNode === "function" ? rawNode() : rawNode;
-              const rowIndex = () =>
-                typeof index === "function" ? index() : Number(index);
-              const isSelected = () => props.store.selectedIds().has(node().id);
-              const isTop = () => rowIndex() === 0;
-              const isBottom = () => rowIndex() === reversedNodes().length - 1;
+              const node = () => (typeof rawNode === 'function' ? rawNode() : rawNode)
+              const rowIndex = () => (typeof index === 'function' ? index() : Number(index))
+              const isSelected = () => props.store.selectedIds().has(node().id)
+              const isTop = () => rowIndex() === 0
+              const isBottom = () => rowIndex() === reversedNodes().length - 1
 
               return (
                 <div
-                  class={`layer-row${isSelected() ? " is-selected" : ""}`}
+                  class={`layer-row${isSelected() ? ' is-selected' : ''}`}
                   data-layer-id={node().id}
                   aria-pressed={isSelected()}
                 >
                   <button
                     type="button"
                     class="layer-select-btn"
-                    onClick={(e) =>
-                      props.store.selectObject(node().id, e.shiftKey)
-                    }
+                    onClick={e => props.store.selectObject(node().id, e.shiftKey)}
                   >
                     {renderTypeIcon(node())}
                     <span class="layer-name">
-                      {props.store.getGroupPrefix(node().id) ? "📦 " : ""}
-                      {node().kind === "text"
+                      {props.store.getGroupPrefix(node().id) ? '📦 ' : ''}
+                      {node().kind === 'text'
                         ? node().text
-                        : node().id.replace(/^(grp-[a-z0-9]+--)+/, "")}
+                        : node().id.replace(/^(grp-[a-z0-9]+--)+/, '')}
                     </span>
                   </button>
                   <div class="layer-order-actions">
@@ -2209,9 +2334,9 @@ export default function LayerPanel(props: { store: EditorStore }) {
                       title="1つ前面へ移動"
                       aria-label="1つ前面へ移動"
                       disabled={props.store.busy() || isTop()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        props.store.moveLayerOrder("forward", [node().id]);
+                      onClick={e => {
+                        e.stopPropagation()
+                        props.store.moveLayerOrder('forward', [node().id])
                       }}
                     >
                       ▲
@@ -2222,22 +2347,22 @@ export default function LayerPanel(props: { store: EditorStore }) {
                       title="1つ背面へ移動"
                       aria-label="1つ背面へ移動"
                       disabled={props.store.busy() || isBottom()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        props.store.moveLayerOrder("backward", [node().id]);
+                      onClick={e => {
+                        e.stopPropagation()
+                        props.store.moveLayerOrder('backward', [node().id])
                       }}
                     >
                       ▼
                     </button>
                   </div>
                 </div>
-              );
+              )
             }}
           </For>
         </Show>
       </div>
     </aside>
-  );
+  )
 }
 
 ```
@@ -2252,7 +2377,6 @@ export default function LayerPanel(props: { store: EditorStore }) {
 import { Show, For, createMemo } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
 import type { ArrowHeadStyle } from '../core/connectorRouting'
-
 
 type DashPreset = 'solid' | 'dash' | 'dot' | 'dash-dot'
 
@@ -2333,16 +2457,12 @@ export default function PropertyPanel(props: { store: EditorStore }) {
   )
   const repConnector = createMemo(() => selectedConnectors()[0] ?? null)
   const singleConnector = createMemo(() =>
-    selectedConnectors().length === 1 && selected().length === 1
-      ? selectedConnectors()[0]
-      : null,
+    selectedConnectors().length === 1 && selected().length === 1 ? selectedConnectors()[0] : null,
   )
   const singleConnectorLabelText = createMemo(() => {
     const conn = singleConnector()
     if (!conn?.labelId) return ''
-    const labelNode = props.store
-      .nodes()
-      .find((n: any) => n.id === conn.labelId)
+    const labelNode = props.store.nodes().find((n: any) => n.id === conn.labelId)
     return labelNode?.kind === 'text' ? labelNode.text : ''
   })
 
@@ -2829,19 +2949,13 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     placeholder="例: Yes / No / 承認"
                     value={singleConnectorLabelText()}
                     onChange={e => {
-                      props.store.setConnectorLabel(
-                        singleConnector()!.id,
-                        e.currentTarget.value,
-                      )
+                      props.store.setConnectorLabel(singleConnector()!.id, e.currentTarget.value)
                     }}
                     onKeyDown={e => {
                       if (e.isComposing) return
                       if (e.key === 'Enter') {
                         e.preventDefault()
-                        props.store.setConnectorLabel(
-                          singleConnector()!.id,
-                          e.currentTarget.value,
-                        )
+                        props.store.setConnectorLabel(singleConnector()!.id, e.currentTarget.value)
                       }
                     }}
                   />
@@ -2857,18 +2971,14 @@ export default function PropertyPanel(props: { store: EditorStore }) {
                     <input
                       type="checkbox"
                       checked={Boolean(singleConnector()!.manualRoute)}
-                      onChange={() =>
-                        props.store.toggleConnectorManualRoute(singleConnector()!.id)
-                      }
+                      onChange={() => props.store.toggleConnectorManualRoute(singleConnector()!.id)}
                     />
                     <span>{singleConnector()!.manualRoute ? 'ON' : 'OFF (自動)'}</span>
                   </label>
                 </div>
               </Show>
-
             </section>
           </Show>
-
 
           <section class="property-section">
             <h3>レイヤー順序・操作</h3>
@@ -2966,11 +3076,13 @@ export default function PropertyPanel(props: { store: EditorStore }) {
 
 import { For, Show } from 'solid-js'
 import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
+import { CONTAINER_PRESETS } from '../core/containerPresets'
 
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement
   let fontInput!: HTMLInputElement
   let exportDetails!: HTMLDetailsElement
+  let containerDetails!: HTMLDetailsElement
 
   const dimensions = () => {
     const scene = props.store.doc()?.scene
@@ -3631,6 +3743,32 @@ export default function Toolbar(props: { store: EditorStore }) {
             </svg>
           </button>
         </div>
+        <span class="toolbar-divider" />
+        <details ref={containerDetails} class="export-menu">
+          <summary
+            class="button button-outline"
+            style={{ height: '26px', padding: '0 8px', 'font-size': '11px' }}
+          >
+            コンテナ枠 ▾
+          </summary>
+          <div class="dropdown" style={{ left: '0', right: 'auto', width: '250px' }}>
+            <For each={CONTAINER_PRESETS}>
+              {preset => (
+                <button
+                  type="button"
+                  disabled={props.store.busy() || !props.store.doc()}
+                  onClick={() => {
+                    containerDetails.open = false
+                    props.store.addContainer(preset.kind)
+                  }}
+                >
+                  <strong>{preset.label}</strong>
+                  <span>{preset.description}</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </details>
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
@@ -3669,7 +3807,6 @@ export default function Toolbar(props: { store: EditorStore }) {
 ##############################################
 
 ```ts:./src/core/connectorRouting.ts
-
 
 export interface BoxBounds {
   x: number
@@ -3710,7 +3847,6 @@ export function resolvePortPosition(
   }
 }
 
-
 export type PortSide = 'top' | 'right' | 'bottom' | 'left'
 export type ConnectorStyle = 'straight' | 'elbow'
 export type ArrowHeadStyle = 'none' | 'arrow' | 'triangle' | 'diamond' | 'circle'
@@ -3735,7 +3871,6 @@ export interface ConnectorRecord {
   waypoints?: [number, number][]
 }
 
-
 // 折れ線経由点配列の総延長のちょうど中央（50%地点）座標を算出
 export function getRouteMidpoint(points: [number, number][]): {
   x: number
@@ -3747,10 +3882,7 @@ export function getRouteMidpoint(points: [number, number][]): {
   const segLengths: number[] = []
   let total = 0
   for (let i = 0; i < points.length - 1; i++) {
-    const len = Math.hypot(
-      points[i + 1][0] - points[i][0],
-      points[i + 1][1] - points[i][1],
-    )
+    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
     segLengths.push(len)
     total += len
   }
@@ -3798,12 +3930,7 @@ function appendMarkerCommands(
   }
 
   if (style === 'triangle') {
-    commands.push(
-      ['M', tip[0], tip[1]],
-      ['L', ax1, ay1],
-      ['L', ax2, ay2],
-      ['Z'],
-    )
+    commands.push(['M', tip[0], tip[1]], ['L', ax1, ay1], ['L', ax2, ay2], ['Z'])
     return
   }
 
@@ -3988,8 +4115,7 @@ export function resolveConnectorRoutePoints(
     // 始点・終点の移動に合わせて直角を維持しつつ追従
     pts[0] = [sx, sy]
     if (pts.length >= 3) {
-      const startHorizontal =
-        rec.start.port === 'left' || rec.start.port === 'right'
+      const startHorizontal = rec.start.port === 'left' || rec.start.port === 'right'
       if (startHorizontal) {
         pts[1] = [pts[1][0], sy]
       } else {
@@ -4011,13 +4137,7 @@ export function resolveConnectorRoutePoints(
     return pts
   }
 
-  return computeConnectorPoints(
-    rec.start,
-    rec.end,
-    rec.style,
-    startBox,
-    endBox,
-  )
+  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
@@ -4294,8 +4414,7 @@ export function buildConnectorCommands(
       // この水平線分と直交する他のコネクターの垂直線分を検索
       const jumpXs: number[] = []
       for (const seg of otherSegments) {
-        const isOtherVertical =
-          Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
+        const isOtherVertical = Math.abs(seg.x1 - seg.x2) < 0.5 && Math.abs(seg.y1 - seg.y2) > 1
         if (!isOtherVertical) continue
 
         const vx = seg.x1
@@ -4303,12 +4422,7 @@ export function buildConnectorCommands(
         const vMaxY = Math.max(seg.y1, seg.y2)
 
         // 端点や角に近すぎない交点のみを飛び越し対象にする
-        if (
-          vx > minX + r + 3 &&
-          vx < maxX - r - 3 &&
-          y > vMinY + 2 &&
-          y < vMaxY - 2
-        ) {
+        if (vx > minX + r + 3 && vx < maxX - r - 3 && y > vMinY + 2 && y < vMaxY - 2) {
           jumpXs.push(vx)
         }
       }
@@ -4409,7 +4523,310 @@ export function computePathBox(commands: any[][]): BoxBounds {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
+```
 
+
+##############################################
+### ./src/core/containerPresets.ts 
+##############################################
+
+```ts:./src/core/containerPresets.ts
+
+export type ContainerPresetKind = 'header-box' | 'dashed-zone' | 'badge-box' | 'sql-table'
+
+export interface ContainerPresetSpec {
+  kind: ContainerPresetKind
+  label: string
+  description: string
+  placeAtBack: boolean
+  buildSvg: (params: {
+    groupPrefix: string
+    cx: number
+    cy: number
+    pickFont: (text: string, family: string, weight: 400 | 700) => string
+  }) => { svg: string; ids: string[] }
+}
+
+// コンテナグループの枠だけをリサイズし、ヘッダ高さ・バッジ寸法・テキスト文字サイズを維持するオペレーションを生成
+export function buildContainerResizeOps(params: {
+  groupNodes: any[]
+  boxes: Map<string, { x: number; y: number; width: number; height: number }>
+  originX: number
+  originY: number
+  scaleX: number
+  scaleY: number
+}): any[] | null {
+  const { groupNodes, boxes, originX, originY, scaleX, scaleY } = params
+  if (groupNodes.length < 2) return null
+
+  const suffixes = groupNodes.map(n =>
+    String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+  )
+  const isContainer =
+    suffixes.includes('body') ||
+    suffixes.includes('zone') ||
+    suffixes.includes('box') ||
+    suffixes.includes('bg')
+  if (!isContainer) return null
+
+  // 外枠ノード（body / zone / box / bg）を特定
+  const frameNode = groupNodes.find(n =>
+    ['body', 'zone', 'box', 'bg'].includes(
+      String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+    ),
+  )
+  if (!frameNode) return null
+  const frameBox = boxes.get(frameNode.id)
+  if (!frameBox || frameBox.width <= 0 || frameBox.height <= 0) return null
+
+  const newX = originX + (frameBox.x - originX) * scaleX
+  const newY = originY + (frameBox.y - originY) * scaleY
+  const newW = Math.max(40, frameBox.width * scaleX)
+  const newH = Math.max(36, frameBox.height * scaleY)
+
+  const dx = newX - frameBox.x
+  const dy = newY - frameBox.y
+  const ops: any[] = []
+
+  for (const node of groupNodes) {
+    const suffix = String(node.id).replace(/^(grp-[a-z0-9]+--)+/, '')
+
+    // 1. 外枠：全体比率で伸縮
+    if (['body', 'zone', 'box', 'bg'].includes(suffix)) {
+      ops.push({
+        type: 'scaleXY',
+        ids: [node.id],
+        originX,
+        originY,
+        scaleX: newW / frameBox.width,
+        scaleY: newH / frameBox.height,
+      })
+      continue
+    }
+
+    // 2. ヘッダ帯（header）：横幅だけ外枠に合わせ、高さ（34px）と上部位置は固定維持
+    if (suffix === 'header') {
+      const hBox = boxes.get(node.id)
+      const headerH = hBox && hBox.height > 0 ? hBox.height : 34
+      const r = suffixes.includes('bg') ? 8 : 10
+      const rx = Math.min(r, newW / 2)
+      const commands = [
+        ['M', Number((newX + rx).toFixed(2)), Number(newY.toFixed(2))],
+        ['L', Number((newX + newW - rx).toFixed(2)), Number(newY.toFixed(2))],
+        [
+          'C',
+          Number((newX + newW - rx * 0.45).toFixed(2)),
+          Number(newY.toFixed(2)),
+          Number((newX + newW).toFixed(2)),
+          Number((newY + rx * 0.45).toFixed(2)),
+          Number((newX + newW).toFixed(2)),
+          Number((newY + rx).toFixed(2)),
+        ],
+        [
+          'L',
+          Number((newX + newW).toFixed(2)),
+          Number((newY + headerH).toFixed(2)),
+        ],
+        ['L', Number(newX.toFixed(2)), Number((newY + headerH).toFixed(2))],
+        ['L', Number(newX.toFixed(2)), Number((newY + rx).toFixed(2))],
+        [
+          'C',
+          Number(newX.toFixed(2)),
+          Number((newY + rx * 0.45).toFixed(2)),
+          Number((newX + rx * 0.45).toFixed(2)),
+          Number(newY.toFixed(2)),
+          Number((newX + rx).toFixed(2)),
+          Number(newY.toFixed(2)),
+        ],
+        ['Z'],
+      ]
+      ops.push({
+        type: 'setCommands',
+        id: node.id,
+        commands,
+      })
+      continue
+    }
+
+    // 3. SQLテーブルの区切り線（line1 / line2）：横幅だけ外枠に追従
+    if (suffix.startsWith('line') && node.kind === 'path') {
+      const lineY = Number((node.commands[0][2] + dy).toFixed(2))
+      ops.push({
+        type: 'setCommands',
+        id: node.id,
+        commands: [
+          ['M', Number(newX.toFixed(2)), lineY],
+          ['L', Number((newX + newW).toFixed(2)), lineY],
+        ],
+      })
+      continue
+    }
+
+    // 4. バッジ（badge）：サイズを変えず、外枠の左上に合わせて平行移動のみ
+    if (suffix === 'badge') {
+      ops.push({
+        type: 'translate',
+        ids: [node.id],
+        dx,
+        dy,
+      })
+      continue
+    }
+
+    // 5. テキスト要素（title / row1...）：フォントサイズを維持し、位置だけ追従
+    if (node.kind === 'text') {
+      const textDx =
+        node.anchor === 'middle' ? newX + newW / 2 - node.x : dx
+      ops.push({
+        type: 'translate',
+        ids: [node.id],
+        dx: textDx,
+        dy,
+      })
+      continue
+    }
+
+    ops.push({
+      type: 'translate',
+      ids: [node.id],
+      dx,
+      dy,
+    })
+  }
+
+  return ops
+}
+
+export const CONTAINER_PRESETS: ContainerPresetSpec[] = [
+  {
+    kind: 'header-box',
+    label: 'ヘッダ帯付きコンテナ',
+    description: 'VPCやシステム境界など、タイトルバー付きの親枠グループ',
+    placeAtBack: true,
+    buildSvg: ({ groupPrefix, cx, cy, pickFont }) => {
+      const w = 360
+      const h = 230
+      const x = cx - w / 2
+      const y = cy - h / 2
+      const headerH = 34
+      const title = 'System Boundary / VPC'
+      const font = pickFont(title, 'Noto Sans JP', 700)
+
+      const idBody = `${groupPrefix}body`
+      const idHeader = `${groupPrefix}header`
+      const idTitle = `${groupPrefix}title`
+
+      const svg = [
+        `<rect id="${idBody}" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#F8FAFC" fill-opacity="1" stroke="#3B82F6" stroke-opacity="1" stroke-width="1.8"/>`,
+        `<path id="${idHeader}" d="M ${x + 10} ${y} H ${x + w - 10} A 10 10 0 0 1 ${x + w} ${y + 10} V ${y + headerH} H ${x} V ${y + 10} A 10 10 0 0 1 ${x + 10} ${y} Z" fill="#DBEAFE" fill-opacity="1" stroke="#3B82F6" stroke-opacity="1" stroke-width="1.8"/>`,
+        `<text id="${idTitle}" x="${x + 14}" y="${y + 22}" font-family="${font}" font-size="13" font-weight="700" font-style="normal" text-anchor="start" fill="#1E3A8A" fill-opacity="1">${title}</text>`,
+      ].join('\n')
+
+      return { svg, ids: [idBody, idHeader, idTitle] }
+    },
+  },
+  {
+    kind: 'dashed-zone',
+    label: '破線ゾーンコンテナ',
+    description: 'サブネットやネットワーク領域を表す破線グループ枠',
+    placeAtBack: true,
+    buildSvg: ({ groupPrefix, cx, cy, pickFont }) => {
+      const w = 340
+      const h = 210
+      const x = cx - w / 2
+      const y = cy - h / 2
+      const title = 'Subnet / Zone'
+      const font = pickFont(title, 'Noto Sans JP', 700)
+
+      const idBox = `${groupPrefix}zone`
+      const idTitle = `${groupPrefix}title`
+
+      const svg = [
+        `<rect id="${idBox}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#F1F5F9" fill-opacity="0.65" stroke="#64748B" stroke-opacity="1" stroke-width="1.8" stroke-dasharray="6 4"/>`,
+        `<text id="${idTitle}" x="${x + 16}" y="${y + 26}" font-family="${font}" font-size="13" font-weight="700" font-style="normal" text-anchor="start" fill="#334155" fill-opacity="1">${title}</text>`,
+      ].join('\n')
+
+      return { svg, ids: [idBox, idTitle] }
+    },
+  },
+  {
+    kind: 'badge-box',
+    label: 'バッジ付きコンテナ',
+    description: '左上にタイトルバッジを配置したD2風グループ枠',
+    placeAtBack: true,
+    buildSvg: ({ groupPrefix, cx, cy, pickFont }) => {
+      const w = 350
+      const h = 220
+      const x = cx - w / 2
+      const y = cy - h / 2
+      const title = 'Service Cluster'
+      const font = pickFont(title, 'Noto Sans JP', 700)
+
+      const idBox = `${groupPrefix}box`
+      const idBadge = `${groupPrefix}badge`
+      const idTitle = `${groupPrefix}title`
+
+      const svg = [
+        `<rect id="${idBox}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#F0FDFA" fill-opacity="0.7" stroke="#0D9488" stroke-opacity="1" stroke-width="1.8"/>`,
+        `<rect id="${idBadge}" x="${x + 14}" y="${y - 12}" width="132" height="24" rx="12" fill="#0D9488" fill-opacity="1"/>`,
+        `<text id="${idTitle}" x="${x + 80}" y="${y + 4}" font-family="${font}" font-size="11" font-weight="700" font-style="normal" text-anchor="middle" fill="#FFFFFF" fill-opacity="1">${title}</text>`,
+      ].join('\n')
+
+      return { svg, ids: [idBox, idBadge, idTitle] }
+    },
+  },
+  {
+    kind: 'sql-table',
+    label: 'テーブル / クラスカード',
+    description: 'ER図やクラス図に使えるヘッダ・区切り線付きカード',
+    placeAtBack: false,
+    buildSvg: ({ groupPrefix, cx, cy, pickFont }) => {
+      const w = 220
+      const rowH = 28
+      const headerH = 34
+      const h = headerH + rowH * 3
+      const x = cx - w / 2
+      const y = cy - h / 2
+
+      const title = 'users_table'
+      const row1 = 'id : uuid (PK)'
+      const row2 = 'email : varchar'
+      const row3 = 'created_at : timestamp'
+
+      const fontBold = pickFont(title, 'Noto Sans JP', 700)
+      const fontReg = pickFont(row1 + row2 + row3, 'Noto Sans JP', 400)
+
+      const idBg = `${groupPrefix}bg`
+      const idHeader = `${groupPrefix}header`
+      const idTitle = `${groupPrefix}title`
+      const idLine1 = `${groupPrefix}line1`
+      const idLine2 = `${groupPrefix}line2`
+      const idText1 = `${groupPrefix}row1`
+      const idText2 = `${groupPrefix}row2`
+      const idText3 = `${groupPrefix}row3`
+
+      const y1 = y + headerH
+      const y2 = y1 + rowH
+      const y3 = y2 + rowH
+
+      const svg = [
+        `<rect id="${idBg}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#FFFFFF" fill-opacity="1" stroke="#4F46E5" stroke-opacity="1" stroke-width="1.8"/>`,
+        `<path id="${idHeader}" d="M ${x + 8} ${y} H ${x + w - 8} A 8 8 0 0 1 ${x + w} ${y + 8} V ${y1} H ${x} V ${y + 8} A 8 8 0 0 1 ${x + 8} ${y} Z" fill="#4F46E5" fill-opacity="1"/>`,
+        `<text id="${idTitle}" x="${x + w / 2}" y="${y + 22}" font-family="${fontBold}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" fill="#FFFFFF" fill-opacity="1">${title}</text>`,
+        `<line id="${idLine1}" x1="${x}" y1="${y2}" x2="${x + w}" y2="${y2}" stroke="#E2E8F0" stroke-opacity="1" stroke-width="1.2"/>`,
+        `<line id="${idLine2}" x1="${x}" y1="${y3}" x2="${x + w}" y2="${y3}" stroke="#E2E8F0" stroke-opacity="1" stroke-width="1.2"/>`,
+        `<text id="${idText1}" x="${x + 12}" y="${y1 + 19}" font-family="${fontReg}" font-size="12" font-weight="400" font-style="normal" text-anchor="start" fill="#1E293B" fill-opacity="1">${row1}</text>`,
+        `<text id="${idText2}" x="${x + 12}" y="${y2 + 19}" font-family="${fontReg}" font-size="12" font-weight="400" font-style="normal" text-anchor="start" fill="#334155" fill-opacity="1">${row2}</text>`,
+        `<text id="${idText3}" x="${x + 12}" y="${y3 + 19}" font-family="${fontReg}" font-size="12" font-weight="400" font-style="normal" text-anchor="start" fill="#334155" fill-opacity="1">${row3}</text>`,
+      ].join('\n')
+
+      return {
+        svg,
+        ids: [idBg, idHeader, idTitle, idLine1, idLine2, idText1, idText2, idText3],
+      }
+    },
+  },
+]
 
 ```
 
@@ -8320,8 +8737,6 @@ import {
 
 import { inlineSvgStyles } from '../core/inlineSvgStyles'
 
-
-
 import {
   type ConnectorRecord,
   type ConnectorStyle,
@@ -8337,6 +8752,7 @@ import {
   getRouteMidpoint,
 } from '../core/connectorRouting'
 
+import { CONTAINER_PRESETS, type ContainerPresetKind } from '../core/containerPresets'
 
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
@@ -8763,7 +9179,7 @@ export function createEditorStore() {
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-/*
+      /*
       const pts = computeConnectorPoints(
         nextStart,
         nextEnd,
@@ -8844,22 +9260,15 @@ export function createEditorStore() {
       if (!rec) continue
       nextConnMap[cid] = {
         ...rec,
-        ...(changes.startArrow !== undefined
-          ? { startArrow: changes.startArrow }
-          : {}),
-        ...(changes.endArrow !== undefined
-          ? { endArrow: changes.endArrow }
-          : {}),
+        ...(changes.startArrow !== undefined ? { startArrow: changes.startArrow } : {}),
+        ...(changes.endArrow !== undefined ? { endArrow: changes.endArrow } : {}),
       }
       changed = true
     }
 
     if (!changed) return
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(ops, 'コネクターの端点形状を変更しました')
@@ -8885,10 +9294,7 @@ export function createEditorStore() {
       }
       setConnectors(nextConnMap)
       if (existingLabel) {
-        await edit(
-          [{ type: 'delete', ids: [existingLabel.id] }],
-          'コネクターラベルを削除しました',
-        )
+        await edit([{ type: 'delete', ids: [existingLabel.id] }], 'コネクターラベルを削除しました')
       }
       return
     }
@@ -8913,9 +9319,7 @@ export function createEditorStore() {
     // 3. 新規ラベル <text> をコネクター中央座標に生成
     setBusy(true)
     try {
-      const nodeMap = new Map<string, any>(
-        current.scene.nodes.map((n: any) => [n.id, n]),
-      )
+      const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
       const startBox =
         rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
@@ -8925,13 +9329,7 @@ export function createEditorStore() {
           ? computePathBox(nodeMap.get(rec.end.nodeId).commands)
           : null
 
-      const pts = computeConnectorPoints(
-        rec.start,
-        rec.end,
-        rec.style,
-        startBox,
-        endBox,
-      )
+      const pts = computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
       const mid = getRouteMidpoint(pts)
       const labelId = `conn-label-${Date.now().toString(36)}`
       const fontFamily = pickCompatibleFont(trimmed, 'Noto Sans JP', 700)
@@ -8943,14 +9341,8 @@ export function createEditorStore() {
 
       const labelSvg = `<text id="${labelId}" x="${mid.x}" y="${Number((mid.y - 8).toFixed(2))}" font-family="${fontFamily}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escapedText}</text>`
 
-      const updatedSvg = current.sourceSvg.replace(
-        /<\/svg>\s*$/i,
-        `${labelSvg}\n</svg>\n`,
-      )
-      const candidate = await createEditorDocument(
-        updatedSvg,
-        conversionOptions(),
-      )
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${labelSvg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
       const next = await replaceEditorDocument(
         current,
         candidate,
@@ -8979,9 +9371,7 @@ export function createEditorStore() {
     if (!current || !rec || rec.style !== 'elbow' || busy()) return
 
     const nextManual = !rec.manualRoute
-    const nodeMap = new Map<string, any>(
-      current.scene.nodes.map((n: any) => [n.id, n]),
-    )
+    const nodeMap = new Map<string, any>(current.scene.nodes.map((n: any) => [n.id, n]))
     const startBox =
       rec.start.nodeId && nodeMap.get(rec.start.nodeId)?.kind === 'path'
         ? computePathBox(nodeMap.get(rec.start.nodeId).commands)
@@ -9005,32 +9395,22 @@ export function createEditorStore() {
       },
     }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(
         ops,
-        nextManual
-          ? '中継点の手動調整を ON にしました'
-          : 'オートルーティングに戻しました',
+        nextManual ? '中継点の手動調整を ON にしました' : 'オートルーティングに戻しました',
       )
     } else {
-      notify(
-        nextManual
-          ? '中継点の手動調整を ON にしました'
-          : 'オートルーティングに戻しました',
-      )
+      notify(nextManual ? '中継点の手動調整を ON にしました' : 'オートルーティングに戻しました')
     }
+    // コネクターの選択状態を確実に維持（オレンジ色のひし形ハンドルを即時表示）
+    setSelectedIds(new Set([connectorId]))
   }
 
   // ドラッグ操作で確定した新しい中継点配列を保存
-  const updateConnectorWaypoints = async (
-    connectorId: string,
-    waypoints: [number, number][],
-  ) => {
+  const updateConnectorWaypoints = async (connectorId: string, waypoints: [number, number][]) => {
     const current = doc()
     const rec = connectors()[connectorId]
     if (!current || !rec || busy()) return
@@ -9044,16 +9424,13 @@ export function createEditorStore() {
       },
     }
 
-    const { ops, updatedConns } = buildAllConnectorOps(
-      current.scene.nodes,
-      nextConnMap,
-    )
+    const { ops, updatedConns } = buildAllConnectorOps(current.scene.nodes, nextConnMap)
     setConnectors(updatedConns)
     if (ops.length > 0) {
       await edit(ops)
     }
+    setSelectedIds(new Set([connectorId]))
   }
-
 
   // 全コネクターの最新ルートと交差飛び越し（lineJump）を再計算して update オペレーション配列を返す
   const buildAllConnectorOps__ = (
@@ -9779,6 +10156,66 @@ export function createEditorStore() {
     }
   }
 
+  // D2風コンテナ枠プリセットをグループ化した状態で追加（親枠は自動最背面配置）
+  const addContainer = async (kind: ContainerPresetKind) => {
+    const current = doc()
+    if (!current || busy()) return
+    const spec = CONTAINER_PRESETS.find(p => p.kind === kind)
+    if (!spec) return
+
+    setBusy(true)
+    try {
+      const w = current.scene?.width ?? 960
+      const h = current.scene?.height ?? 540
+      const offset = (addCount++ % 6) * 20
+      const cx = Math.round(w / 2) + offset
+      const cy = Math.round(h / 2) + offset
+      const groupPrefix = `grp-${Date.now().toString(36)}--`
+
+      const { svg, ids } = spec.buildSvg({
+        groupPrefix,
+        cx,
+        cy,
+        pickFont: (txt, ff, weight) => pickCompatibleFont(txt, ff, weight),
+      })
+
+      const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${svg}\n</svg>\n`)
+      const candidate = await createEditorDocument(updatedSvg, conversionOptions())
+      let next = await replaceEditorDocument(
+        current,
+        candidate,
+        { baseRevision: current.revision },
+        conversionOptions(),
+      )
+
+      // VPCやゾーン等の親枠コンテナは、既存図形を隠さないよう自動的に最背面へ移動
+      if (spec.placeAtBack && ids.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          {
+            baseRevision: next.revision,
+            actor: 'human',
+            operations: [{ type: 'reorder', ids, placement: 'back' }],
+          },
+          conversionOptions(),
+        )
+      }
+
+      await syncExportAndSave(next)
+      setSelectedIds(new Set(ids))
+      notify(`${spec.label}を追加しました（ダブルクリックでタイトル等を個別編集できます）`)
+    } catch (e: any) {
+      notify(e.message || 'コンテナの追加に失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // グループ化を解除せずに、グループ内の特定1要素だけを選択状態にする（ダブルクリック編集用）
+  const selectSingleMember = (id: string) => {
+    setSelectedIds(new Set([id]))
+  }
+
   // 図形の重なり順序を変更する（最前面 / 1つ前面 / 1つ背面 / 最背面）
   const moveLayerOrder = async (
     direction: 'front' | 'forward' | 'backward' | 'back',
@@ -10076,6 +10513,8 @@ export function createEditorStore() {
     stepExample,
     resetSession,
     addObject,
+    addContainer,
+    selectSingleMember,
     clipboard,
     copySelected,
     pasteObjects,
@@ -11699,12 +12138,12 @@ summary.button-outline:hover {
   color: #64748b;
 }
 
-.layer-row[aria-pressed="true"] .layer-icon,
+.layer-row[aria-pressed='true'] .layer-icon,
 .layer-row.is-selected .layer-icon {
   color: var(--accent);
 }
 
-.layer-row[aria-pressed="true"]:after {
+.layer-row[aria-pressed='true']:after {
   display: none;
 }
 
@@ -11759,7 +12198,6 @@ summary.button-outline:hover {
 .connector-waypoint-handle:hover {
   fill: #d97706;
 }
-
 
 ```
 

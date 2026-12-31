@@ -11,6 +11,9 @@ import {
   buildConnectorCommands,
 } from '../core/connectorRouting'
 
+import { buildContainerResizeOps } from '../core/containerPresets'
+
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 type HandleDir = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -1074,20 +1077,33 @@ export default function Canvas(props: { store: EditorStore }) {
           ?.getAttribute('data-object-id') ??
         null
 
-      // ダブルクリック判定（テキストなら文字編集、図形なら頂点編集モードへ）
+      // ダブルクリック判定（グループ内要素なら個別選択／テキストなら即編集／単一図形なら頂点編集）
       const now = Date.now()
       if (hit && hit === lastClickId && now - lastClickTime < 400) {
         lastClickTime = 0
         lastClickId = null
         const node = latestState.scene?.nodes?.find((n: any) => n.id === hit)
+        const isGrouped = Boolean(props.store.getGroupPrefix(hit))
+        const isAlreadySingleTarget =
+          latestState.selectedIds.size === 1 && latestState.selectedIds.has(hit)
+
         if (node?.kind === 'text') {
+          props.store.selectSingleMember(hit)
           if (startTextEdit(hit)) {
             e.preventDefault()
             e.stopPropagation()
             return
           }
         } else if (node?.kind === 'path') {
-          props.store.selectObject(hit, false)
+          if (isGrouped && !isAlreadySingleTarget) {
+            // グループ選択状態からのダブルクリック：まずグループ内の該当1要素だけを個別選択
+            props.store.selectSingleMember(hit)
+            e.preventDefault()
+            e.stopPropagation()
+            return
+          }
+          // すでに単一選択されている場合は頂点（可動点）編集モードへ移行
+          props.store.selectSingleMember(hit)
           setEditingVertexId(hit)
           e.preventDefault()
           e.stopPropagation()
@@ -1159,7 +1175,6 @@ export default function Canvas(props: { store: EditorStore }) {
 
       latestState.selectedIds = nextSelected
     }
-
     const bounds = getSelectionBounds(latestState.selectedIds)
     if (!bounds) return
 
@@ -1168,6 +1183,41 @@ export default function Canvas(props: { store: EditorStore }) {
     if (handleAttr) {
       if (handleAttr.includes('w')) originX = bounds.x + bounds.width
       if (handleAttr.includes('n')) originY = bounds.y + bounds.height
+    }
+
+    // 移動（translate）時、選択対象に親枠コンテナ（body / zone / box）が含まれる場合は
+    // その枠の内側に中心点が含まれる他の図形・テキストも相対位置を維持して一緒に移動させる
+    const movingIdSet = new Set<string>(latestState.selectedIds)
+    if (!handleAttr) {
+      const containerFrames = [...latestState.selectedIds]
+        .filter(id => /--(body|zone|box)$/.test(id))
+        .map(id => boxMap.get(id))
+        .filter(Boolean) as { x: number; y: number; width: number; height: number }[]
+
+      if (containerFrames.length > 0) {
+        const connIdSet = new Set<string>(Object.keys(latestState.connectors))
+        for (const [otherId, otherBox] of boxMap.entries()) {
+          if (movingIdSet.has(otherId) || connIdSet.has(otherId)) continue
+          const cx = otherBox.x + otherBox.width / 2
+          const cy = otherBox.y + otherBox.height / 2
+          const isInside = containerFrames.some(
+            f => cx >= f.x && cx <= f.x + f.width && cy >= f.y && cy <= f.y + f.height,
+          )
+          if (isInside) {
+            // グループ化された子パーツならグループ全員を同行させる
+            const childPrefix = props.store.getGroupPrefix(otherId)
+            if (childPrefix) {
+              for (const n of latestState.scene?.nodes ?? []) {
+                if (String(n.id).startsWith(childPrefix)) {
+                  movingIdSet.add(n.id)
+                }
+              }
+            } else {
+              movingIdSet.add(otherId)
+            }
+          }
+        }
+      }
     }
 
     e.preventDefault()
@@ -1181,7 +1231,7 @@ export default function Canvas(props: { store: EditorStore }) {
       clientX: e.clientX,
       clientY: e.clientY,
       bounds,
-      ids: [...latestState.selectedIds],
+      ids: [...movingIdSet],
       initialSelected: new Set(latestState.selectedIds),
       dx: 0,
       dy: 0,
@@ -1193,6 +1243,7 @@ export default function Canvas(props: { store: EditorStore }) {
       uniform: false,
       moved: false,
     }
+
   }
   const onPointerMove = (e: PointerEvent) => {
     if (!gesture || e.pointerId !== gesture.pointerId) return
@@ -1459,7 +1510,7 @@ export default function Canvas(props: { store: EditorStore }) {
       gesture.scaleX = sx
       gesture.scaleY = sy
     }
-
+/*
     const transform =
       gesture.mode === 'translate'
         ? `translate(${gesture.dx} ${gesture.dy})`
@@ -1469,6 +1520,74 @@ export default function Canvas(props: { store: EditorStore }) {
       elementMap.get(id)?.setAttribute('transform', transform)
     }
     drawSelection(latestState.selectedIds, zoomScale())
+*/
+    if (gesture.mode === 'translate') {
+      const transform = `translate(${gesture.dx} ${gesture.dy})`
+      for (const id of gesture.ids) {
+        elementMap.get(id)?.setAttribute('transform', transform)
+      }
+    } else {
+      // リサイズ（scale）プレビュー：単一コンテナグループならヘッダ高さ・バッジ・文字サイズを維持してプレビュー
+      const firstId = gesture.ids[0]
+      const groupPrefix = firstId ? props.store.getGroupPrefix(firstId) : null
+      const isSingleGroup =
+        Boolean(groupPrefix) &&
+        gesture.ids.length >= 2 &&
+        gesture.ids.every(id => id.startsWith(groupPrefix!))
+
+      const frameId = isSingleGroup
+        ? gesture.ids.find(id =>
+            ['body', 'zone', 'box', 'bg'].includes(
+              id.replace(/^(grp-[a-z0-9]+--)+/, ''),
+            ),
+          )
+        : undefined
+      const frameBox = frameId ? boxMap.get(frameId) : undefined
+
+      if (isSingleGroup && frameBox) {
+        const newX = gesture.originX + (frameBox.x - gesture.originX) * gesture.scaleX
+        const newY = gesture.originY + (frameBox.y - gesture.originY) * gesture.scaleY
+        const newW = frameBox.width * gesture.scaleX
+        const dx = newX - frameBox.x
+        const dy = newY - frameBox.y
+
+        for (const id of gesture.ids) {
+          const suffix = id.replace(/^(grp-[a-z0-9]+--)+/, '')
+          const node = latestState.scene?.nodes?.find((n: any) => n.id === id)
+
+          if (['body', 'zone', 'box', 'bg'].includes(suffix)) {
+            elementMap
+              .get(id)
+              ?.setAttribute(
+                'transform',
+                `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`,
+              )
+          } else if (suffix === 'header' || suffix.startsWith('line')) {
+            // 横幅だけ伸縮し、高さと上部Y位置を維持
+            elementMap
+              .get(id)
+              ?.setAttribute(
+                'transform',
+                `translate(${newX} ${newY}) scale(${gesture.scaleX} 1) translate(${-frameBox.x} ${-frameBox.y})`,
+              )
+          } else if (node?.kind === 'text' && node.anchor === 'middle') {
+            const textDx = newX + newW / 2 - node.x
+            elementMap.get(id)?.setAttribute('transform', `translate(${textDx} ${dy})`)
+          } else {
+            // バッジ・左揃えテキストはサイズを変えず位置だけ追従
+            elementMap.get(id)?.setAttribute('transform', `translate(${dx} ${dy})`)
+          }
+        }
+      } else {
+        const transform = `translate(${gesture.originX} ${gesture.originY}) scale(${gesture.scaleX} ${gesture.scaleY}) translate(${-gesture.originX} ${-gesture.originY})`
+        for (const id of gesture.ids) {
+          elementMap.get(id)?.setAttribute('transform', transform)
+        }
+      }
+    }
+    drawSelection(latestState.selectedIds, zoomScale())
+
+
   }
 
   const onPointerUp = (e: PointerEvent) => {
@@ -1584,6 +1703,7 @@ export default function Canvas(props: { store: EditorStore }) {
       return
     }
 
+
     if (completed.mode === 'translate') {
       props.store.edit([
         {
@@ -1593,28 +1713,60 @@ export default function Canvas(props: { store: EditorStore }) {
           dy: completed.dy,
         },
       ])
-    } else if (completed.uniform) {
-      props.store.edit([
-        {
-          type: 'scale',
-          ids: completed.ids,
-          originX: completed.originX,
-          originY: completed.originY,
-          scale: completed.scaleX,
-        },
-      ])
+
     } else {
-      props.store.edit([
-        {
-          type: 'scaleXY',
-          ids: completed.ids,
+      const firstId = completed.ids[0]
+      const groupPrefix = firstId ? props.store.getGroupPrefix(firstId) : null
+      const isSingleGroup =
+        Boolean(groupPrefix) &&
+        completed.ids.length >= 2 &&
+        completed.ids.every(id => id.startsWith(groupPrefix!))
+
+      if (isSingleGroup && latestState.scene?.nodes) {
+        const groupNodes = latestState.scene.nodes.filter((n: any) =>
+          String(n.id).startsWith(groupPrefix!),
+        )
+        const containerOps = buildContainerResizeOps({
+          groupNodes,
+          boxes: boxMap,
           originX: completed.originX,
           originY: completed.originY,
           scaleX: completed.scaleX,
           scaleY: completed.scaleY,
-        },
-      ])
+        })
+        if (containerOps && containerOps.length > 0) {
+          props.store.edit(containerOps)
+          return
+        }
+      }
+
+      if (completed.uniform) {
+        props.store.edit([
+          {
+            type: 'scale',
+            ids: completed.ids,
+            originX: completed.originX,
+            originY: completed.originY,
+            scale: completed.scaleX,
+          },
+        ])
+      } else {
+        props.store.edit([
+          {
+            type: 'scaleXY',
+            ids: completed.ids,
+            originX: completed.originX,
+            originY: completed.originY,
+            scaleX: completed.scaleX,
+            scaleY: completed.scaleY,
+          },
+        ])
+      }
     }
+
+
+
+
   }
 
   return (

@@ -1,10 +1,12 @@
 import { For, Show } from 'solid-js'
 import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
+import { CONTAINER_PRESETS } from '../core/containerPresets'
 
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement
   let fontInput!: HTMLInputElement
   let exportDetails!: HTMLDetailsElement
+  let containerDetails!: HTMLDetailsElement
 
   const dimensions = () => {
     const scene = props.store.doc()?.scene
@@ -665,6 +667,32 @@ export default function Toolbar(props: { store: EditorStore }) {
             </svg>
           </button>
         </div>
+        <span class="toolbar-divider" />
+        <details ref={containerDetails} class="export-menu">
+          <summary
+            class="button button-outline"
+            style={{ height: '26px', padding: '0 8px', 'font-size': '11px' }}
+          >
+            コンテナ枠 ▾
+          </summary>
+          <div class="dropdown" style={{ left: '0', right: 'auto', width: '250px' }}>
+            <For each={CONTAINER_PRESETS}>
+              {preset => (
+                <button
+                  type="button"
+                  disabled={props.store.busy() || !props.store.doc()}
+                  onClick={() => {
+                    containerDetails.open = false
+                    props.store.addContainer(preset.kind)
+                  }}
+                >
+                  <strong>{preset.label}</strong>
+                  <span>{preset.description}</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </details>
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
