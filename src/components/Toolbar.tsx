@@ -227,7 +227,7 @@ export default function Toolbar(props: { store: EditorStore }) {
           <input
             ref={svgInput}
             type="file"
-            accept=".svg,.json"
+            accept=".svg,.json, .d2, .txt"
             hidden
             onChange={e => {
               const file = e.currentTarget.files?.[0]

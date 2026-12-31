@@ -1351,13 +1351,15 @@ export function createEditorStore() {
     return registered[0].family
   }
 
-  // SVG / Project JSON インポート
+
+  // SVG / D2 / Project JSON インポート
   const importFile = async (file: File) => {
     if (!file || busy()) return
     setBusy(true)
     try {
       const rawText = await file.text()
       const isProject = /\.json$/i.test(file.name)
+      const isD2 = /\.(d2|txt)$/i.test(file.name)
 
       let parsedJson: any = null
       let restoredConnectors: Record<string, ConnectorRecord> = {}
@@ -1378,16 +1380,23 @@ export function createEditorStore() {
         }
       }
 
-      const text = isProject
-        ? rawText
-        : inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
+      let svgSource = rawText
+      if (isD2) {
+        const d2Converted = convertD2ToEditorData(rawText, (txt, ff, w) =>
+          pickCompatibleFont(txt, ff, w),
+        )
+        svgSource = d2Converted.svg
+        restoredConnectors = d2Converted.connectors
+      } else if (!isProject) {
+        svgSource = inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
+      }
 
       const candidate = isProject
         ? await validateEditorDocument(parsedJson, conversionOptions())
-        : await createEditorDocument(text, conversionOptions())
+        : await createEditorDocument(svgSource, conversionOptions())
 
       const current = doc()
-      const next = current
+      let next = current
         ? await replaceEditorDocument(
             current,
             candidate,
@@ -1396,12 +1405,31 @@ export function createEditorStore() {
           )
         : candidate
 
-      // コネクター接続情報・接続ポイント数・飛び越し設定を復元（SVG単体インポート時はクリア）
-      setConnectors(isProject ? restoredConnectors : {})
+      // コネクター接続情報・接続ポイント数・飛び越し設定を復元
+      const hasConnectors = isProject || isD2
+      setConnectors(hasConnectors ? restoredConnectors : {})
       setNodePortCounts(isProject ? restoredPortCounts : {})
       if (isProject && restoredLineJump !== undefined) {
         setLineJump(restoredLineJump)
       }
+
+      // D2ロード時は全コネクターの交差ブリッジとラベル位置を自動調整
+      if (isD2 && Object.keys(restoredConnectors).length > 0) {
+        const { ops, updatedConns } = buildAllConnectorOps(next.scene.nodes, restoredConnectors)
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      }
+
       try {
         localStorage.setItem(
           PORT_COUNTS_STORAGE_KEY,
@@ -1414,13 +1442,20 @@ export function createEditorStore() {
       await syncExportAndSave(next, file.name)
       setActiveExample(null)
 
-      notify(isProject ? 'プロジェクトを開きました' : 'SVGをインポートしました')
+      notify(
+        isProject
+          ? 'プロジェクトを開きました'
+          : isD2
+            ? `D2コードをインポートしました（コネクター ${Object.keys(restoredConnectors).length}本）`
+            : 'SVGをインポートしました',
+      )
     } catch (e: any) {
       notify(e.message || 'ファイルの読み込みに失敗しました', true)
     } finally {
       setBusy(false)
     }
   }
+
 
   // examples/ 内のサンプルSVGをID指定で読み込む
   const loadExample = async (exampleId: string) => {

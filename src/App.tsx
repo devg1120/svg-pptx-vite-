@@ -92,8 +92,12 @@ export default function App() {
     if (!file) return
     if (/\.(ttf|otf)$/i.test(file.name)) {
       store.addFontFile(file)
-    } else if (/\.(svg|json)$/i.test(file.name)) {
-      store.importFile(file)
+//    } else if (/\.(svg|json)$/i.test(file.name)) {
+//      store.importFile(file)
+} else if (/\.(svg|json|d2|txt)$/i.test(file.name)) {
+  store.importFile(file)
+
+
     } else {
       store.setNotice({
         message: '.svg / .json / .ttf / .otf ファイルに対応しています',
