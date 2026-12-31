@@ -31,9 +31,18 @@ import {
 
 import { CONTAINER_PRESETS, type ContainerPresetKind } from '../core/containerPresets'
 
+import {
+  DIAGRAM_ICONS,
+  buildDiagramIconNodeSvg,
+  type DiagramIconKind,
+} from '../core/diagramIcons'
+
+
 import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
 import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
 import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
+
+
 
 export interface LoadedFontSpec {
   family: string
@@ -1488,6 +1497,49 @@ export function createEditorStore() {
     }
   }
 
+// システム構成図用ベクターアイコン（カード＋アイコン＋ラベルのグループ）を追加
+const addDiagramIcon = async (kind: DiagramIconKind) => {
+  const current = doc()
+  if (!current || busy()) return
+  const spec = DIAGRAM_ICONS.find(item => item.kind === kind)
+  if (!spec) return
+
+  setBusy(true)
+  try {
+    const w = current.scene?.width ?? 960
+    const h = current.scene?.height ?? 540
+    const offset = (addCount++ % 6) * 18
+    const cx = Math.round(w / 2) + offset
+    const cy = Math.round(h / 2) + offset
+    const groupPrefix = `grp-${Date.now().toString(36)}--`
+
+    const { svg, ids } = buildDiagramIconNodeSvg({
+      spec,
+      groupPrefix,
+      cx,
+      cy,
+      pickFont: (txt, ff, weight) => pickCompatibleFont(txt, ff, weight),
+    })
+
+    const updatedSvg = current.sourceSvg.replace(/<\/svg>\s*$/i, `${svg}\n</svg>\n`)
+    const candidate = await createEditorDocument(updatedSvg, conversionOptions())
+    const next = await replaceEditorDocument(
+      current,
+      candidate,
+      { baseRevision: current.revision },
+      conversionOptions(),
+    )
+
+    await syncExportAndSave(next)
+    setSelectedIds(new Set(ids))
+    notify(`${spec.label} アイコンを追加しました（ダブルクリックでラベル変更できます）`)
+  } catch (e: any) {
+    notify(e.message || '構成図アイコンの追加に失敗しました', true)
+  } finally {
+    setBusy(false)
+  }
+}
+
   // グループ化を解除せずに、グループ内の特定1要素だけを選択状態にする（ダブルクリック編集用）
   const selectSingleMember = (id: string) => {
     setSelectedIds(new Set([id]))
@@ -1816,6 +1868,7 @@ export function createEditorStore() {
     setConnectorLabel,
     toggleConnectorManualRoute,
     updateConnectorWaypoints,
+    addDiagramIcon,
   }
 }
 

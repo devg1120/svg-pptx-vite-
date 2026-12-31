@@ -1620,3 +1620,54 @@ summary.button-outline:hover {
 .connector-waypoint-handle:hover {
   fill: #d97706;
 }
+
+/* システム構成図アイコン 4x4 グリッドパレット */
+.diagram-icon-dropdown {
+  left: 0;
+  right: auto;
+  width: 340px;
+  padding: 8px;
+}
+
+.diagram-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.diagram-icon-tile {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 8px 4px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 7px !important;
+  background: var(--input-bg) !important;
+  text-align: center !important;
+}
+
+.diagram-icon-tile:hover:not(:disabled) {
+  border-color: var(--accent) !important;
+  background: var(--accent-light) !important;
+}
+
+.diagram-icon-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
+
+.diagram-icon-label {
+  font-size: 9px !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+

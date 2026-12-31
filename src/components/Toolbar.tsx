@@ -1,12 +1,18 @@
 import { For, Show } from 'solid-js'
 import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
 import { CONTAINER_PRESETS } from '../core/containerPresets'
+import {
+  DIAGRAM_ICONS,
+  buildDiagramIconNodeSvg,
+  type DiagramIconKind,
+} from '../core/diagramIcons'
 
 export default function Toolbar(props: { store: EditorStore }) {
   let svgInput!: HTMLInputElement
   let fontInput!: HTMLInputElement
   let exportDetails!: HTMLDetailsElement
   let containerDetails!: HTMLDetailsElement
+  let iconPaletteDetails!: HTMLDetailsElement
 
   const dimensions = () => {
     const scene = props.store.doc()?.scene
@@ -693,6 +699,37 @@ export default function Toolbar(props: { store: EditorStore }) {
             </For>
           </div>
         </details>
+     <details ref={iconPaletteDetails} class="export-menu">
+       <summary
+         class="button button-outline"
+         style={{ height: '26px', padding: '0 8px', 'font-size': '11px' }}
+       >
+         構成図アイコン ▾
+       </summary>
+       <div class="dropdown diagram-icon-dropdown">
+         <div class="diagram-icon-grid">
+           <For each={DIAGRAM_ICONS}>
+             {spec => (
+               <button
+                 type="button"
+                 class="diagram-icon-tile"
+                 title={`${spec.label} (${spec.category})`}
+                 disabled={props.store.busy() || !props.store.doc()}
+                 onClick={() => {
+                   iconPaletteDetails.open = false
+                   props.store.addDiagramIcon(spec.kind)
+                 }}
+               >
+                 <span class="diagram-icon-preview" style={{ color: spec.accent }}>
+                   {spec.renderPreviewSvg()}
+                 </span>
+                 <span class="diagram-icon-label">{spec.label}</span>
+               </button>
+             )}
+           </For>
+         </div>
+       </div>
+     </details>
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
