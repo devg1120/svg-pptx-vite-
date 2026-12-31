@@ -17,12 +17,47 @@ const PRESENTATION_PROPS = [
   'font-style',
   'text-anchor',
 ]
-
+/*
 // コアエンジンが各要素で許可する属性のホワイトリスト
 const ALLOWED_ATTRS = new Set([
   'id',
   'xmlns',
   'viewBox',
+  'width',
+  'height',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'd',
+  'points',
+  'transform',
+  'marker-start',
+  'marker-end',
+  'markerWidth',
+  'markerHeight',
+  'refX',
+  'refY',
+  'orient',
+  'markerUnits',
+  'xml:space',
+  ...PRESENTATION_PROPS,
+])
+*/
+// コアエンジンが各要素で許可する属性のホワイトリスト
+const ALLOWED_ATTRS = new Set([
+  'id',
+  'xmlns',
+  'viewBox',
+  'preserveAspectRatio',
+  'overflow',
   'width',
   'height',
   'x',

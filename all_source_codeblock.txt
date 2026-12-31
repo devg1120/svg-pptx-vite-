@@ -8,13 +8,11 @@
 |--- src
 |  |--- App.tsx
 |  |--- components
-|  |  |--- 1
 |  |  |--- Canvas.tsx
 |  |  |--- LayerPanel.tsx
 |  |  |--- PropertyPanel.tsx
 |  |  |--- Toolbar.tsx
 |  |--- core
-|  |  |--- 1
 |  |  |--- connectorRouting.ts
 |  |  |--- containerPresets.ts
 |  |  |--- d2Parser.ts
@@ -28,7 +26,6 @@
 |  |  |--- preview.js
 |  |--- main.tsx
 |  |--- state
-|  |  |--- 1
 |  |  |--- editorStore.ts
 |  |--- styles.css
 |--- test.d2
@@ -187,7 +184,7 @@ export default function App() {
 //      store.importFile(file)
 } else if (/\.(svg|json|d2|txt)$/i.test(file.name)) {
   store.importFile(file)
-}
+
 
     } else {
       store.setNotice({
@@ -5766,7 +5763,7 @@ export function convertD2ToEditorData(
   })
 
   const svg = [
-    `<svg xmlns="http://w3.org" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
     ...containerFragments,
     ...nodeFragments,
     ...edgeFragments,
