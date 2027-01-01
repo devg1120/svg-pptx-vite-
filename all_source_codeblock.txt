@@ -3,6 +3,141 @@
 ```
 
 .
+|--- examples
+|  |--- d2
+|  |  |--- test.d2
+|  |--- d2org
+|  |  |--- annotation
+|  |  |  |--- binary-search.d2
+|  |  |  |--- dns.d2
+|  |  |  |--- marks.d2
+|  |  |  |--- quorum.d2
+|  |  |--- cache-occupancy.d2
+|  |  |--- canary-rollback.d2
+|  |  |--- chess
+|  |  |  |--- dia.d2
+|  |  |--- composite-primary-keys.d2
+|  |  |--- connection-endpoints
+|  |  |  |--- audio.d2
+|  |  |  |--- downlink.d2
+|  |  |  |--- escrow.d2
+|  |  |  |--- localization.d2
+|  |  |  |--- migration.d2
+|  |  |  |--- shadow.d2
+|  |  |--- connection-icons
+|  |  |  |--- cache-latency.d2
+|  |  |  |--- checkout-rollout.d2
+|  |  |  |--- encoder-loop.d2
+|  |  |  |--- replica-maintenance.d2
+|  |  |  |--- transactional-outbox.d2
+|  |  |  |--- worker-drain.d2
+|  |  |--- cycle
+|  |  |  |--- distribution.d2
+|  |  |  |--- ensemble.d2
+|  |  |  |--- fanout.d2
+|  |  |  |--- token-ring.d2
+|  |  |--- decision-fork.d2
+|  |  |--- endpoint-label-transfers
+|  |  |  |--- job-handoff.d2
+|  |  |  |--- peer-sync.d2
+|  |  |  |--- regional-fanout.d2
+|  |  |  |--- session-handshake.d2
+|  |  |--- flipt
+|  |  |  |--- input.d2
+|  |  |--- grid-connections
+|  |  |  |--- clearance.d2
+|  |  |  |--- shared-rows.d2
+|  |  |--- grid-map
+|  |  |  |--- dashboard.d2
+|  |  |  |--- shared-service.d2
+|  |  |  |--- stack.d2
+|  |  |--- grid-sizing
+|  |  |  |--- envelope.d2
+|  |  |  |--- platform.d2
+|  |  |  |--- retrieval.d2
+|  |  |  |--- rollout.d2
+|  |  |--- image-shape-options
+|  |  |  |--- diagram.d2
+|  |  |--- japan-grid
+|  |  |  |--- japan.d2
+|  |  |--- layer-zoom.d2
+|  |  |--- layout
+|  |  |--- layout.d2
+|  |  |  |--- cache.d2
+|  |  |  |--- handoff.d2
+|  |  |  |--- one-model.d2
+|  |  |--- order-fulfillment
+|  |  |  |--- order-fulfillment.d2
+|  |  |--- order-outbox-failures.d2
+|  |  |--- ports
+|  |  |  |--- anatomy.d2
+|  |  |  |--- broadcast.d2
+|  |  |  |--- canary.d2
+|  |  |  |--- decision.d2
+|  |  |  |--- fabric.d2
+|  |  |  |--- lineage.d2
+|  |  |  |--- orders.d2
+|  |  |  |--- payments.d2
+|  |  |  |--- payments-api.d2
+|  |  |  |--- silicon.d2
+|  |  |  |--- sonar.d2
+|  |  |  |--- switches.d2
+|  |  |  |--- synthesizer.d2
+|  |  |--- read-pool.d2
+|  |  |--- sequence-v2
+|  |  |  |--- branch-numbers.d2
+|  |  |  |--- camera.d2
+|  |  |  |--- card-check.d2
+|  |  |  |--- checkout.d2
+|  |  |  |--- concurrent.d2
+|  |  |  |--- crossing.d2
+|  |  |  |--- diagram.d2
+|  |  |  |--- diagram-dark.d2
+|  |  |  |--- height.d2
+|  |  |  |--- local-wait.d2
+|  |  |  |--- lost-reply.d2
+|  |  |  |--- overtaking.d2
+|  |  |  |--- payment-groups.d2
+|  |  |  |--- pipeline.d2
+|  |  |  |--- race.d2
+|  |  |  |--- shared-note.d2
+|  |  |  |--- tickets.d2
+|  |  |  |--- timeout.d2
+|  |  |--- solid-color.d2
+|  |  |--- tala-step-motion
+|  |  |  |--- dispatch.d2
+|  |  |--- twitter
+|  |  |  |--- in.d2
+|  |  |--- variable-tween.d2
+|  |  |--- vector-grid
+|  |  |  |--- vector-grid.d2
+|  |  |--- wcc
+|  |  |  |--- wcc.d2
+|  |--- svg
+|  |  |--- evaluation
+|  |  |  |--- architecture.svg
+|  |  |  |--- cycle-loop.svg
+|  |  |  |--- data-flow-ribbons.svg
+|  |  |  |--- decision-flowchart.svg
+|  |  |  |--- funnel-stages.svg
+|  |  |  |--- layered-stack.svg
+|  |  |  |--- network-topology.svg
+|  |  |  |--- process-flow.svg
+|  |  |  |--- shape-catalog.svg
+|  |  |  |--- timeline.svg
+|  |  |--- markers.svg
+|  |  |--- schematic.svg
+|  |  |--- semiconductor-packaging
+|  |  |  |--- chiplet-sip-top.svg
+|  |  |  |--- embedded-bridge.svg
+|  |  |  |--- fan-out-wlp.svg
+|  |  |  |--- flip-chip-bga.svg
+|  |  |  |--- hybrid-bonded-3d.svg
+|  |  |  |--- interposer-hbm.svg
+|  |  |  |--- package-on-package.svg
+|  |  |  |--- wire-bond-bga.svg
+|  |  |--- text-independent.svg
+|  |  |--- text-layout.svg
 |--- index.html
 |--- package.json
 |--- src
@@ -3708,8 +3843,15 @@ export default function PropertyPanel(props: { store: EditorStore }) {
 
 ```tsx:./src/components/Toolbar.tsx
 
-import { For, Show } from 'solid-js'
-import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
+
+import { For, Show, createSignal, createMemo, createEffect } from 'solid-js'
+import {
+  EXAMPLE_LIST,
+  EXAMPLE_FOLDERS,
+  type AddShapeKind,
+  type EditorStore,
+} from '../state/editorStore'
+
 import { CONTAINER_PRESETS } from '../core/containerPresets'
 import {
   DIAGRAM_ICONS,
@@ -3723,6 +3865,26 @@ export default function Toolbar(props: { store: EditorStore }) {
   let exportDetails!: HTMLDetailsElement
   let containerDetails!: HTMLDetailsElement
   let iconPaletteDetails!: HTMLDetailsElement
+
+  const [selectedFolder, setSelectedFolder] = createSignal<string>(
+    EXAMPLE_FOLDERS[0]?.folder ?? '',
+  )
+
+  // 外部（▲▼キー等）からサンプルが切り替わった場合もフォルダ選択を自動同期
+  createEffect(
+    () => props.store.activeExample(),
+    activeId => {
+      if (!activeId) return
+      const found = EXAMPLE_LIST.find(ex => ex.id === activeId)
+      if (found && found.folder !== selectedFolder()) {
+        setSelectedFolder(found.folder)
+      }
+    },
+  )
+
+  const filteredExamples = createMemo(() =>
+    EXAMPLE_LIST.filter(ex => ex.folder === selectedFolder()),
+  )
 
   const dimensions = () => {
     const scene = props.store.doc()?.scene
@@ -3755,42 +3917,57 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span>ブラウザ内自動保存</span>
           </div>
         </div>
-        {/*
-          <select
-            id="sample-select"
-            class="header-sample-select"
-            aria-label="サンプル図解を選択"
-            disabled={props.store.busy()}
-            value={props.store.activeExample() ?? ""}
-            onChange={(e) => {
-              const id = e.currentTarget.value;
-              if (id) props.store.loadExample(id);
-            }}
-          >
-            <option value="" disabled>
-              サンプルを選択 ({EXAMPLE_LIST.length}件)…
-            </option>
-            <For each={EXAMPLE_LIST}>
-              {(item) => <option value={item.id}>{item.label}</option>}
-            </For>
-          </select>
-*/}
+
+
+
         <div class="sample-nav-group">
           <select
+            id="sample-folder-select"
+            class="header-sample-select"
+            aria-label="サンプルフォルダを選択"
+            style={{ 'min-width': '110px', 'max-width': '145px', 'border-right': '0' }}
+            disabled={props.store.busy() || EXAMPLE_FOLDERS.length === 0}
+            value={selectedFolder()}
+            onChange={e => {
+              const folder = e.currentTarget.value
+              setSelectedFolder(folder)
+              const firstInFolder = EXAMPLE_LIST.find(ex => ex.folder === folder)
+              if (firstInFolder) {
+                props.store.loadExample(firstInFolder.id)
+              }
+            }}
+          >
+            <For each={EXAMPLE_FOLDERS}>
+              {f => (
+                <option value={f.folder}>
+                  {f.folder} ({f.count})
+                </option>
+              )}
+            </For>
+          </select>
+
+          <select
             id="sample-select"
             class="header-sample-select"
             aria-label="サンプル図解を選択"
-            disabled={props.store.busy()}
-            value={props.store.activeExample() ?? ''}
+            style={{ 'border-radius': '0' }}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            value={
+              filteredExamples().some(ex => ex.id === props.store.activeExample())
+                ? (props.store.activeExample() ?? '')
+                : ''
+            }
             onChange={e => {
               const id = e.currentTarget.value
               if (id) props.store.loadExample(id)
             }}
           >
             <option value="" disabled>
-              サンプルを選択 ({EXAMPLE_LIST.length}件)…
+              サンプルを選択 ({filteredExamples().length}件)…
             </option>
-            <For each={EXAMPLE_LIST}>{item => <option value={item.id}>{item.label}</option>}</For>
+            <For each={filteredExamples()}>
+              {item => <option value={item.id}>{item.label}</option>}
+            </For>
           </select>
 
           <button
@@ -3798,8 +3975,8 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="button button-outline sample-step-button"
             title="前のサンプル"
             aria-label="前のサンプル"
-            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-            onClick={() => props.store.stepExample(-1)}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            onClick={() => props.store.stepExample(-1, selectedFolder())}
           >
             ▲
           </button>
@@ -3808,12 +3985,13 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="button button-outline sample-step-button"
             title="次のサンプル"
             aria-label="次のサンプル"
-            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-            onClick={() => props.store.stepExample(1)}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            onClick={() => props.store.stepExample(1, selectedFolder())}
           >
             ▼
           </button>
         </div>
+
 
         <div class="file-actions">
           <button
@@ -6526,7 +6704,7 @@ export function convertD2ToEditorData(
   }
 
   const svg = [
-    `<svg xmlns="http://w3.org" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
     ...containerFragments,
     ...nodeFragments,
     ...edgeFragments,
@@ -10998,10 +11176,13 @@ import {
 import { convertD2ToEditorData } from '../core/d2Parser'
 
 
-import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
-import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
-import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
+//import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
+//import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
+//import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
 
+import abelRegularUrl from '../../fonts/Abel-Regular.ttf?url'
+import notoSansJpUrl from '../../fonts/NotoSansJP-Regular.ttf?url'
+import notoSansJpBoldUrl from '../../fonts/NotoSansJP-Bold.ttf?url'
 
 
 export interface LoadedFontSpec {
@@ -11065,6 +11246,50 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
   <!-- フッターノート -->
   <text id="footer-note" x="64" y="498" font-family="Noto Sans JP" font-size="11" font-weight="400" text-anchor="start" fill="#94A3B8">任意のテキストや図形をクリックして編集をお試しください</text>
 </svg>`
+
+const BUILTIN_D2_SAMPLE = `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`
+
 
 const STORAGE_KEY = 'svg-pptx-editor-session-v1'
 const THEME_STORAGE_KEY = 'svg-pptx-editor-theme-v1'
@@ -12504,20 +12729,25 @@ localStorage.setItem(
     }
   }
 
-  const stepExample = async (delta: -1 | 1) => {
-    if (!EXAMPLE_LIST.length || busy()) return
+  const stepExample = async (delta: -1 | 1, folder?: string) => {
+    const targetList = folder
+      ? EXAMPLE_LIST.filter(ex => ex.folder === folder)
+      : EXAMPLE_LIST
+    if (!targetList.length || busy()) return
+
     const currentId = activeExample()
-    const idx = currentId ? EXAMPLE_LIST.findIndex(ex => ex.id === currentId) : -1
+    const idx = currentId ? targetList.findIndex(ex => ex.id === currentId) : -1
 
     const nextIdx =
       idx === -1
         ? delta === 1
           ? 0
-          : EXAMPLE_LIST.length - 1
-        : (idx + delta + EXAMPLE_LIST.length) % EXAMPLE_LIST.length
+          : targetList.length - 1
+        : (idx + delta + targetList.length) % targetList.length
 
-    await loadExample(EXAMPLE_LIST[nextIdx].id)
+    await loadExample(targetList[nextIdx].id)
   }
+
 
 // D2コードエディタ内のライブプレビュー用SVGを同期生成
 const renderD2PreviewSvg = (code: string): string => {
@@ -13312,8 +13542,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 export type EditorStore = ReturnType<typeof createEditorStore>
 
 
+
 const rawExampleModules = import.meta.glob(
-  ['../../examples/**/*.svg', '../../examples/**/*.d2', '../../test.d2'],
+  ['../../examples/**/*.svg', '../../examples/**/*.d2'],
   {
     query: '?raw',
     import: 'default',
@@ -13323,102 +13554,46 @@ const rawExampleModules = import.meta.glob(
 
 export interface ExampleItem {
   id: string
+  folder: string
   label: string
   source: string
 }
 
-const BUILTIN_D2_SAMPLE = `direction: right
-
-client: Web Browser {
-  icon: browser
+// examples/ 直下の第1階層フォルダ名と、それ以降のファイルパスを動的に分離
+const parseTopFolderAndLabel = (shortPath: string) => {
+  const slashIdx = shortPath.indexOf('/')
+  if (slashIdx === -1) {
+    return { folder: 'root', label: shortPath }
+  }
+  return {
+    folder: shortPath.slice(0, slashIdx),
+    label: shortPath.slice(slashIdx + 1),
+  }
 }
 
-waf: Edge Security {
-  icon: firewall
-}
-
-aws: AWS Production VPC {
-  alb: Load Balancer {
-    icon: load-balancer
-  }
-
-  subnet: Application Subnet {
-    style.stroke-dash: 4
-    api: API Gateway {
-      icon: api-gateway
-    }
-    worker: Auth Service {
-      icon: microservice
-    }
-    ai: LLM Engine {
-      icon: ai-llm
-    }
-  }
-
-  db: User DB {
-    shape: cylinder
-  }
-
-  alb -> subnet.api: HTTPS
-  subnet.api -> subnet.worker: gRPC
-  subnet.api -> subnet.ai: Prompt {
-    style.curved: true
-  }
-  subnet.worker -> db: SQL Query
-}
-
-client -> waf: Request
-waf -> aws.alb: Filtered`
-
-const loadedExamples: ExampleItem[] = Object.entries(rawExampleModules).map(
-  ([path, source]) => {
-    const shortPath = path.replace(/^.*\/examples\//, '').replace(/^\.\.\/\.\.\//, '')
-    const isD2 = /\.d2$/i.test(shortPath)
-    const label = isD2
-      ? `${shortPath.replace('/', ' / ')}`
-      : shortPath.replace('/', ' / ')
+export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
+  .map(([path, source]) => {
+    const shortPath = path.replace(/^.*\/examples\//, '')
+    const { folder, label } = parseTopFolderAndLabel(shortPath)
     return {
       id: shortPath,
+      folder,
       label,
       source,
     }
-  },
-)
+  })
+  .sort((a, b) => a.id.localeCompare(b.id))
+// examples/ 直下の第1階層フォルダ一覧・件数を自動集計（フォルダの追加・削除・名前変更に自動追従）
+export const EXAMPLE_FOLDERS: { folder: string; count: number }[] = (() => {
+  const countMap = new Map<string, number>()
+  for (const item of EXAMPLE_LIST) {
+    countMap.set(item.folder, (countMap.get(item.folder) ?? 0) + 1)
+  }
+  return [...countMap.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([folder, count]) => ({ folder, count }))
+})()
 
-export const EXAMPLE_LIST: ExampleItem[] = [
-  ...loadedExamples,
-  {
-    id: 'd2/aws-architecture.d2',
-    label: 'd2 / aws-architecture.d2',
-    source: BUILTIN_D2_SAMPLE,
-  },
-].sort((a, b) => a.id.localeCompare(b.id))
-
-
-
-//const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
-//  query: '?raw',
-//  import: 'default',
-//  eager: true,
-//}) as Record<string, string>
-//
-//export interface ExampleItem {
-//  id: string
-//  label: string
-//  svg: string
-//}
-//
-//export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
-//  .map(([path, svg]) => {
-//    const shortPath = path.replace(/^.*\/examples\//, '')
-//    return {
-//      id: shortPath,
-//      label: shortPath.replace('/', ' / '),
-//      svg,
-//    }
-//  })
-//  .sort((a, b) => a.id.localeCompare(b.id))
-//
 
 ```
 
@@ -15439,58 +15614,6 @@ summary.button-outline:hover {
 :root[data-theme='dark'] .d2-tok-brace {
   color: #c084fc;
 }
-
-
-```
-
-
-##############################################
-### ./test.d2 
-##############################################
-
-```d2:./test.d2
-
-# システム構成図サンプル (D2ライク記法)
-direction: right
-
-user: End User {
-  icon: user
-}
-
-cdn: Edge / WAF {
-  icon: firewall
-}
-
-vpc: Production VPC {
-  api: API Gateway {
-    icon: api-gateway
-  }
-
-  app: App Service {
-    icon: microservice
-  }
-
-  cache: Redis Cache {
-    icon: cache
-  }
-
-  db: Primary DB {
-    icon: database
-  }
-
-  api -> app: REST / JSON
-  app <-> cache: Session
-  app -> db: SQL Query
-}
-
-storage: Object Storage {
-  icon: storage
-}
-
-user -> cdn: HTTPS
-cdn -> vpc.api: Forward
-vpc.app -> storage: Upload
-
 
 
 ```

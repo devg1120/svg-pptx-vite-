@@ -1,5 +1,12 @@
-import { For, Show } from 'solid-js'
-import { EXAMPLE_LIST, type AddShapeKind, type EditorStore } from '../state/editorStore'
+
+import { For, Show, createSignal, createMemo, createEffect } from 'solid-js'
+import {
+  EXAMPLE_LIST,
+  EXAMPLE_FOLDERS,
+  type AddShapeKind,
+  type EditorStore,
+} from '../state/editorStore'
+
 import { CONTAINER_PRESETS } from '../core/containerPresets'
 import {
   DIAGRAM_ICONS,
@@ -13,6 +20,26 @@ export default function Toolbar(props: { store: EditorStore }) {
   let exportDetails!: HTMLDetailsElement
   let containerDetails!: HTMLDetailsElement
   let iconPaletteDetails!: HTMLDetailsElement
+
+  const [selectedFolder, setSelectedFolder] = createSignal<string>(
+    EXAMPLE_FOLDERS[0]?.folder ?? '',
+  )
+
+  // 外部（▲▼キー等）からサンプルが切り替わった場合もフォルダ選択を自動同期
+  createEffect(
+    () => props.store.activeExample(),
+    activeId => {
+      if (!activeId) return
+      const found = EXAMPLE_LIST.find(ex => ex.id === activeId)
+      if (found && found.folder !== selectedFolder()) {
+        setSelectedFolder(found.folder)
+      }
+    },
+  )
+
+  const filteredExamples = createMemo(() =>
+    EXAMPLE_LIST.filter(ex => ex.folder === selectedFolder()),
+  )
 
   const dimensions = () => {
     const scene = props.store.doc()?.scene
@@ -45,42 +72,57 @@ export default function Toolbar(props: { store: EditorStore }) {
             <span>ブラウザ内自動保存</span>
           </div>
         </div>
-        {/*
-          <select
-            id="sample-select"
-            class="header-sample-select"
-            aria-label="サンプル図解を選択"
-            disabled={props.store.busy()}
-            value={props.store.activeExample() ?? ""}
-            onChange={(e) => {
-              const id = e.currentTarget.value;
-              if (id) props.store.loadExample(id);
-            }}
-          >
-            <option value="" disabled>
-              サンプルを選択 ({EXAMPLE_LIST.length}件)…
-            </option>
-            <For each={EXAMPLE_LIST}>
-              {(item) => <option value={item.id}>{item.label}</option>}
-            </For>
-          </select>
-*/}
+
+
+
         <div class="sample-nav-group">
           <select
+            id="sample-folder-select"
+            class="header-sample-select"
+            aria-label="サンプルフォルダを選択"
+            style={{ 'min-width': '110px', 'max-width': '145px', 'border-right': '0' }}
+            disabled={props.store.busy() || EXAMPLE_FOLDERS.length === 0}
+            value={selectedFolder()}
+            onChange={e => {
+              const folder = e.currentTarget.value
+              setSelectedFolder(folder)
+              const firstInFolder = EXAMPLE_LIST.find(ex => ex.folder === folder)
+              if (firstInFolder) {
+                props.store.loadExample(firstInFolder.id)
+              }
+            }}
+          >
+            <For each={EXAMPLE_FOLDERS}>
+              {f => (
+                <option value={f.folder}>
+                  {f.folder} ({f.count})
+                </option>
+              )}
+            </For>
+          </select>
+
+          <select
             id="sample-select"
             class="header-sample-select"
             aria-label="サンプル図解を選択"
-            disabled={props.store.busy()}
-            value={props.store.activeExample() ?? ''}
+            style={{ 'border-radius': '0' }}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            value={
+              filteredExamples().some(ex => ex.id === props.store.activeExample())
+                ? (props.store.activeExample() ?? '')
+                : ''
+            }
             onChange={e => {
               const id = e.currentTarget.value
               if (id) props.store.loadExample(id)
             }}
           >
             <option value="" disabled>
-              サンプルを選択 ({EXAMPLE_LIST.length}件)…
+              サンプルを選択 ({filteredExamples().length}件)…
             </option>
-            <For each={EXAMPLE_LIST}>{item => <option value={item.id}>{item.label}</option>}</For>
+            <For each={filteredExamples()}>
+              {item => <option value={item.id}>{item.label}</option>}
+            </For>
           </select>
 
           <button
@@ -88,8 +130,8 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="button button-outline sample-step-button"
             title="前のサンプル"
             aria-label="前のサンプル"
-            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-            onClick={() => props.store.stepExample(-1)}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            onClick={() => props.store.stepExample(-1, selectedFolder())}
           >
             ▲
           </button>
@@ -98,12 +140,13 @@ export default function Toolbar(props: { store: EditorStore }) {
             class="button button-outline sample-step-button"
             title="次のサンプル"
             aria-label="次のサンプル"
-            disabled={props.store.busy() || EXAMPLE_LIST.length === 0}
-            onClick={() => props.store.stepExample(1)}
+            disabled={props.store.busy() || filteredExamples().length === 0}
+            onClick={() => props.store.stepExample(1, selectedFolder())}
           >
             ▼
           </button>
         </div>
+
 
         <div class="file-actions">
           <button

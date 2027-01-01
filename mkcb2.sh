@@ -25,7 +25,7 @@ EXCLUDE_DIRS=(
   "public"
   "docs*"
   "src_*"
-  "examples"
+  "fonts"
 )
 
 # 2. 除外したいファイルパターンの配列（ワイルドカード * 指定可）
@@ -53,7 +53,6 @@ INCLUDE_EXTS=(
   "jsx"
   "json"
   "css"
-  "d2"
 )
 
 # 隠しファイル・隠しディレクトリ（.で始まるもの）を一括除外するか（true / false）

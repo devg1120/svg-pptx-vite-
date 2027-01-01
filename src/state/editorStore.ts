@@ -44,10 +44,13 @@ import {
 import { convertD2ToEditorData } from '../core/d2Parser'
 
 
-import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
-import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
-import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
+//import abelRegularUrl from '../../examples/fonts/Abel-Regular.ttf?url'
+//import notoSansJpUrl from '../../examples/fonts/NotoSansJP-Regular.ttf?url'
+//import notoSansJpBoldUrl from '../../examples/fonts/NotoSansJP-Bold.ttf?url'
 
+import abelRegularUrl from '../../fonts/Abel-Regular.ttf?url'
+import notoSansJpUrl from '../../fonts/NotoSansJP-Regular.ttf?url'
+import notoSansJpBoldUrl from '../../fonts/NotoSansJP-Bold.ttf?url'
 
 
 export interface LoadedFontSpec {
@@ -111,6 +114,50 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="
   <!-- フッターノート -->
   <text id="footer-note" x="64" y="498" font-family="Noto Sans JP" font-size="11" font-weight="400" text-anchor="start" fill="#94A3B8">任意のテキストや図形をクリックして編集をお試しください</text>
 </svg>`
+
+const BUILTIN_D2_SAMPLE = `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`
+
 
 const STORAGE_KEY = 'svg-pptx-editor-session-v1'
 const THEME_STORAGE_KEY = 'svg-pptx-editor-theme-v1'
@@ -1550,20 +1597,25 @@ localStorage.setItem(
     }
   }
 
-  const stepExample = async (delta: -1 | 1) => {
-    if (!EXAMPLE_LIST.length || busy()) return
+  const stepExample = async (delta: -1 | 1, folder?: string) => {
+    const targetList = folder
+      ? EXAMPLE_LIST.filter(ex => ex.folder === folder)
+      : EXAMPLE_LIST
+    if (!targetList.length || busy()) return
+
     const currentId = activeExample()
-    const idx = currentId ? EXAMPLE_LIST.findIndex(ex => ex.id === currentId) : -1
+    const idx = currentId ? targetList.findIndex(ex => ex.id === currentId) : -1
 
     const nextIdx =
       idx === -1
         ? delta === 1
           ? 0
-          : EXAMPLE_LIST.length - 1
-        : (idx + delta + EXAMPLE_LIST.length) % EXAMPLE_LIST.length
+          : targetList.length - 1
+        : (idx + delta + targetList.length) % targetList.length
 
-    await loadExample(EXAMPLE_LIST[nextIdx].id)
+    await loadExample(targetList[nextIdx].id)
   }
+
 
 // D2コードエディタ内のライブプレビュー用SVGを同期生成
 const renderD2PreviewSvg = (code: string): string => {
@@ -2358,8 +2410,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 export type EditorStore = ReturnType<typeof createEditorStore>
 
 
+
 const rawExampleModules = import.meta.glob(
-  ['../../examples/**/*.svg', '../../examples/**/*.d2', '../../test.d2'],
+  ['../../examples/**/*.svg', '../../examples/**/*.d2'],
   {
     query: '?raw',
     import: 'default',
@@ -2369,99 +2422,43 @@ const rawExampleModules = import.meta.glob(
 
 export interface ExampleItem {
   id: string
+  folder: string
   label: string
   source: string
 }
 
-const BUILTIN_D2_SAMPLE = `direction: right
-
-client: Web Browser {
-  icon: browser
+// examples/ 直下の第1階層フォルダ名と、それ以降のファイルパスを動的に分離
+const parseTopFolderAndLabel = (shortPath: string) => {
+  const slashIdx = shortPath.indexOf('/')
+  if (slashIdx === -1) {
+    return { folder: 'root', label: shortPath }
+  }
+  return {
+    folder: shortPath.slice(0, slashIdx),
+    label: shortPath.slice(slashIdx + 1),
+  }
 }
 
-waf: Edge Security {
-  icon: firewall
-}
-
-aws: AWS Production VPC {
-  alb: Load Balancer {
-    icon: load-balancer
-  }
-
-  subnet: Application Subnet {
-    style.stroke-dash: 4
-    api: API Gateway {
-      icon: api-gateway
-    }
-    worker: Auth Service {
-      icon: microservice
-    }
-    ai: LLM Engine {
-      icon: ai-llm
-    }
-  }
-
-  db: User DB {
-    shape: cylinder
-  }
-
-  alb -> subnet.api: HTTPS
-  subnet.api -> subnet.worker: gRPC
-  subnet.api -> subnet.ai: Prompt {
-    style.curved: true
-  }
-  subnet.worker -> db: SQL Query
-}
-
-client -> waf: Request
-waf -> aws.alb: Filtered`
-
-const loadedExamples: ExampleItem[] = Object.entries(rawExampleModules).map(
-  ([path, source]) => {
-    const shortPath = path.replace(/^.*\/examples\//, '').replace(/^\.\.\/\.\.\//, '')
-    const isD2 = /\.d2$/i.test(shortPath)
-    const label = isD2
-      ? `${shortPath.replace('/', ' / ')}`
-      : shortPath.replace('/', ' / ')
+export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
+  .map(([path, source]) => {
+    const shortPath = path.replace(/^.*\/examples\//, '')
+    const { folder, label } = parseTopFolderAndLabel(shortPath)
     return {
       id: shortPath,
+      folder,
       label,
       source,
     }
-  },
-)
+  })
+  .sort((a, b) => a.id.localeCompare(b.id))
+// examples/ 直下の第1階層フォルダ一覧・件数を自動集計（フォルダの追加・削除・名前変更に自動追従）
+export const EXAMPLE_FOLDERS: { folder: string; count: number }[] = (() => {
+  const countMap = new Map<string, number>()
+  for (const item of EXAMPLE_LIST) {
+    countMap.set(item.folder, (countMap.get(item.folder) ?? 0) + 1)
+  }
+  return [...countMap.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([folder, count]) => ({ folder, count }))
+})()
 
-export const EXAMPLE_LIST: ExampleItem[] = [
-  ...loadedExamples,
-  {
-    id: 'd2/aws-architecture.d2',
-    label: 'd2 / aws-architecture.d2',
-    source: BUILTIN_D2_SAMPLE,
-  },
-].sort((a, b) => a.id.localeCompare(b.id))
-
-
-
-//const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
-//  query: '?raw',
-//  import: 'default',
-//  eager: true,
-//}) as Record<string, string>
-//
-//export interface ExampleItem {
-//  id: string
-//  label: string
-//  svg: string
-//}
-//
-//export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
-//  .map(([path, svg]) => {
-//    const shortPath = path.replace(/^.*\/examples\//, '')
-//    return {
-//      id: shortPath,
-//      label: shortPath.replace('/', ' / '),
-//      svg,
-//    }
-//  })
-//  .sort((a, b) => a.id.localeCompare(b.id))
-//
