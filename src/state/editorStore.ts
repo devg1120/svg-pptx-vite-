@@ -1456,7 +1456,80 @@ export function createEditorStore() {
     }
   }
 
+  // examples/ 内のサンプル（.svg / .d2）をID指定で読み込む
+  const loadExample = async (exampleId: string) => {
+    if (!exampleId || busy()) return
+    const item = EXAMPLE_LIST.find(ex => ex.id === exampleId)
+    if (!item) return
 
+    setBusy(true)
+    try {
+      const isD2 = /\.d2$/i.test(item.id)
+      let svgSource = item.source
+      let restoredConnectors: Record<string, ConnectorRecord> = {}
+
+      if (isD2) {
+        const d2Converted = convertD2ToEditorData(item.source, (txt, ff, w) =>
+          pickCompatibleFont(txt, ff, w),
+        )
+        svgSource = d2Converted.svg
+        restoredConnectors = d2Converted.connectors
+      } else {
+        svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
+          pickCompatibleFont(txt, ff, w),
+        )
+      }
+
+      const candidate = await createEditorDocument(svgSource, conversionOptions())
+      const current = doc()
+      let next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate
+
+      setConnectors(isD2 ? restoredConnectors : {})
+      setNodePortCounts({})
+      try {
+        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+      } catch {
+        // ignore
+      }
+
+      if (isD2 && Object.keys(restoredConnectors).length > 0) {
+        const { ops, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          restoredConnectors,
+        )
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      }
+
+      const fileName = item.id.split('/').pop() || item.id
+      await syncExportAndSave(next, fileName)
+      setActiveExample(item.id)
+
+      notify(`サンプルを読み込みました: ${item.label}`)
+    } catch (e: any) {
+      notify(e.message || 'サンプルの読み込みに失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+/*
   // examples/ 内のサンプルSVGをID指定で読み込む
   const loadExample = async (exampleId: string) => {
     if (!exampleId || busy()) return
@@ -1488,7 +1561,7 @@ export function createEditorStore() {
       setBusy(false)
     }
   }
-
+*/
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return
     const currentId = activeExample()
@@ -2217,25 +2290,111 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 
 export type EditorStore = ReturnType<typeof createEditorStore>
 
-const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+
+const rawExampleModules = import.meta.glob(
+  ['../../examples/**/*.svg', '../../examples/**/*.d2', '../../test.d2'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>
 
 export interface ExampleItem {
   id: string
   label: string
-  svg: string
+  source: string
 }
 
-export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
-  .map(([path, svg]) => {
-    const shortPath = path.replace(/^.*\/examples\//, '')
+const BUILTIN_D2_SAMPLE = `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`
+
+const loadedExamples: ExampleItem[] = Object.entries(rawExampleModules).map(
+  ([path, source]) => {
+    const shortPath = path.replace(/^.*\/examples\//, '').replace(/^\.\.\/\.\.\//, '')
+    const isD2 = /\.d2$/i.test(shortPath)
+    const label = isD2
+      ? `${shortPath.replace('/', ' / ')}`
+      : shortPath.replace('/', ' / ')
     return {
       id: shortPath,
-      label: shortPath.replace('/', ' / '),
-      svg,
+      label,
+      source,
     }
-  })
-  .sort((a, b) => a.id.localeCompare(b.id))
+  },
+)
+
+export const EXAMPLE_LIST: ExampleItem[] = [
+  ...loadedExamples,
+  {
+    id: 'd2/aws-architecture.d2',
+    label: 'd2 / aws-architecture.d2',
+    source: BUILTIN_D2_SAMPLE,
+  },
+].sort((a, b) => a.id.localeCompare(b.id))
+
+
+
+//const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
+//  query: '?raw',
+//  import: 'default',
+//  eager: true,
+//}) as Record<string, string>
+//
+//export interface ExampleItem {
+//  id: string
+//  label: string
+//  svg: string
+//}
+//
+//export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
+//  .map(([path, svg]) => {
+//    const shortPath = path.replace(/^.*\/examples\//, '')
+//    return {
+//      id: shortPath,
+//      label: shortPath.replace('/', ' / '),
+//      svg,
+//    }
+//  })
+//  .sort((a, b) => a.id.localeCompare(b.id))
+//

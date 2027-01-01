@@ -1,0 +1,42 @@
+# システム構成図サンプル (D2ライク記法)
+direction: right
+
+user: End User {
+  icon: user
+}
+
+cdn: Edge / WAF {
+  icon: firewall
+}
+
+vpc: Production VPC {
+  api: API Gateway {
+    icon: api-gateway
+  }
+
+  app: App Service {
+    icon: microservice
+  }
+
+  cache: Redis Cache {
+    icon: cache
+  }
+
+  db: Primary DB {
+    icon: database
+  }
+
+  api -> app: REST / JSON
+  app <-> cache: Session
+  app -> db: SQL Query
+}
+
+storage: Object Storage {
+  icon: storage
+}
+
+user -> cdn: HTTPS
+cdn -> vpc.api: Forward
+vpc.app -> storage: Upload
+
+
