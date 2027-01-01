@@ -418,10 +418,16 @@ function layoutD2Hierarchy(
   return { width: totalW, height: totalH, items: placedItems }
 }
 // パース済みD2グラフを完全なSVG文字列＋コネクター接続マップ（ConnectorRecord）へ変換
+
 export function convertD2ToEditorData(
   source: string,
   pickFont: (text: string, family: string, weight: 400 | 700) => string,
-): { svg: string; connectors: Record<string, ConnectorRecord> } {
+): {
+  svg: string
+  connectors: Record<string, ConnectorRecord>
+  nodePortCounts: Record<string, number>
+} {
+
   const parsed = parseD2Source(source)
   const layoutBoxes = new Map<string, LayoutBox>()
   const svgFragments: string[] = []
@@ -573,19 +579,27 @@ export function convertD2ToEditorData(
   }
 
   // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成
+
+  // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成（同一辺マルチポート自動分散付き）
   const connectors: Record<string, ConnectorRecord> = {}
   const edgeFragments: string[] = []
+  const nodePortCounts: Record<string, number> = {}
 
-  const getPortCoords = (b: LayoutBox, side: PortSide): { x: number; y: number } => {
+  const getPortCoords = (
+    b: LayoutBox,
+    side: PortSide,
+    t = 0.5,
+  ): { x: number; y: number } => {
+    const ratio = Math.max(0.08, Math.min(0.92, t))
     switch (side) {
       case 'top':
-        return { x: b.x + b.width / 2, y: b.y }
+        return { x: b.x + b.width * ratio, y: b.y }
       case 'right':
-        return { x: b.x + b.width, y: b.y + b.height / 2 }
+        return { x: b.x + b.width, y: b.y + b.height * ratio }
       case 'bottom':
-        return { x: b.x + b.width / 2, y: b.y + b.height }
+        return { x: b.x + b.width * ratio, y: b.y + b.height }
       case 'left':
-        return { x: b.x, y: b.y + b.height / 2 }
+        return { x: b.x, y: b.y + b.height * ratio }
     }
   }
 
@@ -600,6 +614,19 @@ export function convertD2ToEditorData(
     return []
   })
 
+  // パス1: 各エッジの接続辺（startPort / endPort）を決定してグループ化
+  interface DraftEdge {
+    index: number
+    edge: D2EdgeAst
+    srcBox: LayoutBox
+    dstBox: LayoutBox
+    startPort: PortSide
+    endPort: PortSide
+    startT: number
+    endT: number
+  }
+
+  const draftEdges: DraftEdge[] = []
   parsed.edges.forEach((edge, i) => {
     const srcBox = layoutBoxes.get(edge.from)
     const dstBox = layoutBoxes.get(edge.to)
@@ -618,20 +645,86 @@ export function convertD2ToEditorData(
       endPort = dy >= 0 ? 'top' : 'bottom'
     }
 
-    const sPos = getPortCoords(srcBox, startPort)
-    const ePos = getPortCoords(dstBox, endPort)
+    draftEdges.push({
+      index: i,
+      edge,
+      srcBox,
+      dstBox,
+      startPort,
+      endPort,
+      startT: 0.5,
+      endT: 0.5,
+    })
+  })
+
+  // パス2: 同一図形・同一辺に接続される複数コネクターを相手図形の座標順にソートして均等分散
+  const sideBuckets = new Map<
+    string,
+    { draft: DraftEdge; isStart: boolean; otherCenter: number; shapeId: string }[]
+  >()
+
+  for (const d of draftEdges) {
+    const sKey = `${d.srcBox.primaryShapeId}:${d.startPort}`
+    const sOther =
+      d.startPort === 'left' || d.startPort === 'right'
+        ? d.dstBox.y + d.dstBox.height / 2
+        : d.dstBox.x + d.dstBox.width / 2
+    if (!sideBuckets.has(sKey)) sideBuckets.set(sKey, [])
+    sideBuckets.get(sKey)!.push({
+      draft: d,
+      isStart: true,
+      otherCenter: sOther,
+      shapeId: d.srcBox.primaryShapeId,
+    })
+
+    const eKey = `${d.dstBox.primaryShapeId}:${d.endPort}`
+    const eOther =
+      d.endPort === 'left' || d.endPort === 'right'
+        ? d.srcBox.y + d.srcBox.height / 2
+        : d.srcBox.x + d.srcBox.width / 2
+    if (!sideBuckets.has(eKey)) sideBuckets.set(eKey, [])
+    sideBuckets.get(eKey)!.push({
+      draft: d,
+      isStart: false,
+      otherCenter: eOther,
+      shapeId: d.dstBox.primaryShapeId,
+    })
+  }
+
+  for (const entries of sideBuckets.values()) {
+    const count = entries.length
+    if (count <= 1) continue
+
+    // 相手図形が上（または左）にあるものから順に並べることで線の交差を防止
+    entries.sort((a, b) => a.otherCenter - b.otherCenter)
+    entries.forEach((item, idx) => {
+      const t = Number(((idx + 1) / (count + 1)).toFixed(4))
+      if (item.isStart) {
+        item.draft.startT = t
+      } else {
+        item.draft.endT = t
+      }
+      nodePortCounts[item.shapeId] = Math.max(nodePortCounts[item.shapeId] ?? 1, count)
+    })
+  }
+
+  // パス3: 分散されたポート座標でルーティングとSVGパス・ラベルを生成
+  for (const d of draftEdges) {
+    const { index: i, edge, srcBox, dstBox, startPort, endPort, startT, endT } = d
+    const sPos = getPortCoords(srcBox, startPort, startT)
+    const ePos = getPortCoords(dstBox, endPort, endT)
 
     const startEp: ConnectorEndpoint = {
       nodeId: srcBox.primaryShapeId,
       port: startPort,
-      t: 0.5,
+      t: startT,
       x: sPos.x,
       y: sPos.y,
     }
     const endEp: ConnectorEndpoint = {
       nodeId: dstBox.primaryShapeId,
       port: endPort,
-      t: 0.5,
+      t: endT,
       x: ePos.x,
       y: ePos.y,
     }
@@ -674,7 +767,6 @@ export function convertD2ToEditorData(
       )
     }
 
-
     connectors[connId] = {
       id: connId,
       style,
@@ -684,7 +776,7 @@ export function convertD2ToEditorData(
       endArrow,
       ...(labelId ? { labelId } : {}),
     }
-  })
+  }
 
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
@@ -694,5 +786,6 @@ export function convertD2ToEditorData(
     `</svg>`,
   ].join('\n')
 
-  return { svg, connectors }
+  return { svg, connectors, nodePortCounts }
+
 }

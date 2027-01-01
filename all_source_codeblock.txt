@@ -6086,9 +6086,16 @@ function layoutD2Hierarchy(
     layers.get(r)!.push(n)
   }
 
+
   const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
   const gapMain = 84
   const gapCross = 38
+
+  // 横方向レイアウト時、同階層にヘッダ付きコンテナが存在する場合は
+  // コンテナ外の通常ノードもヘッダ高さ(52px)分だけ下げて1行目の高さを揃える
+  const hasHeaderContainerInScope =
+    direction === 'right' && nodes.some(n => n.children.size > 0 && !n.strokeDash)
+  const headerOffsetCross = hasHeaderContainerInScope ? 52 : 0
 
   const placedItems: LayoutBox[] = []
   let cursorMain = 0
@@ -6097,12 +6104,15 @@ function layoutD2Hierarchy(
   for (const r of sortedRanks) {
     const group = layers.get(r)!
     let layerMaxMain = 0
-    let cursorCross = 0
+    // コンテナ自身は y=0 から配置し、コンテナ外の通常ノードはヘッダ高さ分オフセットして開始
+    const isContainerRank = group.some(n => n.children.size > 0)
+    let cursorCross = isContainerRank ? 0 : headerOffsetCross
 
     for (const n of group) {
       const sz = sizes.get(n.fullId)!
       const x = direction === 'right' ? cursorMain : cursorCross
       const y = direction === 'right' ? cursorCross : cursorMain
+
 
       const safeKey = n.fullId.replace(/[^a-zA-Z0-9_-]/g, '_')
       const groupPrefix = `grp-${stamp}-${idxCounter.val++}--`
@@ -6155,10 +6165,16 @@ function layoutD2Hierarchy(
   return { width: totalW, height: totalH, items: placedItems }
 }
 // パース済みD2グラフを完全なSVG文字列＋コネクター接続マップ（ConnectorRecord）へ変換
+
 export function convertD2ToEditorData(
   source: string,
   pickFont: (text: string, family: string, weight: 400 | 700) => string,
-): { svg: string; connectors: Record<string, ConnectorRecord> } {
+): {
+  svg: string
+  connectors: Record<string, ConnectorRecord>
+  nodePortCounts: Record<string, number>
+} {
+
   const parsed = parseD2Source(source)
   const layoutBoxes = new Map<string, LayoutBox>()
   const svgFragments: string[] = []
@@ -6310,19 +6326,27 @@ export function convertD2ToEditorData(
   }
 
   // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成
+
+  // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成（同一辺マルチポート自動分散付き）
   const connectors: Record<string, ConnectorRecord> = {}
   const edgeFragments: string[] = []
+  const nodePortCounts: Record<string, number> = {}
 
-  const getPortCoords = (b: LayoutBox, side: PortSide): { x: number; y: number } => {
+  const getPortCoords = (
+    b: LayoutBox,
+    side: PortSide,
+    t = 0.5,
+  ): { x: number; y: number } => {
+    const ratio = Math.max(0.08, Math.min(0.92, t))
     switch (side) {
       case 'top':
-        return { x: b.x + b.width / 2, y: b.y }
+        return { x: b.x + b.width * ratio, y: b.y }
       case 'right':
-        return { x: b.x + b.width, y: b.y + b.height / 2 }
+        return { x: b.x + b.width, y: b.y + b.height * ratio }
       case 'bottom':
-        return { x: b.x + b.width / 2, y: b.y + b.height }
+        return { x: b.x + b.width * ratio, y: b.y + b.height }
       case 'left':
-        return { x: b.x, y: b.y + b.height / 2 }
+        return { x: b.x, y: b.y + b.height * ratio }
     }
   }
 
@@ -6337,6 +6361,19 @@ export function convertD2ToEditorData(
     return []
   })
 
+  // パス1: 各エッジの接続辺（startPort / endPort）を決定してグループ化
+  interface DraftEdge {
+    index: number
+    edge: D2EdgeAst
+    srcBox: LayoutBox
+    dstBox: LayoutBox
+    startPort: PortSide
+    endPort: PortSide
+    startT: number
+    endT: number
+  }
+
+  const draftEdges: DraftEdge[] = []
   parsed.edges.forEach((edge, i) => {
     const srcBox = layoutBoxes.get(edge.from)
     const dstBox = layoutBoxes.get(edge.to)
@@ -6355,20 +6392,86 @@ export function convertD2ToEditorData(
       endPort = dy >= 0 ? 'top' : 'bottom'
     }
 
-    const sPos = getPortCoords(srcBox, startPort)
-    const ePos = getPortCoords(dstBox, endPort)
+    draftEdges.push({
+      index: i,
+      edge,
+      srcBox,
+      dstBox,
+      startPort,
+      endPort,
+      startT: 0.5,
+      endT: 0.5,
+    })
+  })
+
+  // パス2: 同一図形・同一辺に接続される複数コネクターを相手図形の座標順にソートして均等分散
+  const sideBuckets = new Map<
+    string,
+    { draft: DraftEdge; isStart: boolean; otherCenter: number; shapeId: string }[]
+  >()
+
+  for (const d of draftEdges) {
+    const sKey = `${d.srcBox.primaryShapeId}:${d.startPort}`
+    const sOther =
+      d.startPort === 'left' || d.startPort === 'right'
+        ? d.dstBox.y + d.dstBox.height / 2
+        : d.dstBox.x + d.dstBox.width / 2
+    if (!sideBuckets.has(sKey)) sideBuckets.set(sKey, [])
+    sideBuckets.get(sKey)!.push({
+      draft: d,
+      isStart: true,
+      otherCenter: sOther,
+      shapeId: d.srcBox.primaryShapeId,
+    })
+
+    const eKey = `${d.dstBox.primaryShapeId}:${d.endPort}`
+    const eOther =
+      d.endPort === 'left' || d.endPort === 'right'
+        ? d.srcBox.y + d.srcBox.height / 2
+        : d.srcBox.x + d.srcBox.width / 2
+    if (!sideBuckets.has(eKey)) sideBuckets.set(eKey, [])
+    sideBuckets.get(eKey)!.push({
+      draft: d,
+      isStart: false,
+      otherCenter: eOther,
+      shapeId: d.dstBox.primaryShapeId,
+    })
+  }
+
+  for (const entries of sideBuckets.values()) {
+    const count = entries.length
+    if (count <= 1) continue
+
+    // 相手図形が上（または左）にあるものから順に並べることで線の交差を防止
+    entries.sort((a, b) => a.otherCenter - b.otherCenter)
+    entries.forEach((item, idx) => {
+      const t = Number(((idx + 1) / (count + 1)).toFixed(4))
+      if (item.isStart) {
+        item.draft.startT = t
+      } else {
+        item.draft.endT = t
+      }
+      nodePortCounts[item.shapeId] = Math.max(nodePortCounts[item.shapeId] ?? 1, count)
+    })
+  }
+
+  // パス3: 分散されたポート座標でルーティングとSVGパス・ラベルを生成
+  for (const d of draftEdges) {
+    const { index: i, edge, srcBox, dstBox, startPort, endPort, startT, endT } = d
+    const sPos = getPortCoords(srcBox, startPort, startT)
+    const ePos = getPortCoords(dstBox, endPort, endT)
 
     const startEp: ConnectorEndpoint = {
       nodeId: srcBox.primaryShapeId,
       port: startPort,
-      t: 0.5,
+      t: startT,
       x: sPos.x,
       y: sPos.y,
     }
     const endEp: ConnectorEndpoint = {
       nodeId: dstBox.primaryShapeId,
       port: endPort,
-      t: 0.5,
+      t: endT,
       x: ePos.x,
       y: ePos.y,
     }
@@ -6411,7 +6514,6 @@ export function convertD2ToEditorData(
       )
     }
 
-
     connectors[connId] = {
       id: connId,
       style,
@@ -6421,17 +6523,18 @@ export function convertD2ToEditorData(
       endArrow,
       ...(labelId ? { labelId } : {}),
     }
-  })
+  }
 
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
+    `<svg xmlns="http://w3.org" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
     ...containerFragments,
     ...nodeFragments,
     ...edgeFragments,
     `</svg>`,
   ].join('\n')
 
-  return { svg, connectors }
+  return { svg, connectors, nodePortCounts }
+
 }
 
 ```
@@ -12239,16 +12342,20 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       }
 
       let svgSource = rawText
+
       if (isD2) {
         const d2Converted = convertD2ToEditorData(rawText, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+        restoredPortCounts = d2Converted.nodePortCounts
 	setD2Code(rawText)
       } else if (!isProject) {
         svgSource = inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
       }
+
+
 
       const candidate = isProject
         ? await validateEditorDocument(parsedJson, conversionOptions())
@@ -12267,7 +12374,9 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       // コネクター接続情報・接続ポイント数・飛び越し設定を復元
       const hasConnectors = isProject || isD2
       setConnectors(hasConnectors ? restoredConnectors : {})
-      setNodePortCounts(isProject ? restoredPortCounts : {})
+      //setNodePortCounts(isProject ? restoredPortCounts : {})
+      setNodePortCounts(hasConnectors ? restoredPortCounts : {})
+
       if (isProject && restoredLineJump !== undefined) {
         setLineJump(restoredLineJump)
       }
@@ -12290,10 +12399,11 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       }
 
       try {
-        localStorage.setItem(
-          PORT_COUNTS_STORAGE_KEY,
-          JSON.stringify(isProject ? restoredPortCounts : {}),
-        )
+localStorage.setItem(
+  PORT_COUNTS_STORAGE_KEY,
+  JSON.stringify(hasConnectors ? restoredPortCounts : {}),
+)
+
       } catch {
         // ignore
       }
@@ -12314,7 +12424,6 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       setBusy(false)
     }
   }
-
   // examples/ 内のサンプル（.svg / .d2）をID指定で読み込む
   const loadExample = async (exampleId: string) => {
     if (!exampleId || busy()) return
@@ -12326,6 +12435,7 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       const isD2 = /\.d2$/i.test(item.id)
       let svgSource = item.source
       let restoredConnectors: Record<string, ConnectorRecord> = {}
+      let restoredPortCounts: Record<string, number> = {}
 
       if (isD2) {
         const d2Converted = convertD2ToEditorData(item.source, (txt, ff, w) =>
@@ -12333,7 +12443,8 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
-	setD2Code(item.source)
+        restoredPortCounts = d2Converted.nodePortCounts
+        setD2Code(item.source)
       } else {
         svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
@@ -12352,9 +12463,12 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         : candidate
 
       setConnectors(isD2 ? restoredConnectors : {})
-      setNodePortCounts({})
+      setNodePortCounts(isD2 ? restoredPortCounts : {})
       try {
-        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+        localStorage.setItem(
+          PORT_COUNTS_STORAGE_KEY,
+          JSON.stringify(isD2 ? restoredPortCounts : {}),
+        )
       } catch {
         // ignore
       }
@@ -12389,39 +12503,7 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       setBusy(false)
     }
   }
-/*
-  // examples/ 内のサンプルSVGをID指定で読み込む
-  const loadExample = async (exampleId: string) => {
-    if (!exampleId || busy()) return
-    const item = EXAMPLE_LIST.find(ex => ex.id === exampleId)
-    if (!item) return
 
-    setBusy(true)
-    try {
-      const processedSvg = inlineSvgStyles(item.svg, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
-      const candidate = await createEditorDocument(processedSvg, conversionOptions())
-      const current = doc()
-      const next = current
-        ? await replaceEditorDocument(
-            current,
-            candidate,
-            { baseRevision: current.revision },
-            conversionOptions(),
-          )
-        : candidate
-
-      const fileName = item.id.split('/').pop() || item.id
-      await syncExportAndSave(next, fileName)
-      setActiveExample(item.id)
-
-      notify(`サンプルを読み込みました: ${item.label}`)
-    } catch (e: any) {
-      notify(e.message || 'サンプルの読み込みに失敗しました', true)
-    } finally {
-      setBusy(false)
-    }
-  }
-*/
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return
     const currentId = activeExample()
@@ -12445,66 +12527,70 @@ const renderD2PreviewSvg = (code: string): string => {
   return svg
 }
 
-// D2コードエディタの内容をメインキャンバスへ反映
-const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
-  if (!code.trim() || busy()) return false
-  setBusy(true)
-  try {
-    const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
-      pickCompatibleFont(txt, ff, w),
-    )
-    const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
-    const current = doc()
-    let next = current
-      ? await replaceEditorDocument(
-          current,
-          candidate,
-          { baseRevision: current.revision },
-          conversionOptions(),
-        )
-      : candidate
-
-    setD2Code(code)
-    setConnectors(d2Converted.connectors)
-    setNodePortCounts({})
+  // D2コードエディタの内容をメインキャンバスへ反映
+  const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
+    if (!code.trim() || busy()) return false
+    setBusy(true)
     try {
-      localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
-    } catch {
-      // ignore
-    }
-
-    if (Object.keys(d2Converted.connectors).length > 0) {
-      const { ops, updatedConns } = buildAllConnectorOps(
-        next.scene.nodes,
-        d2Converted.connectors,
+      const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
+        pickCompatibleFont(txt, ff, w),
       )
-      if (ops.length > 0) {
-        next = await applyEditorEdits(
-          next,
-          {
-            baseRevision: next.revision,
-            actor: 'human',
-            operations: ops,
-          },
-          conversionOptions(),
-        )
-      }
-      setConnectors(updatedConns)
-    }
+      const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
+      const current = doc()
+      let next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate
 
-    await syncExportAndSave(next, title)
-    setActiveExample(null)
-    notify(
-      `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
-    )
-    return true
-  } catch (e: any) {
-    notify(e.message || 'D2コードの反映に失敗しました', true)
-    return false
-  } finally {
-    setBusy(false)
+      setD2Code(code)
+      setConnectors(d2Converted.connectors)
+      setNodePortCounts(d2Converted.nodePortCounts)
+      try {
+        localStorage.setItem(
+          PORT_COUNTS_STORAGE_KEY,
+          JSON.stringify(d2Converted.nodePortCounts),
+        )
+      } catch {
+        // ignore
+      }
+
+      if (Object.keys(d2Converted.connectors).length > 0) {
+        const { ops, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          d2Converted.connectors,
+        )
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      }
+
+      await syncExportAndSave(next, title)
+      setActiveExample(null)
+      notify(
+        `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
+      )
+      return true
+    } catch (e: any) {
+      notify(e.message || 'D2コードの反映に失敗しました', true)
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
-}
+
 
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {

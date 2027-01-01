@@ -1388,16 +1388,20 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       }
 
       let svgSource = rawText
+
       if (isD2) {
         const d2Converted = convertD2ToEditorData(rawText, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+        restoredPortCounts = d2Converted.nodePortCounts
 	setD2Code(rawText)
       } else if (!isProject) {
         svgSource = inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
       }
+
+
 
       const candidate = isProject
         ? await validateEditorDocument(parsedJson, conversionOptions())
@@ -1416,7 +1420,9 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       // コネクター接続情報・接続ポイント数・飛び越し設定を復元
       const hasConnectors = isProject || isD2
       setConnectors(hasConnectors ? restoredConnectors : {})
-      setNodePortCounts(isProject ? restoredPortCounts : {})
+      //setNodePortCounts(isProject ? restoredPortCounts : {})
+      setNodePortCounts(hasConnectors ? restoredPortCounts : {})
+
       if (isProject && restoredLineJump !== undefined) {
         setLineJump(restoredLineJump)
       }
@@ -1439,10 +1445,11 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       }
 
       try {
-        localStorage.setItem(
-          PORT_COUNTS_STORAGE_KEY,
-          JSON.stringify(isProject ? restoredPortCounts : {}),
-        )
+localStorage.setItem(
+  PORT_COUNTS_STORAGE_KEY,
+  JSON.stringify(hasConnectors ? restoredPortCounts : {}),
+)
+
       } catch {
         // ignore
       }
@@ -1463,7 +1470,6 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       setBusy(false)
     }
   }
-
   // examples/ 内のサンプル（.svg / .d2）をID指定で読み込む
   const loadExample = async (exampleId: string) => {
     if (!exampleId || busy()) return
@@ -1475,6 +1481,7 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       const isD2 = /\.d2$/i.test(item.id)
       let svgSource = item.source
       let restoredConnectors: Record<string, ConnectorRecord> = {}
+      let restoredPortCounts: Record<string, number> = {}
 
       if (isD2) {
         const d2Converted = convertD2ToEditorData(item.source, (txt, ff, w) =>
@@ -1482,7 +1489,8 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
-	setD2Code(item.source)
+        restoredPortCounts = d2Converted.nodePortCounts
+        setD2Code(item.source)
       } else {
         svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
@@ -1501,9 +1509,12 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         : candidate
 
       setConnectors(isD2 ? restoredConnectors : {})
-      setNodePortCounts({})
+      setNodePortCounts(isD2 ? restoredPortCounts : {})
       try {
-        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+        localStorage.setItem(
+          PORT_COUNTS_STORAGE_KEY,
+          JSON.stringify(isD2 ? restoredPortCounts : {}),
+        )
       } catch {
         // ignore
       }
@@ -1538,39 +1549,7 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
       setBusy(false)
     }
   }
-/*
-  // examples/ 内のサンプルSVGをID指定で読み込む
-  const loadExample = async (exampleId: string) => {
-    if (!exampleId || busy()) return
-    const item = EXAMPLE_LIST.find(ex => ex.id === exampleId)
-    if (!item) return
 
-    setBusy(true)
-    try {
-      const processedSvg = inlineSvgStyles(item.svg, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
-      const candidate = await createEditorDocument(processedSvg, conversionOptions())
-      const current = doc()
-      const next = current
-        ? await replaceEditorDocument(
-            current,
-            candidate,
-            { baseRevision: current.revision },
-            conversionOptions(),
-          )
-        : candidate
-
-      const fileName = item.id.split('/').pop() || item.id
-      await syncExportAndSave(next, fileName)
-      setActiveExample(item.id)
-
-      notify(`サンプルを読み込みました: ${item.label}`)
-    } catch (e: any) {
-      notify(e.message || 'サンプルの読み込みに失敗しました', true)
-    } finally {
-      setBusy(false)
-    }
-  }
-*/
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return
     const currentId = activeExample()
@@ -1594,66 +1573,70 @@ const renderD2PreviewSvg = (code: string): string => {
   return svg
 }
 
-// D2コードエディタの内容をメインキャンバスへ反映
-const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
-  if (!code.trim() || busy()) return false
-  setBusy(true)
-  try {
-    const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
-      pickCompatibleFont(txt, ff, w),
-    )
-    const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
-    const current = doc()
-    let next = current
-      ? await replaceEditorDocument(
-          current,
-          candidate,
-          { baseRevision: current.revision },
-          conversionOptions(),
-        )
-      : candidate
-
-    setD2Code(code)
-    setConnectors(d2Converted.connectors)
-    setNodePortCounts({})
+  // D2コードエディタの内容をメインキャンバスへ反映
+  const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
+    if (!code.trim() || busy()) return false
+    setBusy(true)
     try {
-      localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
-    } catch {
-      // ignore
-    }
-
-    if (Object.keys(d2Converted.connectors).length > 0) {
-      const { ops, updatedConns } = buildAllConnectorOps(
-        next.scene.nodes,
-        d2Converted.connectors,
+      const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
+        pickCompatibleFont(txt, ff, w),
       )
-      if (ops.length > 0) {
-        next = await applyEditorEdits(
-          next,
-          {
-            baseRevision: next.revision,
-            actor: 'human',
-            operations: ops,
-          },
-          conversionOptions(),
-        )
-      }
-      setConnectors(updatedConns)
-    }
+      const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
+      const current = doc()
+      let next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate
 
-    await syncExportAndSave(next, title)
-    setActiveExample(null)
-    notify(
-      `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
-    )
-    return true
-  } catch (e: any) {
-    notify(e.message || 'D2コードの反映に失敗しました', true)
-    return false
-  } finally {
-    setBusy(false)
+      setD2Code(code)
+      setConnectors(d2Converted.connectors)
+      setNodePortCounts(d2Converted.nodePortCounts)
+      try {
+        localStorage.setItem(
+          PORT_COUNTS_STORAGE_KEY,
+          JSON.stringify(d2Converted.nodePortCounts),
+        )
+      } catch {
+        // ignore
+      }
+
+      if (Object.keys(d2Converted.connectors).length > 0) {
+        const { ops, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          d2Converted.connectors,
+        )
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      }
+
+      await syncExportAndSave(next, title)
+      setActiveExample(null)
+      notify(
+        `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
+      )
+      return true
+    } catch (e: any) {
+      notify(e.message || 'D2コードの反映に失敗しました', true)
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
-}
+
 
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {
