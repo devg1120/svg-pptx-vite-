@@ -1888,3 +1888,124 @@ summary.button-outline:hover {
   border: 1px solid var(--accent);
 }
 
+/* D2 コードエディタ 行番号ガター ＆ シンタックスハイライト */
+.d2-code-editor-wrap {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: var(--input-bg);
+  border: 1px solid transparent;
+  transition: border-color 0.16s;
+}
+
+.d2-code-editor-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.d2-line-gutter {
+  width: 40px;
+  padding: 16px 8px 16px 4px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: var(--panel-sub);
+  border-right: 1px solid var(--line);
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.d2-code-layers {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.d2-code-highlight,
+.d2-code-textarea-overlay {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  border: 0 !important;
+  outline: none !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.d2-code-highlight {
+  pointer-events: none;
+  color: var(--text);
+  background: transparent;
+}
+
+.d2-code-textarea-overlay {
+  background: transparent !important;
+  color: transparent !important;
+  caret-color: var(--text);
+  resize: none;
+}
+
+.d2-code-textarea-overlay::selection {
+  background: rgba(231, 111, 81, 0.25);
+}
+
+/* トークンカラー（ライトモード） */
+.d2-tok-comment {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.d2-tok-keyword {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.d2-tok-arrow {
+  color: #e76f51;
+  font-weight: 700;
+}
+
+.d2-tok-string {
+  color: #059669;
+}
+
+.d2-tok-brace {
+  color: #7c3aed;
+  font-weight: 700;
+}
+
+.d2-tok-colon {
+  color: #64748b;
+}
+
+/* トークンカラー（ダークモード） */
+:root[data-theme='dark'] .d2-tok-comment {
+  color: #64748b;
+}
+
+:root[data-theme='dark'] .d2-tok-keyword {
+  color: #60a5fa;
+}
+
+:root[data-theme='dark'] .d2-tok-arrow {
+  color: #ff9b82;
+}
+
+:root[data-theme='dark'] .d2-tok-string {
+  color: #34d399;
+}
+
+:root[data-theme='dark'] .d2-tok-brace {
+  color: #c084fc;
+}
+

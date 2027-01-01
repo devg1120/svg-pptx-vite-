@@ -1,4 +1,4 @@
-import { Show, createSignal, createEffect, onCleanup } from 'solid-js'
+import { Show, For, createSignal, createEffect, createMemo, onCleanup } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
 
 const QUICK_SNIPPETS: { label: string; code: string }[] = [
@@ -16,15 +16,254 @@ const QUICK_SNIPPETS: { label: string; code: string }[] = [
   },
 ]
 
+const D2_TEMPLATES: { id: string; label: string; code: string }[] = [
+  {
+    id: 'aws-vpc',
+    label: 'AWS クラウド構成図（VPC & サブネット）',
+    code: `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`,
+  },
+  {
+    id: 'microservices',
+    label: 'マイクロサービス ＆ イベント駆動基盤',
+    code: `direction: right
+
+mobile: Mobile App {
+  icon: mobile
+}
+
+gw: API Gateway {
+  icon: api-gateway
+}
+
+core: Core Services {
+  order: Order Service {
+    icon: container
+  }
+  cache: Redis Cache {
+    icon: cache
+  }
+  queue: Event Broker {
+    icon: queue
+  }
+  notify: Notification Worker {
+    icon: microservice
+  }
+
+  order <-> cache: Read / Write
+  order -> queue: Publish Event
+  queue -> notify: Subscribe {
+    style.curved: true
+  }
+}
+
+s3: Audit Archive {
+  icon: storage
+}
+
+mobile -> gw: REST API
+gw -> core.order: Route
+core.notify -> s3: Store Log`,
+  },
+  {
+    id: 'approval-flow',
+    label: '業務承認フローチャート（条件分岐）',
+    code: `direction: right
+
+applicant: 申請者 {
+  icon: user
+}
+
+draft: 申請書作成 {
+  shape: round
+}
+
+check: 金額 10万円以上? {
+  shape: diamond
+}
+
+manager: 部門長承認 {
+  shape: round
+  style.fill: "#FEF3C7"
+  style.stroke: "#D97706"
+}
+
+auto: 自動承認 {
+  shape: round
+  style.fill: "#DCFCE7"
+  style.stroke: "#16A34A"
+}
+
+done: 決済完了 {
+  shape: circle
+}
+
+applicant -> draft: 起票
+draft -> check: 提出
+check -> manager: Yes
+check -> auto: No
+manager -> done: 承認済
+auto -> done: 完了`,
+  },
+  {
+    id: 'data-pipeline',
+    label: 'AI / RAG データパイプライン構成',
+    code: `direction: right
+
+docs: 社内ドキュメント {
+  icon: storage
+}
+
+etl: Ingestion Pipeline {
+  style.stroke-dash: 4
+  parser: Document Parser {
+    icon: microservice
+  }
+  embed: Embedding Model {
+    icon: ai-llm
+  }
+  parser -> embed: Chunks
+}
+
+vectordb: Vector Database {
+  icon: database
+}
+
+chat: AI Chat UI {
+  icon: browser
+}
+
+docs -> etl.parser: Batch Load
+etl.embed -> vectordb: Upsert Vectors
+chat <-> vectordb: Similarity Search {
+  style.curved: true
+}`,
+  },
+]
+const escapeHtml = (s: string) =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+// D2ライクコードをHTMLスパンに色分け変換（行単位で安全にトークン化）
+function highlightD2Code(source: string): string {
+  const lines = source.split('\n')
+  return lines
+    .map(rawLine => {
+      // クォート外の # コメントを分離
+      let codePart = rawLine
+      let commentPart = ''
+      let inQuote: string | null = null
+      for (let i = 0; i < rawLine.length; i++) {
+        const ch = rawLine[i]
+        if ((ch === '"' || ch === "'") && rawLine[i - 1] !== '\\') {
+          inQuote = inQuote === ch ? null : ch
+        }
+        if (ch === '#' && !inQuote) {
+          codePart = rawLine.slice(0, i)
+          commentPart = rawLine.slice(i)
+          break
+        }
+      }
+
+      // 文字列リテラル・キーワード・矢印・波括弧・識別子を順番にトークン化
+      const tokenRegex =
+        /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:direction|shape|icon|label|style\.fill|style\.stroke-dash|style\.stroke|style\.curved|style\.straight)\b)|(<->|->|<-|--)|([{}])|(:)/g
+
+      let out = ''
+      let lastIdx = 0
+      let match: RegExpExecArray | null
+
+      while ((match = tokenRegex.exec(codePart)) !== null) {
+        if (match.index > lastIdx) {
+          out += escapeHtml(codePart.slice(lastIdx, match.index))
+        }
+        const [full, strTok, kwTok, arrowTok, braceTok, colonTok] = match
+        if (strTok) {
+          out += `<span class="d2-tok-string">${escapeHtml(strTok)}</span>`
+        } else if (kwTok) {
+          out += `<span class="d2-tok-keyword">${escapeHtml(kwTok)}</span>`
+        } else if (arrowTok) {
+          out += `<span class="d2-tok-arrow">${escapeHtml(arrowTok)}</span>`
+        } else if (braceTok) {
+          out += `<span class="d2-tok-brace">${escapeHtml(braceTok)}</span>`
+        } else if (colonTok) {
+          out += `<span class="d2-tok-colon">:</span>`
+        } else {
+          out += escapeHtml(full)
+        }
+        lastIdx = tokenRegex.lastIndex
+      }
+
+      if (lastIdx < codePart.length) {
+        out += escapeHtml(codePart.slice(lastIdx))
+      }
+      if (commentPart) {
+        out += `<span class="d2-tok-comment">${escapeHtml(commentPart)}</span>`
+      }
+      return out
+    })
+    .join('\n')
+}
 export default function D2EditorModal(props: { store: EditorStore }) {
   let textareaRef!: HTMLTextAreaElement
+  let highlightPreRef!: HTMLPreElement
+  let gutterRef!: HTMLDivElement
   let previewCanvasRef: HTMLDivElement | undefined
 
   const [draftCode, setDraftCode] = createSignal('')
+  const [selectedTemplateId, setSelectedTemplateId] = createSignal('')
   const [previewSvg, setPreviewSvg] = createSignal('')
   const [parseError, setParseError] = createSignal<string | null>(null)
   const [previewZoom, setPreviewZoom] = createSignal<number>(1)
   const [isFullscreen, setIsFullscreen] = createSignal<boolean>(false)
+
+  const highlightedHtml = createMemo(() => {
+    const code = draftCode()
+    // 末尾が改行で終わる場合、preの高さをtextareaと一致させるためスペースを補完
+    const suffix = code.endsWith('\n') ? ' ' : ''
+    return highlightD2Code(code) + suffix
+  })
+
+  const lineCount = createMemo(() => Math.max(1, draftCode().split('\n').length))
 
   // 生成されたSVGの元サイズを取得してズーム倍率を適用
   const applySvgZoom = (zoom: number) => {
@@ -37,37 +276,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     svgEl.style.height = `${Math.round(origH * zoom)}px`
     svgEl.style.maxWidth = 'none'
   }
-
-/*
-  const updatePreview = (code: string) => {
-    try {
-      const svg = props.store.renderD2PreviewSvg(code)
-      setPreviewSvg(svg)
-      setParseError(null)
-      requestAnimationFrame(() => applySvgZoom(previewZoom()))
-    } catch (e: any) {
-      setParseError(e.message || 'D2コードの解析に失敗しました')
-    }
-  }
-
-  // モーダルが開かれたタイミングで初期化（tracking scope内で d2Code と fonts を参照）
-  createEffect(
-    () => ({
-      isOpen: props.store.d2EditorOpen(),
-      initialCode: props.store.d2Code(),
-      fonts: props.store.fonts(),
-    }),
-    ({ isOpen, initialCode }) => {
-      if (isOpen) {
-        setDraftCode(initialCode)
-        setPreviewZoom(1)
-        setIsFullscreen(false)
-        updatePreview(initialCode)
-        setTimeout(() => textareaRef?.focus(), 0)
-      }
-    },
-  )
-*/
 
   const computePreviewResult = (code: string) => {
     try {
@@ -88,7 +296,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       requestAnimationFrame(() => applySvgZoom(previewZoom()))
     }
   }
-
   // モーダルが開かれたタイミングで初期化（tracking scope内でSVG生成まで完了させる）
   createEffect(
     () => {
@@ -101,6 +308,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     data => {
       if (!data) return
       setDraftCode(data.initial)
+      setSelectedTemplateId('')
       setPreviewZoom(1)
       setIsFullscreen(false)
       if (data.preview.error) {
@@ -114,16 +322,43 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     },
   )
 
+  // textarea とシンタックスハイライト層・行番号ガターのスクロール位置を完全同期
+  const syncEditorScroll = () => {
+    if (!textareaRef) return
+    if (highlightPreRef) {
+      highlightPreRef.scrollTop = textareaRef.scrollTop
+      highlightPreRef.scrollLeft = textareaRef.scrollLeft
+    }
+    if (gutterRef) {
+      gutterRef.scrollTop = textareaRef.scrollTop
+    }
+  }
+
   // 入力変更時にデバウンス付きでライブプレビューを更新
   let timer: number | undefined
   onCleanup(() => window.clearTimeout(timer))
 
   const handleInput = (val: string) => {
     setDraftCode(val)
+    syncEditorScroll()
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       updatePreview(val)
     }, 220)
+  }
+
+  // テンプレート切り替え
+  const handleSelectTemplate = (templateId: string) => {
+    const tpl = D2_TEMPLATES.find(t => t.id === templateId)
+    if (!tpl) return
+    setSelectedTemplateId(templateId)
+    setDraftCode(tpl.code)
+    if (textareaRef) {
+      textareaRef.scrollTop = 0
+      textareaRef.scrollLeft = 0
+    }
+    syncEditorScroll()
+    updatePreview(tpl.code)
   }
 
   // マウスホイールによる LIVE PREVIEW の Zoom IN / OUT
@@ -167,6 +402,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       handleInput(next)
       requestAnimationFrame(() => {
         textareaRef.selectionStart = textareaRef.selectionEnd = start + 2
+        syncEditorScroll()
       })
     }
   }
@@ -199,7 +435,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       props.store.setD2EditorOpen(false)
     }
   }
-
   return (
     <Show when={props.store.d2EditorOpen()}>
       <div
@@ -240,6 +475,26 @@ export default function D2EditorModal(props: { store: EditorStore }) {
 
           <div class="d2-modal-toolbar">
             <div class="d2-snippet-group">
+              <select
+                class="header-sample-select"
+                aria-label="D2サンプルテンプレートを選択"
+                style={{ height: '26px', 'line-height': '26px', 'font-size': '10px', 'min-width': '195px' }}
+                value={selectedTemplateId()}
+                onChange={e => {
+                  const id = e.currentTarget.value
+                  if (id) handleSelectTemplate(id)
+                }}
+              >
+                <option value="" disabled>
+                  テンプレート読込 ({D2_TEMPLATES.length}種)…
+                </option>
+                <For each={D2_TEMPLATES}>
+                  {tpl => <option value={tpl.id}>{tpl.label}</option>}
+                </For>
+              </select>
+
+              <span class="toolbar-divider" />
+
               {QUICK_SNIPPETS.map(s => (
                 <button
                   type="button"
@@ -260,20 +515,35 @@ export default function D2EditorModal(props: { store: EditorStore }) {
               .d2 ファイルを保存
             </button>
           </div>
-
           <div class="d2-modal-body">
             <div class="d2-editor-pane">
-              <textarea
-                ref={textareaRef}
-                class="d2-code-textarea"
-                spellcheck={false}
-                placeholder="direction: right&#10;a: Client -> b: Server"
-                value={draftCode()}
-                onInput={e => handleInput(e.currentTarget.value)}
-                onKeyDown={handleKeyDown}
-              />
+              <div class="d2-code-editor-wrap">
+                <div ref={gutterRef} class="d2-line-gutter" aria-hidden="true">
+                  <For each={Array.from({ length: lineCount() }, (_, i) => i + 1)}>
+                    {num => <div>{num}</div>}
+                  </For>
+                </div>
+                <div class="d2-code-layers">
+                  <pre
+                    ref={highlightPreRef}
+                    class="d2-code-highlight"
+                    aria-hidden="true"
+                    innerHTML={highlightedHtml()}
+                  />
+                  <textarea
+                    ref={textareaRef}
+                    class="d2-code-textarea d2-code-textarea-overlay"
+                    spellcheck={false}
+                    wrap="off"
+                    placeholder="direction: right&#10;a: Client -> b: Server"
+                    value={draftCode()}
+                    onInput={e => handleInput(e.currentTarget.value)}
+                    onScroll={syncEditorScroll}
+                    onKeyDown={handleKeyDown}
+                  />
+                </div>
+              </div>
             </div>
-
             <div class="d2-preview-pane" onWheel={handlePreviewWheel}>
               <div class="d2-preview-caption">
                 LIVE PREVIEW（ホイールでズーム：{Math.round(previewZoom() * 100)}%）

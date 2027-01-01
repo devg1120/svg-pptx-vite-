@@ -2163,6 +2163,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     svgEl.style.maxWidth = 'none'
   }
 
+/*
   const updatePreview = (code: string) => {
     try {
       const svg = props.store.renderD2PreviewSvg(code)
@@ -2174,18 +2175,67 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     }
   }
 
-  // モーダルが開かれたタイミングで初期化
+  // モーダルが開かれたタイミングで初期化（tracking scope内で d2Code と fonts を参照）
   createEffect(
-    () => props.store.d2EditorOpen(),
-    isOpen => {
+    () => ({
+      isOpen: props.store.d2EditorOpen(),
+      initialCode: props.store.d2Code(),
+      fonts: props.store.fonts(),
+    }),
+    ({ isOpen, initialCode }) => {
       if (isOpen) {
-        const initial = props.store.d2Code()
-        setDraftCode(initial)
+        setDraftCode(initialCode)
         setPreviewZoom(1)
         setIsFullscreen(false)
-        updatePreview(initial)
+        updatePreview(initialCode)
         setTimeout(() => textareaRef?.focus(), 0)
       }
+    },
+  )
+*/
+
+  const computePreviewResult = (code: string) => {
+    try {
+      const svg = props.store.renderD2PreviewSvg(code)
+      return { svg, error: null as string | null }
+    } catch (e: any) {
+      return { svg: '', error: e.message || 'D2コードの解析に失敗しました' }
+    }
+  }
+
+  const updatePreview = (code: string) => {
+    const res = computePreviewResult(code)
+    if (res.error) {
+      setParseError(res.error)
+    } else {
+      setPreviewSvg(res.svg)
+      setParseError(null)
+      requestAnimationFrame(() => applySvgZoom(previewZoom()))
+    }
+  }
+
+  // モーダルが開かれたタイミングで初期化（tracking scope内でSVG生成まで完了させる）
+  createEffect(
+    () => {
+      const isOpen = props.store.d2EditorOpen()
+      if (!isOpen) return null
+      const initial = props.store.d2Code()
+      const preview = computePreviewResult(initial)
+      return { initial, preview }
+    },
+    data => {
+      if (!data) return
+      setDraftCode(data.initial)
+      setPreviewZoom(1)
+      setIsFullscreen(false)
+      if (data.preview.error) {
+        setParseError(data.preview.error)
+      } else {
+        setPreviewSvg(data.preview.svg)
+        setParseError(null)
+        requestAnimationFrame(() => applySvgZoom(1))
+      }
+      setTimeout(() => textareaRef?.focus(), 0)
     },
   )
 
