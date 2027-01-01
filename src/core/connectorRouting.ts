@@ -436,6 +436,7 @@ export function resolveConnectorRoutePoints(
   rec: ConnectorRecord,
   startBox?: BoxBounds | null,
   endBox?: BoxBounds | null,
+  obstacleBoxes: BoxBounds[] = [],
 ): [number, number][] {
   if (
     rec.style === 'elbow' &&
@@ -474,7 +475,8 @@ export function resolveConnectorRoutePoints(
     return pts
   }
 
-  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
+  //return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
+  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox, obstacleBoxes)
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
@@ -484,6 +486,7 @@ export function computeConnectorPoints(
   style: ConnectorStyle,
   startBox?: BoxBounds | null,
   endBox?: BoxBounds | null,
+  obstacleBoxes: BoxBounds[] = [],
 ): [number, number][] {
   const sx = start.x
   const sy = start.y
@@ -562,12 +565,38 @@ export function computeConnectorPoints(
         }
       : null
 
+
+
+  // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形）
+  const toRect = (b: BoxBounds) => ({
+    left: b.x - pad,
+    right: b.x + b.width + pad,
+    top: b.y - pad,
+    bottom: b.y + b.height + pad,
+  })
+
   const boxes = [sRect, eRect].filter(Boolean) as {
     left: number
     right: number
     top: number
     bottom: number
   }[]
+
+  for (const ob of obstacleBoxes) {
+    if (ob.width <= 0 || ob.height <= 0) continue
+    // すでに sRect / eRect に含まれるものや、始点・終点を内包する親コンテナは除外
+    const isStartOrEnd =
+      (startBox && Math.abs(ob.x - startBox.x) < 1 && Math.abs(ob.y - startBox.y) < 1) ||
+      (endBox && Math.abs(ob.x - endBox.x) < 1 && Math.abs(ob.y - endBox.y) < 1)
+    if (isStartOrEnd) continue
+
+    const containsEndpoint =
+      (sx > ob.x && sx < ob.x + ob.width && sy > ob.y && sy < ob.y + ob.height) ||
+      (ex > ob.x && ex < ob.x + ob.width && ey > ob.y && ey < ob.y + ob.height)
+    if (containsEndpoint) continue
+
+    boxes.push(toRect(ob))
+  }
 
   const hitsRect = (
     ax: number,

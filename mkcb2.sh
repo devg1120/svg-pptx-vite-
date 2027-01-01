@@ -53,6 +53,7 @@ INCLUDE_EXTS=(
   "jsx"
   "json"
   "css"
+  "d2"
 )
 
 # 隠しファイル・隠しディレクトリ（.で始まるもの）を一括除外するか（true / false）

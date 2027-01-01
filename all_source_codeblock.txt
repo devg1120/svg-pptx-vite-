@@ -2123,7 +2123,7 @@ export default function Canvas(props: { store: EditorStore }) {
 
 ```tsx:./src/components/D2EditorModal.tsx
 
-import { Show, createSignal, createEffect, onCleanup } from 'solid-js'
+import { Show, For, createSignal, createEffect, createMemo, onCleanup } from 'solid-js'
 import type { EditorStore } from '../state/editorStore'
 
 const QUICK_SNIPPETS: { label: string; code: string }[] = [
@@ -2141,15 +2141,254 @@ const QUICK_SNIPPETS: { label: string; code: string }[] = [
   },
 ]
 
+const D2_TEMPLATES: { id: string; label: string; code: string }[] = [
+  {
+    id: 'aws-vpc',
+    label: 'AWS クラウド構成図（VPC & サブネット）',
+    code: `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`,
+  },
+  {
+    id: 'microservices',
+    label: 'マイクロサービス ＆ イベント駆動基盤',
+    code: `direction: right
+
+mobile: Mobile App {
+  icon: mobile
+}
+
+gw: API Gateway {
+  icon: api-gateway
+}
+
+core: Core Services {
+  order: Order Service {
+    icon: container
+  }
+  cache: Redis Cache {
+    icon: cache
+  }
+  queue: Event Broker {
+    icon: queue
+  }
+  notify: Notification Worker {
+    icon: microservice
+  }
+
+  order <-> cache: Read / Write
+  order -> queue: Publish Event
+  queue -> notify: Subscribe {
+    style.curved: true
+  }
+}
+
+s3: Audit Archive {
+  icon: storage
+}
+
+mobile -> gw: REST API
+gw -> core.order: Route
+core.notify -> s3: Store Log`,
+  },
+  {
+    id: 'approval-flow',
+    label: '業務承認フローチャート（条件分岐）',
+    code: `direction: right
+
+applicant: 申請者 {
+  icon: user
+}
+
+draft: 申請書作成 {
+  shape: round
+}
+
+check: 金額 10万円以上? {
+  shape: diamond
+}
+
+manager: 部門長承認 {
+  shape: round
+  style.fill: "#FEF3C7"
+  style.stroke: "#D97706"
+}
+
+auto: 自動承認 {
+  shape: round
+  style.fill: "#DCFCE7"
+  style.stroke: "#16A34A"
+}
+
+done: 決済完了 {
+  shape: circle
+}
+
+applicant -> draft: 起票
+draft -> check: 提出
+check -> manager: Yes
+check -> auto: No
+manager -> done: 承認済
+auto -> done: 完了`,
+  },
+  {
+    id: 'data-pipeline',
+    label: 'AI / RAG データパイプライン構成',
+    code: `direction: right
+
+docs: 社内ドキュメント {
+  icon: storage
+}
+
+etl: Ingestion Pipeline {
+  style.stroke-dash: 4
+  parser: Document Parser {
+    icon: microservice
+  }
+  embed: Embedding Model {
+    icon: ai-llm
+  }
+  parser -> embed: Chunks
+}
+
+vectordb: Vector Database {
+  icon: database
+}
+
+chat: AI Chat UI {
+  icon: browser
+}
+
+docs -> etl.parser: Batch Load
+etl.embed -> vectordb: Upsert Vectors
+chat <-> vectordb: Similarity Search {
+  style.curved: true
+}`,
+  },
+]
+const escapeHtml = (s: string) =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+// D2ライクコードをHTMLスパンに色分け変換（行単位で安全にトークン化）
+function highlightD2Code(source: string): string {
+  const lines = source.split('\n')
+  return lines
+    .map(rawLine => {
+      // クォート外の # コメントを分離
+      let codePart = rawLine
+      let commentPart = ''
+      let inQuote: string | null = null
+      for (let i = 0; i < rawLine.length; i++) {
+        const ch = rawLine[i]
+        if ((ch === '"' || ch === "'") && rawLine[i - 1] !== '\\') {
+          inQuote = inQuote === ch ? null : ch
+        }
+        if (ch === '#' && !inQuote) {
+          codePart = rawLine.slice(0, i)
+          commentPart = rawLine.slice(i)
+          break
+        }
+      }
+
+      // 文字列リテラル・キーワード・矢印・波括弧・識別子を順番にトークン化
+      const tokenRegex =
+        /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:direction|shape|icon|label|style\.fill|style\.stroke-dash|style\.stroke|style\.curved|style\.straight)\b)|(<->|->|<-|--)|([{}])|(:)/g
+
+      let out = ''
+      let lastIdx = 0
+      let match: RegExpExecArray | null
+
+      while ((match = tokenRegex.exec(codePart)) !== null) {
+        if (match.index > lastIdx) {
+          out += escapeHtml(codePart.slice(lastIdx, match.index))
+        }
+        const [full, strTok, kwTok, arrowTok, braceTok, colonTok] = match
+        if (strTok) {
+          out += `<span class="d2-tok-string">${escapeHtml(strTok)}</span>`
+        } else if (kwTok) {
+          out += `<span class="d2-tok-keyword">${escapeHtml(kwTok)}</span>`
+        } else if (arrowTok) {
+          out += `<span class="d2-tok-arrow">${escapeHtml(arrowTok)}</span>`
+        } else if (braceTok) {
+          out += `<span class="d2-tok-brace">${escapeHtml(braceTok)}</span>`
+        } else if (colonTok) {
+          out += `<span class="d2-tok-colon">:</span>`
+        } else {
+          out += escapeHtml(full)
+        }
+        lastIdx = tokenRegex.lastIndex
+      }
+
+      if (lastIdx < codePart.length) {
+        out += escapeHtml(codePart.slice(lastIdx))
+      }
+      if (commentPart) {
+        out += `<span class="d2-tok-comment">${escapeHtml(commentPart)}</span>`
+      }
+      return out
+    })
+    .join('\n')
+}
 export default function D2EditorModal(props: { store: EditorStore }) {
   let textareaRef!: HTMLTextAreaElement
+  let highlightPreRef!: HTMLPreElement
+  let gutterRef!: HTMLDivElement
   let previewCanvasRef: HTMLDivElement | undefined
 
   const [draftCode, setDraftCode] = createSignal('')
+  const [selectedTemplateId, setSelectedTemplateId] = createSignal('')
   const [previewSvg, setPreviewSvg] = createSignal('')
   const [parseError, setParseError] = createSignal<string | null>(null)
   const [previewZoom, setPreviewZoom] = createSignal<number>(1)
   const [isFullscreen, setIsFullscreen] = createSignal<boolean>(false)
+
+  const highlightedHtml = createMemo(() => {
+    const code = draftCode()
+    // 末尾が改行で終わる場合、preの高さをtextareaと一致させるためスペースを補完
+    const suffix = code.endsWith('\n') ? ' ' : ''
+    return highlightD2Code(code) + suffix
+  })
+
+  const lineCount = createMemo(() => Math.max(1, draftCode().split('\n').length))
 
   // 生成されたSVGの元サイズを取得してズーム倍率を適用
   const applySvgZoom = (zoom: number) => {
@@ -2162,37 +2401,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     svgEl.style.height = `${Math.round(origH * zoom)}px`
     svgEl.style.maxWidth = 'none'
   }
-
-/*
-  const updatePreview = (code: string) => {
-    try {
-      const svg = props.store.renderD2PreviewSvg(code)
-      setPreviewSvg(svg)
-      setParseError(null)
-      requestAnimationFrame(() => applySvgZoom(previewZoom()))
-    } catch (e: any) {
-      setParseError(e.message || 'D2コードの解析に失敗しました')
-    }
-  }
-
-  // モーダルが開かれたタイミングで初期化（tracking scope内で d2Code と fonts を参照）
-  createEffect(
-    () => ({
-      isOpen: props.store.d2EditorOpen(),
-      initialCode: props.store.d2Code(),
-      fonts: props.store.fonts(),
-    }),
-    ({ isOpen, initialCode }) => {
-      if (isOpen) {
-        setDraftCode(initialCode)
-        setPreviewZoom(1)
-        setIsFullscreen(false)
-        updatePreview(initialCode)
-        setTimeout(() => textareaRef?.focus(), 0)
-      }
-    },
-  )
-*/
 
   const computePreviewResult = (code: string) => {
     try {
@@ -2213,7 +2421,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       requestAnimationFrame(() => applySvgZoom(previewZoom()))
     }
   }
-
   // モーダルが開かれたタイミングで初期化（tracking scope内でSVG生成まで完了させる）
   createEffect(
     () => {
@@ -2226,6 +2433,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     data => {
       if (!data) return
       setDraftCode(data.initial)
+      setSelectedTemplateId('')
       setPreviewZoom(1)
       setIsFullscreen(false)
       if (data.preview.error) {
@@ -2239,16 +2447,43 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     },
   )
 
+  // textarea とシンタックスハイライト層・行番号ガターのスクロール位置を完全同期
+  const syncEditorScroll = () => {
+    if (!textareaRef) return
+    if (highlightPreRef) {
+      highlightPreRef.scrollTop = textareaRef.scrollTop
+      highlightPreRef.scrollLeft = textareaRef.scrollLeft
+    }
+    if (gutterRef) {
+      gutterRef.scrollTop = textareaRef.scrollTop
+    }
+  }
+
   // 入力変更時にデバウンス付きでライブプレビューを更新
   let timer: number | undefined
   onCleanup(() => window.clearTimeout(timer))
 
   const handleInput = (val: string) => {
     setDraftCode(val)
+    syncEditorScroll()
     window.clearTimeout(timer)
     timer = window.setTimeout(() => {
       updatePreview(val)
     }, 220)
+  }
+
+  // テンプレート切り替え
+  const handleSelectTemplate = (templateId: string) => {
+    const tpl = D2_TEMPLATES.find(t => t.id === templateId)
+    if (!tpl) return
+    setSelectedTemplateId(templateId)
+    setDraftCode(tpl.code)
+    if (textareaRef) {
+      textareaRef.scrollTop = 0
+      textareaRef.scrollLeft = 0
+    }
+    syncEditorScroll()
+    updatePreview(tpl.code)
   }
 
   // マウスホイールによる LIVE PREVIEW の Zoom IN / OUT
@@ -2292,6 +2527,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       handleInput(next)
       requestAnimationFrame(() => {
         textareaRef.selectionStart = textareaRef.selectionEnd = start + 2
+        syncEditorScroll()
       })
     }
   }
@@ -2324,7 +2560,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       props.store.setD2EditorOpen(false)
     }
   }
-
   return (
     <Show when={props.store.d2EditorOpen()}>
       <div
@@ -2365,6 +2600,26 @@ export default function D2EditorModal(props: { store: EditorStore }) {
 
           <div class="d2-modal-toolbar">
             <div class="d2-snippet-group">
+              <select
+                class="header-sample-select"
+                aria-label="D2サンプルテンプレートを選択"
+                style={{ height: '26px', 'line-height': '26px', 'font-size': '10px', 'min-width': '195px' }}
+                value={selectedTemplateId()}
+                onChange={e => {
+                  const id = e.currentTarget.value
+                  if (id) handleSelectTemplate(id)
+                }}
+              >
+                <option value="" disabled>
+                  テンプレート読込 ({D2_TEMPLATES.length}種)…
+                </option>
+                <For each={D2_TEMPLATES}>
+                  {tpl => <option value={tpl.id}>{tpl.label}</option>}
+                </For>
+              </select>
+
+              <span class="toolbar-divider" />
+
               {QUICK_SNIPPETS.map(s => (
                 <button
                   type="button"
@@ -2385,20 +2640,35 @@ export default function D2EditorModal(props: { store: EditorStore }) {
               .d2 ファイルを保存
             </button>
           </div>
-
           <div class="d2-modal-body">
             <div class="d2-editor-pane">
-              <textarea
-                ref={textareaRef}
-                class="d2-code-textarea"
-                spellcheck={false}
-                placeholder="direction: right&#10;a: Client -> b: Server"
-                value={draftCode()}
-                onInput={e => handleInput(e.currentTarget.value)}
-                onKeyDown={handleKeyDown}
-              />
+              <div class="d2-code-editor-wrap">
+                <div ref={gutterRef} class="d2-line-gutter" aria-hidden="true">
+                  <For each={Array.from({ length: lineCount() }, (_, i) => i + 1)}>
+                    {num => <div>{num}</div>}
+                  </For>
+                </div>
+                <div class="d2-code-layers">
+                  <pre
+                    ref={highlightPreRef}
+                    class="d2-code-highlight"
+                    aria-hidden="true"
+                    innerHTML={highlightedHtml()}
+                  />
+                  <textarea
+                    ref={textareaRef}
+                    class="d2-code-textarea d2-code-textarea-overlay"
+                    spellcheck={false}
+                    wrap="off"
+                    placeholder="direction: right&#10;a: Client -> b: Server"
+                    value={draftCode()}
+                    onInput={e => handleInput(e.currentTarget.value)}
+                    onScroll={syncEditorScroll}
+                    onKeyDown={handleKeyDown}
+                  />
+                </div>
+              </div>
             </div>
-
             <div class="d2-preview-pane" onWheel={handlePreviewWheel}>
               <div class="d2-preview-caption">
                 LIVE PREVIEW（ホイールでズーム：{Math.round(previewZoom() * 100)}%）
@@ -4683,6 +4953,7 @@ export function resolveConnectorRoutePoints(
   rec: ConnectorRecord,
   startBox?: BoxBounds | null,
   endBox?: BoxBounds | null,
+  obstacleBoxes: BoxBounds[] = [],
 ): [number, number][] {
   if (
     rec.style === 'elbow' &&
@@ -4721,7 +4992,8 @@ export function resolveConnectorRoutePoints(
     return pts
   }
 
-  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
+  //return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox)
+  return computeConnectorPoints(rec.start, rec.end, rec.style, startBox, endBox, obstacleBoxes)
 }
 
 // 直線またはカギ線（直角折れ線）の経由点リストを生成（近接配置・全16パターン完全回避）
@@ -4731,6 +5003,7 @@ export function computeConnectorPoints(
   style: ConnectorStyle,
   startBox?: BoxBounds | null,
   endBox?: BoxBounds | null,
+  obstacleBoxes: BoxBounds[] = [],
 ): [number, number][] {
   const sx = start.x
   const sy = start.y
@@ -4809,12 +5082,38 @@ export function computeConnectorPoints(
         }
       : null
 
+
+
+  // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形）
+  const toRect = (b: BoxBounds) => ({
+    left: b.x - pad,
+    right: b.x + b.width + pad,
+    top: b.y - pad,
+    bottom: b.y + b.height + pad,
+  })
+
   const boxes = [sRect, eRect].filter(Boolean) as {
     left: number
     right: number
     top: number
     bottom: number
   }[]
+
+  for (const ob of obstacleBoxes) {
+    if (ob.width <= 0 || ob.height <= 0) continue
+    // すでに sRect / eRect に含まれるものや、始点・終点を内包する親コンテナは除外
+    const isStartOrEnd =
+      (startBox && Math.abs(ob.x - startBox.x) < 1 && Math.abs(ob.y - startBox.y) < 1) ||
+      (endBox && Math.abs(ob.x - endBox.x) < 1 && Math.abs(ob.y - endBox.y) < 1)
+    if (isStartOrEnd) continue
+
+    const containsEndpoint =
+      (sx > ob.x && sx < ob.x + ob.width && sy > ob.y && sy < ob.y + ob.height) ||
+      (ex > ob.x && ex < ob.x + ob.width && ey > ob.y && ey < ob.y + ob.height)
+    if (containsEndpoint) continue
+
+    boxes.push(toRect(ob))
+  }
 
   const hitsRect = (
     ax: number,
@@ -5453,7 +5752,7 @@ import type {
   ConnectorStyle,
   PortSide,
 } from './connectorRouting'
-import { buildConnectorCommands, computeConnectorPoints } from './connectorRouting'
+import { buildConnectorCommands, computeConnectorPoints, getRouteMidPlacement } from './connectorRouting'
 import { DIAGRAM_ICONS, buildDiagramIconNodeSvg, type DiagramIconKind } from './diagramIcons'
 
 export interface D2NodeAst {
@@ -5732,7 +6031,7 @@ function layoutD2Hierarchy(
     const sub = childLayouts.get(n.fullId)
     if (sub) {
       const padX = 36
-      const headerH = 44
+      const headerH = 52
       const padBottom = 32
       sizes.set(n.fullId, {
         w: Math.max(240, sub.width + padX * 2),
@@ -5849,7 +6148,7 @@ function layoutD2Hierarchy(
     layoutBoxes.set(item.id, item)
     const sub = childLayouts.get(item.id)
     if (sub) {
-      shiftSubtree(sub.items, item.x + 36, item.y + 44)
+      shiftSubtree(sub.items, item.x + 36, item.y + 52)
     }
   }
 
@@ -6027,6 +6326,17 @@ export function convertD2ToEditorData(
     }
   }
 
+  const allNodeBoxes = [...layoutBoxes.values()].flatMap(b => {
+    if (b.node.children.size === 0) {
+      return [{ x: b.x, y: b.y, width: b.width, height: b.height }]
+    }
+    // ヘッダ帯付きコンテナの場合、上部タイトルバー領域（高さ36px）を障害物として登録
+    if (!b.node.strokeDash) {
+      return [{ x: b.x, y: b.y, width: b.width, height: 36 }]
+    }
+    return []
+  })
+
   parsed.edges.forEach((edge, i) => {
     const srcBox = layoutBoxes.get(edge.from)
     const dstBox = layoutBoxes.get(edge.to)
@@ -6074,7 +6384,7 @@ export function convertD2ToEditorData(
     const endArrow: ArrowHeadStyle =
       edge.arrow === '->' || edge.arrow === '<->' ? 'arrow' : 'none'
 
-    const pts = computeConnectorPoints(startEp, endEp, style, srcBox, dstBox)
+    const pts = computeConnectorPoints(startEp, endEp, style, srcBox, dstBox, allNodeBoxes)
     const cmds = buildConnectorCommands(pts, 11, {
       style,
       start: startEp,
@@ -6092,13 +6402,15 @@ export function convertD2ToEditorData(
     let labelId: string | undefined
     if (edge.label) {
       labelId = `conn-label-${stamp}-${i + 1}`
-      const midX = Number(((sPos.x + ePos.x) / 2).toFixed(2))
-      const midY = Number(((sPos.y + ePos.y) / 2 - 8).toFixed(2))
+      const mid = getRouteMidPlacement(pts)
+      const midX = mid.x
+      const midY = Number((mid.y - 8).toFixed(2))
       const font = pickFont(edge.label, 'Noto Sans JP', 700)
       edgeFragments.push(
         `<text id="${labelId}" x="${midX}" y="${midY}" font-family="${font}" font-size="12" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escXml(edge.label)}</text>`,
       )
     }
+
 
     connectors[connId] = {
       id: connId,
@@ -11098,16 +11410,19 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-      /*
-      const pts = computeConnectorPoints(
-        nextStart,
-        nextEnd,
-        rec.style,
-        startBox,
-        endBox,
-      )
-      */
-      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox)
+
+      // シーン内の全図形（コネクターおよび親コンテナ外枠を除く、ただしヘッダ帯は障害物に含める）
+      const connIdSet = new Set<string>(Object.keys(connMap))
+      const allShapeBoxes = sceneNodes
+        .filter(
+          (n: any) =>
+            n.kind === 'path' &&
+            !connIdSet.has(n.id) &&
+            !/--(body|zone|box|badge|bg)$/.test(n.id),
+        )
+        .map((n: any) => computePathBox(n.commands))
+
+      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox, allShapeBoxes)
 
       routedList.push({
         id: rec.id,
@@ -14917,6 +15232,179 @@ summary.button-outline:hover {
   outline: none;
   border: 1px solid var(--accent);
 }
+
+/* D2 コードエディタ 行番号ガター ＆ シンタックスハイライト */
+.d2-code-editor-wrap {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: var(--input-bg);
+  border: 1px solid transparent;
+  transition: border-color 0.16s;
+}
+
+.d2-code-editor-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.d2-line-gutter {
+  width: 40px;
+  padding: 16px 8px 16px 4px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: var(--panel-sub);
+  border-right: 1px solid var(--line);
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.d2-code-layers {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.d2-code-highlight,
+.d2-code-textarea-overlay {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  border: 0 !important;
+  outline: none !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.d2-code-highlight {
+  pointer-events: none;
+  color: var(--text);
+  background: transparent;
+}
+
+.d2-code-textarea-overlay {
+  background: transparent !important;
+  color: transparent !important;
+  caret-color: var(--text);
+  resize: none;
+}
+
+.d2-code-textarea-overlay::selection {
+  background: rgba(231, 111, 81, 0.25);
+}
+
+/* トークンカラー（ライトモード） */
+.d2-tok-comment {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.d2-tok-keyword {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.d2-tok-arrow {
+  color: #e76f51;
+  font-weight: 700;
+}
+
+.d2-tok-string {
+  color: #059669;
+}
+
+.d2-tok-brace {
+  color: #7c3aed;
+  font-weight: 700;
+}
+
+.d2-tok-colon {
+  color: #64748b;
+}
+
+/* トークンカラー（ダークモード） */
+:root[data-theme='dark'] .d2-tok-comment {
+  color: #64748b;
+}
+
+:root[data-theme='dark'] .d2-tok-keyword {
+  color: #60a5fa;
+}
+
+:root[data-theme='dark'] .d2-tok-arrow {
+  color: #ff9b82;
+}
+
+:root[data-theme='dark'] .d2-tok-string {
+  color: #34d399;
+}
+
+:root[data-theme='dark'] .d2-tok-brace {
+  color: #c084fc;
+}
+
+
+```
+
+
+##############################################
+### ./test.d2 
+##############################################
+
+```d2:./test.d2
+
+# システム構成図サンプル (D2ライク記法)
+direction: right
+
+user: End User {
+  icon: user
+}
+
+cdn: Edge / WAF {
+  icon: firewall
+}
+
+vpc: Production VPC {
+  api: API Gateway {
+    icon: api-gateway
+  }
+
+  app: App Service {
+    icon: microservice
+  }
+
+  cache: Redis Cache {
+    icon: cache
+  }
+
+  db: Primary DB {
+    icon: database
+  }
+
+  api -> app: REST / JSON
+  app <-> cache: Session
+  app -> db: SQL Query
+}
+
+storage: Object Storage {
+  icon: storage
+}
+
+user -> cdn: HTTPS
+cdn -> vpc.api: Forward
+vpc.app -> storage: Upload
+
 
 
 ```

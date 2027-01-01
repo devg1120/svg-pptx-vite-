@@ -5,7 +5,7 @@ import type {
   ConnectorStyle,
   PortSide,
 } from './connectorRouting'
-import { buildConnectorCommands, computeConnectorPoints } from './connectorRouting'
+import { buildConnectorCommands, computeConnectorPoints, getRouteMidPlacement } from './connectorRouting'
 import { DIAGRAM_ICONS, buildDiagramIconNodeSvg, type DiagramIconKind } from './diagramIcons'
 
 export interface D2NodeAst {
@@ -284,7 +284,7 @@ function layoutD2Hierarchy(
     const sub = childLayouts.get(n.fullId)
     if (sub) {
       const padX = 36
-      const headerH = 44
+      const headerH = 52
       const padBottom = 32
       sizes.set(n.fullId, {
         w: Math.max(240, sub.width + padX * 2),
@@ -339,9 +339,16 @@ function layoutD2Hierarchy(
     layers.get(r)!.push(n)
   }
 
+
   const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
   const gapMain = 84
   const gapCross = 38
+
+  // 横方向レイアウト時、同階層にヘッダ付きコンテナが存在する場合は
+  // コンテナ外の通常ノードもヘッダ高さ(52px)分だけ下げて1行目の高さを揃える
+  const hasHeaderContainerInScope =
+    direction === 'right' && nodes.some(n => n.children.size > 0 && !n.strokeDash)
+  const headerOffsetCross = hasHeaderContainerInScope ? 52 : 0
 
   const placedItems: LayoutBox[] = []
   let cursorMain = 0
@@ -350,12 +357,15 @@ function layoutD2Hierarchy(
   for (const r of sortedRanks) {
     const group = layers.get(r)!
     let layerMaxMain = 0
-    let cursorCross = 0
+    // コンテナ自身は y=0 から配置し、コンテナ外の通常ノードはヘッダ高さ分オフセットして開始
+    const isContainerRank = group.some(n => n.children.size > 0)
+    let cursorCross = isContainerRank ? 0 : headerOffsetCross
 
     for (const n of group) {
       const sz = sizes.get(n.fullId)!
       const x = direction === 'right' ? cursorMain : cursorCross
       const y = direction === 'right' ? cursorCross : cursorMain
+
 
       const safeKey = n.fullId.replace(/[^a-zA-Z0-9_-]/g, '_')
       const groupPrefix = `grp-${stamp}-${idxCounter.val++}--`
@@ -401,7 +411,7 @@ function layoutD2Hierarchy(
     layoutBoxes.set(item.id, item)
     const sub = childLayouts.get(item.id)
     if (sub) {
-      shiftSubtree(sub.items, item.x + 36, item.y + 44)
+      shiftSubtree(sub.items, item.x + 36, item.y + 52)
     }
   }
 
@@ -579,6 +589,17 @@ export function convertD2ToEditorData(
     }
   }
 
+  const allNodeBoxes = [...layoutBoxes.values()].flatMap(b => {
+    if (b.node.children.size === 0) {
+      return [{ x: b.x, y: b.y, width: b.width, height: b.height }]
+    }
+    // ヘッダ帯付きコンテナの場合、上部タイトルバー領域（高さ36px）を障害物として登録
+    if (!b.node.strokeDash) {
+      return [{ x: b.x, y: b.y, width: b.width, height: 36 }]
+    }
+    return []
+  })
+
   parsed.edges.forEach((edge, i) => {
     const srcBox = layoutBoxes.get(edge.from)
     const dstBox = layoutBoxes.get(edge.to)
@@ -626,7 +647,7 @@ export function convertD2ToEditorData(
     const endArrow: ArrowHeadStyle =
       edge.arrow === '->' || edge.arrow === '<->' ? 'arrow' : 'none'
 
-    const pts = computeConnectorPoints(startEp, endEp, style, srcBox, dstBox)
+    const pts = computeConnectorPoints(startEp, endEp, style, srcBox, dstBox, allNodeBoxes)
     const cmds = buildConnectorCommands(pts, 11, {
       style,
       start: startEp,
@@ -644,13 +665,15 @@ export function convertD2ToEditorData(
     let labelId: string | undefined
     if (edge.label) {
       labelId = `conn-label-${stamp}-${i + 1}`
-      const midX = Number(((sPos.x + ePos.x) / 2).toFixed(2))
-      const midY = Number(((sPos.y + ePos.y) / 2 - 8).toFixed(2))
+      const mid = getRouteMidPlacement(pts)
+      const midX = mid.x
+      const midY = Number((mid.y - 8).toFixed(2))
       const font = pickFont(edge.label, 'Noto Sans JP', 700)
       edgeFragments.push(
         `<text id="${labelId}" x="${midX}" y="${midY}" font-family="${font}" font-size="12" font-weight="700" font-style="normal" text-anchor="middle" xml:space="preserve" fill="#1E293B" fill-opacity="1">${escXml(edge.label)}</text>`,
       )
     }
+
 
     connectors[connId] = {
       id: connId,

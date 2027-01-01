@@ -559,16 +559,19 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-      /*
-      const pts = computeConnectorPoints(
-        nextStart,
-        nextEnd,
-        rec.style,
-        startBox,
-        endBox,
-      )
-      */
-      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox)
+
+      // シーン内の全図形（コネクターおよび親コンテナ外枠を除く、ただしヘッダ帯は障害物に含める）
+      const connIdSet = new Set<string>(Object.keys(connMap))
+      const allShapeBoxes = sceneNodes
+        .filter(
+          (n: any) =>
+            n.kind === 'path' &&
+            !connIdSet.has(n.id) &&
+            !/--(body|zone|box|badge|bg)$/.test(n.id),
+        )
+        .map((n: any) => computePathBox(n.commands))
+
+      const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox, allShapeBoxes)
 
       routedList.push({
         id: rec.id,
