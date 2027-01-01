@@ -1,0 +1,62 @@
+import { For, Show, createMemo, createEffect } from "solid-js";
+import type { EditorStore } from "../state/editorStore";
+
+export default function LayerPanel(props: { store: EditorStore }) {
+  let layerListRef!: HTMLDivElement;
+  const reversedNodes = createMemo(() => [...props.store.nodes()].reverse());
+
+  // キャンバス等で選択状態が変わったら、該当レイヤー行を自動で表示範囲内にスクロール
+  createEffect(
+    () => props.store.selectedIds(),
+    (ids) => {
+      if (!ids.size || !layerListRef) return;
+      requestAnimationFrame(() => {
+        const activeRow = layerListRef.querySelector<HTMLElement>(
+          '.layer-row[aria-pressed="true"]',
+        );
+        if (activeRow) {
+          activeRow.scrollIntoView({
+            block: "nearest",
+            behavior: "smooth",
+          });
+        }
+      });
+    },
+  );
+
+  return (
+    <aside class="panel layers-panel">
+      <div class="panel-heading">
+        <h2>レイヤー ({props.store.nodes().length})</h2>
+      </div>
+      <div ref={layerListRef} class="layer-list">
+        <Show
+          when={reversedNodes().length}
+          fallback={<p class="empty-layer-message">オブジェクトがありません</p>}
+        >
+          <For each={reversedNodes()}>
+            {(node) => (
+              <button
+                type="button"
+                class="layer-row"
+                data-layer-id={node.id}
+                aria-pressed={props.store.selectedIds().has(node.id)}
+                onClick={(e) => props.store.selectObject(node.id, e.shiftKey)}
+              >
+                <span class="layer-icon">
+                  {node.kind === "text" ? "T" : "◇"}
+                </span>
+                <span class="layer-name">
+                  {props.store.getGroupPrefix(node.id) ? "📦 " : ""}
+                  {node.kind === "text"
+                    ? node.text
+                    : node.id.replace(/^(grp-[a-z0-9]+--)+/, "")}
+                </span>
+              </button>
+            )}
+          </For>
+        </Show>
+      </div>
+    </aside>
+  );
+}

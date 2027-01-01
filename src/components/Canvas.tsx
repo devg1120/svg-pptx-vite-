@@ -1543,7 +1543,8 @@ export default function Canvas(props: { store: EditorStore }) {
       const frameId = isSingleGroup
         ? gesture.ids.find(id =>
             ['body', 'zone', 'box', 'bg'].includes(
-              id.replace(/^(grp-[a-z0-9]+--)+/, ''),
+              id.replace(/^(grp-[a-z0-9-]+--)+/, ''),
+
             ),
           )
         : undefined
@@ -1557,7 +1558,7 @@ export default function Canvas(props: { store: EditorStore }) {
         const dy = newY - frameBox.y
 
         for (const id of gesture.ids) {
-          const suffix = id.replace(/^(grp-[a-z0-9]+--)+/, '')
+          const suffix = id.replace(/^(grp-[a-z0-9-]+--)+/, '')
           const node = latestState.scene?.nodes?.find((n: any) => n.id === id)
 
           if (['body', 'zone', 'box', 'bg'].includes(suffix)) {

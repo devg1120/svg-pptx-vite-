@@ -1996,9 +1996,10 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
   }
   // IDからグループプレフィックス（grp-xxxx--）を取得
   const getGroupPrefix = (id: string): string | null => {
-    const match = id.match(/^(grp-[a-z0-9]+--)/)
+    const match = id.match(/^(grp-[a-z0-9-]+--)/)
     return match ? match[1] : null
   }
+
 
   // 選択中オブジェクトをグループ化（Ctrl+G）
   const groupSelected = async () => {
@@ -2014,7 +2015,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 
       const nextNodes = current.scene.nodes.map((node: any) => {
         if (!targetIdSet.has(node.id)) return node
-        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        //const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        const baseId = node.id.replace(/^(grp-[a-z0-9-]+--)+/, '')
+
         const nextId = `${groupPrefix}${baseId}`
         newSelectedIds.add(nextId)
         return { ...node, id: nextId }
@@ -2081,7 +2084,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
       const shadowOps: any[] = []
 
       for (const node of groupedTargets) {
-        const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, '')
+        //const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, '')
+        const ungroupedId = node.id.replace(/^grp-[a-z0-9-]+--/, '')
+
         nextSelectedIds.add(ungroupedId)
         updatedSvg = updatedSvg.replace(`id="${node.id}"`, `id="${ungroupedId}"`)
         if (node.shadow) {

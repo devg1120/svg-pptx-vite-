@@ -26,7 +26,7 @@ export function buildContainerResizeOps(params: {
   if (groupNodes.length < 2) return null
 
   const suffixes = groupNodes.map(n =>
-    String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+    String(n.id).replace(/^(grp-[a-z0-9-]+--)+/, ''),
   )
   const isContainer =
     suffixes.includes('body') ||
@@ -38,7 +38,7 @@ export function buildContainerResizeOps(params: {
   // 外枠ノード（body / zone / box / bg）を特定
   const frameNode = groupNodes.find(n =>
     ['body', 'zone', 'box', 'bg'].includes(
-      String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+      String(n.id).replace(/^(grp-[a-z0-9-]+--)+/, ''),
     ),
   )
   if (!frameNode) return null
@@ -55,7 +55,7 @@ export function buildContainerResizeOps(params: {
   const ops: any[] = []
 
   for (const node of groupNodes) {
-    const suffix = String(node.id).replace(/^(grp-[a-z0-9]+--)+/, '')
+    const suffix = String(node.id).replace(/^(grp-[a-z0-9-]+--)+/, '')
 
     // 1. 外枠：全体比率で伸縮
     if (['body', 'zone', 'box', 'bg'].includes(suffix)) {

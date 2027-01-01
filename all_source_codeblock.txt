@@ -1820,7 +1820,8 @@ export default function Canvas(props: { store: EditorStore }) {
       const frameId = isSingleGroup
         ? gesture.ids.find(id =>
             ['body', 'zone', 'box', 'bg'].includes(
-              id.replace(/^(grp-[a-z0-9]+--)+/, ''),
+              id.replace(/^(grp-[a-z0-9-]+--)+/, ''),
+
             ),
           )
         : undefined
@@ -1834,7 +1835,7 @@ export default function Canvas(props: { store: EditorStore }) {
         const dy = newY - frameBox.y
 
         for (const id of gesture.ids) {
-          const suffix = id.replace(/^(grp-[a-z0-9]+--)+/, '')
+          const suffix = id.replace(/^(grp-[a-z0-9-]+--)+/, '')
           const node = latestState.scene?.nodes?.find((n: any) => n.id === id)
 
           if (['body', 'zone', 'box', 'bg'].includes(suffix)) {
@@ -2333,7 +2334,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
                       {props.store.getGroupPrefix(node().id) ? '📦 ' : ''}
                       {node().kind === 'text'
                         ? node().text
-                        : node().id.replace(/^(grp-[a-z0-9]+--)+/, '')}
+                        : node().id.replace(/^(grp-[a-z0-9-]+--)+/, '')}
                     </span>
                   </button>
                   <div class="layer-order-actions">
@@ -4820,7 +4821,7 @@ export function buildContainerResizeOps(params: {
   if (groupNodes.length < 2) return null
 
   const suffixes = groupNodes.map(n =>
-    String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+    String(n.id).replace(/^(grp-[a-z0-9-]+--)+/, ''),
   )
   const isContainer =
     suffixes.includes('body') ||
@@ -4832,7 +4833,7 @@ export function buildContainerResizeOps(params: {
   // 外枠ノード（body / zone / box / bg）を特定
   const frameNode = groupNodes.find(n =>
     ['body', 'zone', 'box', 'bg'].includes(
-      String(n.id).replace(/^(grp-[a-z0-9]+--)+/, ''),
+      String(n.id).replace(/^(grp-[a-z0-9-]+--)+/, ''),
     ),
   )
   if (!frameNode) return null
@@ -4849,7 +4850,7 @@ export function buildContainerResizeOps(params: {
   const ops: any[] = []
 
   for (const node of groupNodes) {
-    const suffix = String(node.id).replace(/^(grp-[a-z0-9]+--)+/, '')
+    const suffix = String(node.id).replace(/^(grp-[a-z0-9-]+--)+/, '')
 
     // 1. 外枠：全体比率で伸縮
     if (['body', 'zone', 'box', 'bg'].includes(suffix)) {
@@ -7681,12 +7682,47 @@ const PRESENTATION_PROPS = [
   'font-style',
   'text-anchor',
 ]
-
+/*
 // コアエンジンが各要素で許可する属性のホワイトリスト
 const ALLOWED_ATTRS = new Set([
   'id',
   'xmlns',
   'viewBox',
+  'width',
+  'height',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'd',
+  'points',
+  'transform',
+  'marker-start',
+  'marker-end',
+  'markerWidth',
+  'markerHeight',
+  'refX',
+  'refY',
+  'orient',
+  'markerUnits',
+  'xml:space',
+  ...PRESENTATION_PROPS,
+])
+*/
+// コアエンジンが各要素で許可する属性のホワイトリスト
+const ALLOWED_ATTRS = new Set([
+  'id',
+  'xmlns',
+  'viewBox',
+  'preserveAspectRatio',
+  'overflow',
   'width',
   'height',
   'x',
@@ -11611,7 +11647,80 @@ export function createEditorStore() {
     }
   }
 
+  // examples/ 内のサンプル（.svg / .d2）をID指定で読み込む
+  const loadExample = async (exampleId: string) => {
+    if (!exampleId || busy()) return
+    const item = EXAMPLE_LIST.find(ex => ex.id === exampleId)
+    if (!item) return
 
+    setBusy(true)
+    try {
+      const isD2 = /\.d2$/i.test(item.id)
+      let svgSource = item.source
+      let restoredConnectors: Record<string, ConnectorRecord> = {}
+
+      if (isD2) {
+        const d2Converted = convertD2ToEditorData(item.source, (txt, ff, w) =>
+          pickCompatibleFont(txt, ff, w),
+        )
+        svgSource = d2Converted.svg
+        restoredConnectors = d2Converted.connectors
+      } else {
+        svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
+          pickCompatibleFont(txt, ff, w),
+        )
+      }
+
+      const candidate = await createEditorDocument(svgSource, conversionOptions())
+      const current = doc()
+      let next = current
+        ? await replaceEditorDocument(
+            current,
+            candidate,
+            { baseRevision: current.revision },
+            conversionOptions(),
+          )
+        : candidate
+
+      setConnectors(isD2 ? restoredConnectors : {})
+      setNodePortCounts({})
+      try {
+        localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+      } catch {
+        // ignore
+      }
+
+      if (isD2 && Object.keys(restoredConnectors).length > 0) {
+        const { ops, updatedConns } = buildAllConnectorOps(
+          next.scene.nodes,
+          restoredConnectors,
+        )
+        if (ops.length > 0) {
+          next = await applyEditorEdits(
+            next,
+            {
+              baseRevision: next.revision,
+              actor: 'human',
+              operations: ops,
+            },
+            conversionOptions(),
+          )
+        }
+        setConnectors(updatedConns)
+      }
+
+      const fileName = item.id.split('/').pop() || item.id
+      await syncExportAndSave(next, fileName)
+      setActiveExample(item.id)
+
+      notify(`サンプルを読み込みました: ${item.label}`)
+    } catch (e: any) {
+      notify(e.message || 'サンプルの読み込みに失敗しました', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+/*
   // examples/ 内のサンプルSVGをID指定で読み込む
   const loadExample = async (exampleId: string) => {
     if (!exampleId || busy()) return
@@ -11643,7 +11752,7 @@ export function createEditorStore() {
       setBusy(false)
     }
   }
-
+*/
   const stepExample = async (delta: -1 | 1) => {
     if (!EXAMPLE_LIST.length || busy()) return
     const currentId = activeExample()
@@ -12078,9 +12187,10 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
   }
   // IDからグループプレフィックス（grp-xxxx--）を取得
   const getGroupPrefix = (id: string): string | null => {
-    const match = id.match(/^(grp-[a-z0-9]+--)/)
+    const match = id.match(/^(grp-[a-z0-9-]+--)/)
     return match ? match[1] : null
   }
+
 
   // 選択中オブジェクトをグループ化（Ctrl+G）
   const groupSelected = async () => {
@@ -12096,7 +12206,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 
       const nextNodes = current.scene.nodes.map((node: any) => {
         if (!targetIdSet.has(node.id)) return node
-        const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        //const baseId = node.id.replace(/^(grp-[a-z0-9]+--)+/, '')
+        const baseId = node.id.replace(/^(grp-[a-z0-9-]+--)+/, '')
+
         const nextId = `${groupPrefix}${baseId}`
         newSelectedIds.add(nextId)
         return { ...node, id: nextId }
@@ -12163,7 +12275,9 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
       const shadowOps: any[] = []
 
       for (const node of groupedTargets) {
-        const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, '')
+        //const ungroupedId = node.id.replace(/^grp-[a-z0-9]+--/, '')
+        const ungroupedId = node.id.replace(/^grp-[a-z0-9-]+--/, '')
+
         nextSelectedIds.add(ungroupedId)
         updatedSvg = updatedSvg.replace(`id="${node.id}"`, `id="${ungroupedId}"`)
         if (node.shadow) {
@@ -12372,28 +12486,114 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
 
 export type EditorStore = ReturnType<typeof createEditorStore>
 
-const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+
+const rawExampleModules = import.meta.glob(
+  ['../../examples/**/*.svg', '../../examples/**/*.d2', '../../test.d2'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>
 
 export interface ExampleItem {
   id: string
   label: string
-  svg: string
+  source: string
 }
 
-export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
-  .map(([path, svg]) => {
-    const shortPath = path.replace(/^.*\/examples\//, '')
+const BUILTIN_D2_SAMPLE = `direction: right
+
+client: Web Browser {
+  icon: browser
+}
+
+waf: Edge Security {
+  icon: firewall
+}
+
+aws: AWS Production VPC {
+  alb: Load Balancer {
+    icon: load-balancer
+  }
+
+  subnet: Application Subnet {
+    style.stroke-dash: 4
+    api: API Gateway {
+      icon: api-gateway
+    }
+    worker: Auth Service {
+      icon: microservice
+    }
+    ai: LLM Engine {
+      icon: ai-llm
+    }
+  }
+
+  db: User DB {
+    shape: cylinder
+  }
+
+  alb -> subnet.api: HTTPS
+  subnet.api -> subnet.worker: gRPC
+  subnet.api -> subnet.ai: Prompt {
+    style.curved: true
+  }
+  subnet.worker -> db: SQL Query
+}
+
+client -> waf: Request
+waf -> aws.alb: Filtered`
+
+const loadedExamples: ExampleItem[] = Object.entries(rawExampleModules).map(
+  ([path, source]) => {
+    const shortPath = path.replace(/^.*\/examples\//, '').replace(/^\.\.\/\.\.\//, '')
+    const isD2 = /\.d2$/i.test(shortPath)
+    const label = isD2
+      ? `${shortPath.replace('/', ' / ')}`
+      : shortPath.replace('/', ' / ')
     return {
       id: shortPath,
-      label: shortPath.replace('/', ' / '),
-      svg,
+      label,
+      source,
     }
-  })
-  .sort((a, b) => a.id.localeCompare(b.id))
+  },
+)
+
+export const EXAMPLE_LIST: ExampleItem[] = [
+  ...loadedExamples,
+  {
+    id: 'd2/aws-architecture.d2',
+    label: 'd2 / aws-architecture.d2',
+    source: BUILTIN_D2_SAMPLE,
+  },
+].sort((a, b) => a.id.localeCompare(b.id))
+
+
+
+//const rawExampleModules = import.meta.glob('../../examples/**/*.svg', {
+//  query: '?raw',
+//  import: 'default',
+//  eager: true,
+//}) as Record<string, string>
+//
+//export interface ExampleItem {
+//  id: string
+//  label: string
+//  svg: string
+//}
+//
+//export const EXAMPLE_LIST: ExampleItem[] = Object.entries(rawExampleModules)
+//  .map(([path, svg]) => {
+//    const shortPath = path.replace(/^.*\/examples\//, '')
+//    return {
+//      id: shortPath,
+//      label: shortPath.replace('/', ' / '),
+//      svg,
+//    }
+//  })
+//  .sort((a, b) => a.id.localeCompare(b.id))
+//
 
 ```
 

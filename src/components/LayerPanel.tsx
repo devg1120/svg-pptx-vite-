@@ -212,7 +212,7 @@ export default function LayerPanel(props: { store: EditorStore }) {
                       {props.store.getGroupPrefix(node().id) ? '📦 ' : ''}
                       {node().kind === 'text'
                         ? node().text
-                        : node().id.replace(/^(grp-[a-z0-9]+--)+/, '')}
+                        : node().id.replace(/^(grp-[a-z0-9-]+--)+/, '')}
                     </span>
                   </button>
                   <div class="layer-order-actions">
