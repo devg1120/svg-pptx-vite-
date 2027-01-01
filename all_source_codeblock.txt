@@ -9,6 +9,7 @@
 |  |--- App.tsx
 |  |--- components
 |  |  |--- Canvas.tsx
+|  |  |--- D2EditorModal.tsx
 |  |  |--- LayerPanel.tsx
 |  |  |--- PropertyPanel.tsx
 |  |  |--- Toolbar.tsx
@@ -92,6 +93,7 @@ import Toolbar from './components/Toolbar'
 import LayerPanel from './components/LayerPanel'
 import Canvas from './components/Canvas'
 import PropertyPanel from './components/PropertyPanel'
+import D2EditorModal  from './components/D2EditorModal'
 
 export default function App() {
   const store = createEditorStore()
@@ -262,6 +264,7 @@ export default function App() {
 
         <PropertyPanel store={store} />
       </main>
+      <D2EditorModal store={store} />
     </div>
   )
 }
@@ -2115,6 +2118,226 @@ export default function Canvas(props: { store: EditorStore }) {
 
 
 ##############################################
+### ./src/components/D2EditorModal.tsx 
+##############################################
+
+```tsx:./src/components/D2EditorModal.tsx
+
+import { Show, createSignal, createEffect, onCleanup } from 'solid-js'
+import type { EditorStore } from '../state/editorStore'
+
+const QUICK_SNIPPETS: { label: string; code: string }[] = [
+  {
+    label: '+ コンテナ',
+    code: `\nvpc: New Container {\n  a: Service A {\n    icon: server\n  }\n  b: Database {\n    shape: cylinder\n  }\n  a -> b: Query\n}\n`,
+  },
+  {
+    label: '+ 構成図アイコン',
+    code: `\nworker: Worker {\n  icon: microservice\n}\n`,
+  },
+  {
+    label: '+ 曲線コネクタ',
+    code: `\na -> b: Async {\n  style.curved: true\n}\n`,
+  },
+]
+
+export default function D2EditorModal(props: { store: EditorStore }) {
+  let textareaRef!: HTMLTextAreaElement
+  const [draftCode, setDraftCode] = createSignal('')
+  const [previewSvg, setPreviewSvg] = createSignal('')
+  const [parseError, setParseError] = createSignal<string | null>(null)
+
+  const updatePreview = (code: string) => {
+    try {
+      const svg = props.store.renderD2PreviewSvg(code)
+      setPreviewSvg(svg)
+      setParseError(null)
+    } catch (e: any) {
+      setParseError(e.message || 'D2コードの解析に失敗しました')
+    }
+  }
+
+  // モーダルが開かれたタイミングで現在の D2 コードをロードしてプレビュー生成
+  createEffect(
+    () => props.store.d2EditorOpen(),
+    isOpen => {
+      if (isOpen) {
+        const initial = props.store.d2Code()
+        setDraftCode(initial)
+        updatePreview(initial)
+        setTimeout(() => textareaRef?.focus(), 0)
+      }
+    },
+  )
+
+  // 入力変更時にデバウンス付きでライブプレビューを更新
+  let timer: number | undefined
+  onCleanup(() => window.clearTimeout(timer))
+
+  const handleInput = (val: string) => {
+    setDraftCode(val)
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      updatePreview(val)
+    }, 220)
+  }
+
+  // Tab キーで2スペースインデント挿入
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      props.store.setD2EditorOpen(false)
+      return
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      handleApply()
+      return
+    }
+    if (e.key === 'Tab' && textareaRef) {
+      e.preventDefault()
+      const start = textareaRef.selectionStart
+      const end = textareaRef.selectionEnd
+      const cur = draftCode()
+      const next = cur.slice(0, start) + '  ' + cur.slice(end)
+      setDraftCode(next)
+      handleInput(next)
+      requestAnimationFrame(() => {
+        textareaRef.selectionStart = textareaRef.selectionEnd = start + 2
+      })
+    }
+  }
+
+  const insertSnippet = (snippet: string) => {
+    if (!textareaRef) return
+    const pos = textareaRef.selectionStart ?? draftCode().length
+    const cur = draftCode()
+    const next = cur.slice(0, pos) + snippet + cur.slice(pos)
+    setDraftCode(next)
+    handleInput(next)
+    textareaRef.focus()
+  }
+
+  const handleDownloadD2 = () => {
+    const blob = new Blob([draftCode()], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'diagram.d2'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+
+  const handleApply = async () => {
+    const ok = await props.store.applyD2Code(draftCode())
+    if (ok) {
+      props.store.setD2EditorOpen(false)
+    }
+  }
+
+  return (
+    <Show when={props.store.d2EditorOpen()}>
+      <div
+        class="modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="d2-modal-title"
+        onClick={e => {
+          if (e.target === e.currentTarget) props.store.setD2EditorOpen(false)
+        }}
+      >
+        <div class="d2-modal">
+          <header class="d2-modal-header">
+            <div class="d2-modal-title-group">
+              <strong id="d2-modal-title">D2 ライクコード エディタ</strong>
+              <span>コードを入力すると右側にライブプレビューが表示されます（Ctrl+Enter で適用）</span>
+            </div>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="閉じる"
+              onClick={() => props.store.setD2EditorOpen(false)}
+            >
+              ×
+            </button>
+          </header>
+
+          <div class="d2-modal-toolbar">
+            <div class="d2-snippet-group">
+              {QUICK_SNIPPETS.map(s => (
+                <button
+                  type="button"
+                  class="button button-outline"
+                  style={{ height: '26px', padding: '0 8px', 'font-size': '10px' }}
+                  onClick={() => insertSnippet(s.code)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              class="button button-outline"
+              style={{ height: '26px', padding: '0 10px', 'font-size': '10px' }}
+              onClick={handleDownloadD2}
+            >
+              .d2 ファイルを保存
+            </button>
+          </div>
+
+          <div class="d2-modal-body">
+            <div class="d2-editor-pane">
+              <textarea
+                ref={textareaRef}
+                class="d2-code-textarea"
+                spellcheck={false}
+                placeholder="direction: right&#10;a: Client -> b: Server"
+                value={draftCode()}
+                onInput={e => handleInput(e.currentTarget.value)}
+                onKeyDown={handleKeyDown}
+              />
+            </div>
+
+            <div class="d2-preview-pane">
+              <div class="d2-preview-caption">LIVE PREVIEW</div>
+              <Show
+                when={!parseError()}
+                fallback={<div class="d2-preview-error">{parseError()}</div>}
+              >
+                <div class="d2-preview-canvas" innerHTML={previewSvg()} />
+              </Show>
+            </div>
+          </div>
+
+          <footer class="d2-modal-footer">
+            <button
+              type="button"
+              class="button button-outline"
+              onClick={() => props.store.setD2EditorOpen(false)}
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              class="button button-primary"
+              disabled={props.store.busy() || Boolean(parseError()) || !draftCode().trim()}
+              onClick={handleApply}
+            >
+              キャンバスへ反映して閉じる
+            </button>
+          </footer>
+        </div>
+      </div>
+    </Show>
+  )
+}
+
+```
+
+
+##############################################
 ### ./src/components/LayerPanel.tsx 
 ##############################################
 
@@ -3858,6 +4081,17 @@ export default function Toolbar(props: { store: EditorStore }) {
          </div>
        </div>
      </details>
+
+     <span class="toolbar-divider" />
+     <button
+       type="button"
+       class="button button-outline"
+       style={{ height: '26px', padding: '0 9px', 'font-size': '11px' }}
+       disabled={props.store.busy()}
+       onClick={() => props.store.setD2EditorOpen(true)}
+     >
+       D2 コード編集
+     </button>
 
         <div class="toolbar-group">
           <Show when={dimensions()}>
@@ -10359,6 +10593,10 @@ export function createEditorStore() {
 
   const [nodePortCounts, setNodePortCounts] = createSignal<Record<string, number>>({})
 
+const [d2EditorOpen, setD2EditorOpen] = createSignal<boolean>(false)
+const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
+
+
   // 指定図形（複数可）の1辺あたり接続ポイント数を変更（1〜8）
   const setNodePortCount = (ids: string[], count: number) => {
     const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)))
@@ -11578,6 +11816,7 @@ export function createEditorStore() {
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+	setD2Code(rawText)
       } else if (!isProject) {
         svgSource = inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
       }
@@ -11665,6 +11904,7 @@ export function createEditorStore() {
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+	setD2Code(item.source)
       } else {
         svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
@@ -11767,6 +12007,75 @@ export function createEditorStore() {
 
     await loadExample(EXAMPLE_LIST[nextIdx].id)
   }
+
+// D2コードエディタ内のライブプレビュー用SVGを同期生成
+const renderD2PreviewSvg = (code: string): string => {
+  const { svg } = convertD2ToEditorData(code, (txt, ff, w) =>
+    pickCompatibleFont(txt, ff, w),
+  )
+  return svg
+}
+
+// D2コードエディタの内容をメインキャンバスへ反映
+const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
+  if (!code.trim() || busy()) return false
+  setBusy(true)
+  try {
+    const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
+      pickCompatibleFont(txt, ff, w),
+    )
+    const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
+    const current = doc()
+    let next = current
+      ? await replaceEditorDocument(
+          current,
+          candidate,
+          { baseRevision: current.revision },
+          conversionOptions(),
+        )
+      : candidate
+
+    setD2Code(code)
+    setConnectors(d2Converted.connectors)
+    setNodePortCounts({})
+    try {
+      localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+    } catch {
+      // ignore
+    }
+
+    if (Object.keys(d2Converted.connectors).length > 0) {
+      const { ops, updatedConns } = buildAllConnectorOps(
+        next.scene.nodes,
+        d2Converted.connectors,
+      )
+      if (ops.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          {
+            baseRevision: next.revision,
+            actor: 'human',
+            operations: ops,
+          },
+          conversionOptions(),
+        )
+      }
+      setConnectors(updatedConns)
+    }
+
+    await syncExportAndSave(next, title)
+    setActiveExample(null)
+    notify(
+      `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
+    )
+    return true
+  } catch (e: any) {
+    notify(e.message || 'D2コードの反映に失敗しました', true)
+    return false
+  } finally {
+    setBusy(false)
+  }
+}
 
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {
@@ -12481,6 +12790,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
     updateConnectorWaypoints,
     addDiagramIcon,
     toggleConnectorLabelBg,
+    d2EditorOpen, setD2EditorOpen, d2Code, setD2Code, renderD2PreviewSvg, applyD2Code,
   }
 }
 
@@ -14275,6 +14585,158 @@ summary.button-outline:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+
+/* D2 コードエディタモーダル */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.d2-modal {
+  width: min(1120px, 95vw);
+  height: min(760px, 90vh);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: var(--dropdown-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.d2-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.d2-modal-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.d2-modal-title-group strong {
+  font-size: 14px;
+}
+
+.d2-modal-title-group span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.d2-modal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px;
+  background: var(--panel-sub);
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+
+.d2-snippet-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.d2-modal-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  min-height: 0;
+}
+
+.d2-editor-pane {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.d2-code-textarea {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  resize: none;
+  padding: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--input-bg);
+  color: var(--text);
+  tab-size: 2;
+}
+
+.d2-preview-pane {
+  position: relative;
+  background: var(--workspace-bg);
+  background-image: radial-gradient(var(--workspace-dot) 0.7px, transparent 0.7px);
+  background-size: 14px 14px;
+  overflow: auto;
+  padding: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.d2-preview-caption {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.d2-preview-canvas {
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+
+.d2-preview-canvas svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.d2-preview-error {
+  padding: 14px 18px;
+  border-radius: 8px;
+  background: var(--accent-light);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 12px;
+}
+
+.d2-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
 }
 
 

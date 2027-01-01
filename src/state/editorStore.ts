@@ -168,6 +168,10 @@ export function createEditorStore() {
 
   const [nodePortCounts, setNodePortCounts] = createSignal<Record<string, number>>({})
 
+const [d2EditorOpen, setD2EditorOpen] = createSignal<boolean>(false)
+const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
+
+
   // 指定図形（複数可）の1辺あたり接続ポイント数を変更（1〜8）
   const setNodePortCount = (ids: string[], count: number) => {
     const clamped = Math.max(1, Math.min(8, Math.floor(count || 1)))
@@ -1387,6 +1391,7 @@ export function createEditorStore() {
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+	setD2Code(rawText)
       } else if (!isProject) {
         svgSource = inlineSvgStyles(rawText, (txt, ff, w) => pickCompatibleFont(txt, ff, w))
       }
@@ -1474,6 +1479,7 @@ export function createEditorStore() {
         )
         svgSource = d2Converted.svg
         restoredConnectors = d2Converted.connectors
+	setD2Code(item.source)
       } else {
         svgSource = inlineSvgStyles(item.source, (txt, ff, w) =>
           pickCompatibleFont(txt, ff, w),
@@ -1576,6 +1582,75 @@ export function createEditorStore() {
 
     await loadExample(EXAMPLE_LIST[nextIdx].id)
   }
+
+// D2コードエディタ内のライブプレビュー用SVGを同期生成
+const renderD2PreviewSvg = (code: string): string => {
+  const { svg } = convertD2ToEditorData(code, (txt, ff, w) =>
+    pickCompatibleFont(txt, ff, w),
+  )
+  return svg
+}
+
+// D2コードエディタの内容をメインキャンバスへ反映
+const applyD2Code = async (code: string, title = 'diagram.d2'): Promise<boolean> => {
+  if (!code.trim() || busy()) return false
+  setBusy(true)
+  try {
+    const d2Converted = convertD2ToEditorData(code, (txt, ff, w) =>
+      pickCompatibleFont(txt, ff, w),
+    )
+    const candidate = await createEditorDocument(d2Converted.svg, conversionOptions())
+    const current = doc()
+    let next = current
+      ? await replaceEditorDocument(
+          current,
+          candidate,
+          { baseRevision: current.revision },
+          conversionOptions(),
+        )
+      : candidate
+
+    setD2Code(code)
+    setConnectors(d2Converted.connectors)
+    setNodePortCounts({})
+    try {
+      localStorage.setItem(PORT_COUNTS_STORAGE_KEY, JSON.stringify({}))
+    } catch {
+      // ignore
+    }
+
+    if (Object.keys(d2Converted.connectors).length > 0) {
+      const { ops, updatedConns } = buildAllConnectorOps(
+        next.scene.nodes,
+        d2Converted.connectors,
+      )
+      if (ops.length > 0) {
+        next = await applyEditorEdits(
+          next,
+          {
+            baseRevision: next.revision,
+            actor: 'human',
+            operations: ops,
+          },
+          conversionOptions(),
+        )
+      }
+      setConnectors(updatedConns)
+    }
+
+    await syncExportAndSave(next, title)
+    setActiveExample(null)
+    notify(
+      `D2コードをキャンバスへ反映しました（コネクター ${Object.keys(d2Converted.connectors).length}本）`,
+    )
+    return true
+  } catch (e: any) {
+    notify(e.message || 'D2コードの反映に失敗しました', true)
+    return false
+  } finally {
+    setBusy(false)
+  }
+}
 
   // TTF / OTF フォントファイルの登録（fontkit でメタデータを自動抽出）
   const addFontFile = async (file: File) => {
@@ -2290,6 +2365,7 @@ const addDiagramIcon = async (kind: DiagramIconKind) => {
     updateConnectorWaypoints,
     addDiagramIcon,
     toggleConnectorLabelBg,
+    d2EditorOpen, setD2EditorOpen, d2Code, setD2Code, renderD2PreviewSvg, applyD2Code,
   }
 }
 

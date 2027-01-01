@@ -756,6 +756,17 @@ export default function Toolbar(props: { store: EditorStore }) {
        </div>
      </details>
 
+     <span class="toolbar-divider" />
+     <button
+       type="button"
+       class="button button-outline"
+       style={{ height: '26px', padding: '0 9px', 'font-size': '11px' }}
+       disabled={props.store.busy()}
+       onClick={() => props.store.setD2EditorOpen(true)}
+     >
+       D2 コード編集
+     </button>
+
         <div class="toolbar-group">
           <Show when={dimensions()}>
             <span class="slide-dimensions">{dimensions()} px</span>

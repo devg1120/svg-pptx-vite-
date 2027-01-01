@@ -4,6 +4,7 @@ import Toolbar from './components/Toolbar'
 import LayerPanel from './components/LayerPanel'
 import Canvas from './components/Canvas'
 import PropertyPanel from './components/PropertyPanel'
+import D2EditorModal  from './components/D2EditorModal'
 
 export default function App() {
   const store = createEditorStore()
@@ -174,6 +175,7 @@ export default function App() {
 
         <PropertyPanel store={store} />
       </main>
+      <D2EditorModal store={store} />
     </div>
   )
 }
