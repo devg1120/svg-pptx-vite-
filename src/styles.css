@@ -1823,3 +1823,68 @@ summary.button-outline:hover {
   background: var(--panel);
 }
 
+/*******************************************************/
+
+/* D2モーダル 全画面モード ＆ ライブプレビューズーム */
+.modal-backdrop.is-fullscreen {
+  padding: 0;
+}
+
+.d2-modal.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  border: 0;
+}
+
+.d2-preview-pane {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.d2-preview-canvas {
+  margin: auto;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+
+.d2-preview-caption {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  z-index: 2;
+}
+
+.d2-zoom-reset-link {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0 2px;
+  text-decoration: underline;
+}
+
+.d2-zoom-reset-link:hover {
+  background: transparent !important;
+}
+
+/* D2 コードエディタ フォーカス時のオレンジ枠線 */
+.d2-code-textarea {
+  border: 1px solid transparent;
+  outline: none;
+  transition: border-color 0.16s;
+}
+
+.d2-code-textarea:focus,
+.d2-code-textarea:focus-visible {
+  outline: none;
+  border: 1px solid var(--accent);
+}
+
