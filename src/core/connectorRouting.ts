@@ -537,8 +537,14 @@ export function computeConnectorPoints(
     return baseMargin
   }
 
-  const m1 = calcSafeMargin(sx, sy, sdx, sdy, endBox)
-  const m2 = calcSafeMargin(ex, ey, edx, edy, startBox)
+  //const m1 = calcSafeMargin(sx, sy, sdx, sdy, endBox)
+  //const m2 = calcSafeMargin(ex, ey, edx, edy, startBox)
+  const tOffset1 = ((start.t ?? 0.5) - 0.5) * 28
+  const tOffset2 = ((end.t ?? 0.5) - 0.5) * 28
+
+  const m1 = Math.max(minMargin, calcSafeMargin(sx, sy, sdx, sdy, endBox) + tOffset1)
+  const m2 = Math.max(minMargin, calcSafeMargin(ex, ey, edx, edy, startBox) - tOffset2)
+
 
   const p1: [number, number] = [sx + sdx * m1, sy + sdy * m1]
   const p2: [number, number] = [ex + edx * m2, ey + edy * m2]

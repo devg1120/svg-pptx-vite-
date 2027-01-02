@@ -606,7 +606,7 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
         nextEnd.nodeId && nodeMap.get(nextEnd.nodeId)?.kind === 'path'
           ? computePathBox(nodeMap.get(nextEnd.nodeId).commands)
           : null
-
+/*
       // シーン内の全図形（コネクターおよび親コンテナ外枠を除く、ただしヘッダ帯は障害物に含める）
       const connIdSet = new Set<string>(Object.keys(connMap))
       const allShapeBoxes = sceneNodes
@@ -617,6 +617,18 @@ const [d2Code, setD2Code] = createSignal<string>(BUILTIN_D2_SAMPLE)
             !/--(body|zone|box|badge|bg)$/.test(n.id),
         )
         .map((n: any) => computePathBox(n.commands))
+*/
+      // シーン内の全図形・コンテナ枠を障害物リストとして収集（端点が内側にあるコンテナはrouting側で自動除外）
+      const connIdSet = new Set<string>(Object.keys(connMap))
+      const allShapeBoxes = sceneNodes
+        .filter(
+          (n: any) =>
+            n.kind === 'path' &&
+            !connIdSet.has(n.id) &&
+            !/--(badge|bg)$/.test(n.id),
+        )
+        .map((n: any) => computePathBox(n.commands))
+
 
       const pts = resolveConnectorRoutePoints(nextRec, startBox, endBox, allShapeBoxes)
 

@@ -5,7 +5,11 @@ import type {
   ConnectorStyle,
   PortSide,
 } from './connectorRouting'
-import { buildConnectorCommands, computeConnectorPoints, getRouteMidPlacement } from './connectorRouting'
+import {
+  buildConnectorCommands,
+  computeConnectorPoints,
+  getRouteMidPlacement,
+} from './connectorRouting'
 import { DIAGRAM_ICONS, buildDiagramIconNodeSvg, type DiagramIconKind } from './diagramIcons'
 
 export interface D2NodeAst {
@@ -63,15 +67,17 @@ export function parseD2Source(source: string): ParsedD2Graph {
     return node
   }
 
-  // ドット区切りパス（例: vpc.web）を辿ってノードを取得・生成
+  // ドット区切りパス（例: subnet.api や aws.alb）を現在スコープ優先で辿ってノードを取得・生成
   const resolvePathNode = (
     currentScope: Map<string, D2NodeAst>,
     currentPrefix: string,
     rawPath: string,
   ): D2NodeAst => {
-    const parts = rawPath.split('.').map(p => p.trim()).filter(Boolean)
+    const parts = rawPath
+      .split('.')
+      .map(p => p.trim())
+      .filter(Boolean)
     if (parts.length === 1) {
-      // まず現在スコープを探し、なければルートスコープを探す
       if (currentScope.has(parts[0])) {
         return currentScope.get(parts[0])!
       }
@@ -81,8 +87,10 @@ export function parseD2Source(source: string): ParsedD2Graph {
       return getOrCreateNode(currentScope, currentPrefix, parts[0])
     }
 
-    let scope = rootNodes
-    let prefix = ''
+    // 先頭パーツが現在のコンテナスコープ内にあれば、現在スコープを起点にする
+    const useCurrentScope = currentScope.has(parts[0])
+    let scope = useCurrentScope ? currentScope : rootNodes
+    let prefix = useCurrentScope ? currentPrefix : ''
     let target!: D2NodeAst
     for (const part of parts) {
       target = getOrCreateNode(scope, prefix, part)
@@ -114,9 +122,12 @@ export function parseD2Source(source: string): ParsedD2Graph {
     if (!line) continue
 
     // セミコロン区切り複数文にも対応
-    const statements = line.split(';').map(s => s.trim()).filter(Boolean)
+    const statements = line
+      .split(';')
+      .map(s => s.trim())
+      .filter(Boolean)
 
-    for (let stmt of statements) {
+    for (const stmt of statements) {
       if (stmt === '}') {
         if (activeEdge) {
           activeEdge = null
@@ -136,7 +147,7 @@ export function parseD2Source(source: string): ParsedD2Graph {
         continue
       }
 
-      // 2. ブロック内のプロパティ代入（shape / icon / label / style.fill / style.stroke / style.stroke-dash / style.curved）
+      // 2. ブロック内のプロパティ代入
       if (top.node || activeEdge) {
         const propMatch = stmt.match(/^([a-zA-Z0-9_.-]+)\s*:\s*(.+)$/)
         if (propMatch && !stmt.includes('->') && !stmt.includes('<-') && !stmt.includes('--')) {
@@ -246,7 +257,7 @@ const escXml = (s: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
-// エッジの依存関係からトポロジカルランク（段数）を計算し、ノード・コンテナの座標を自動配置
+// エッジの依存関係からトポロジカルランク（段数）を計算し、ノード・コンテナの相対座標を自動配置
 function layoutD2Hierarchy(
   nodeMap: Map<string, D2NodeAst>,
   edges: D2EdgeAst[],
@@ -338,8 +349,7 @@ function layoutD2Hierarchy(
     if (!layers.has(r)) layers.set(r, [])
     layers.get(r)!.push(n)
   }
-
-
+/*
   const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
   const gapMain = 84
   const gapCross = 38
@@ -353,11 +363,27 @@ function layoutD2Hierarchy(
   const placedItems: LayoutBox[] = []
   let cursorMain = 0
   let maxCross = 0
+*/
+
+  const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
+  const gapMain = 108
+  const gapCross = 42
+
+  // 横方向レイアウト時、同階層にコンテナ（ヘッダ付き・破線問わず）が存在する場合は
+  // コンテナ外の通常ノードもコンテナ上部余白(52px)分だけ下げて1行目の高さを揃える
+  const hasContainerInScope =
+    direction === 'right' && nodes.some(n => n.children.size > 0)
+  const headerOffsetCross = hasContainerInScope ? 52 : 0
+
+  const placedItems: LayoutBox[] = []
+  let cursorMain = 0
+  let maxCross = 0
+
+
 
   for (const r of sortedRanks) {
     const group = layers.get(r)!
     let layerMaxMain = 0
-    // コンテナ自身は y=0 から配置し、コンテナ外の通常ノードはヘッダ高さ分オフセットして開始
     const isContainerRank = group.some(n => n.children.size > 0)
     let cursorCross = isContainerRank ? 0 : headerOffsetCross
 
@@ -365,7 +391,6 @@ function layoutD2Hierarchy(
       const sz = sizes.get(n.fullId)!
       const x = direction === 'right' ? cursorMain : cursorCross
       const y = direction === 'right' ? cursorCross : cursorMain
-
 
       const safeKey = n.fullId.replace(/[^a-zA-Z0-9_-]/g, '_')
       const groupPrefix = `grp-${stamp}-${idxCounter.val++}--`
@@ -397,28 +422,14 @@ function layoutD2Hierarchy(
   const totalW = direction === 'right' ? Math.max(0, cursorMain - gapMain) : maxCross
   const totalH = direction === 'right' ? maxCross : Math.max(0, cursorMain - gapMain)
 
-  // 4. 確定した相対座標を登録し、子コンテナ内要素のオフセットもシフト
-  const shiftSubtree = (subItems: LayoutBox[], dx: number, dy: number) => {
-    for (const item of subItems) {
-      item.x += dx
-      item.y += dy
-      const sub = childLayouts.get(item.id)
-      if (sub) shiftSubtree(sub.items, dx, dy)
-    }
-  }
-
+  // 4. この階層での相対座標を layoutBoxes に登録（子・孫の絶対座標はルートからトップダウンで確定）
   for (const item of placedItems) {
     layoutBoxes.set(item.id, item)
-    const sub = childLayouts.get(item.id)
-    if (sub) {
-      shiftSubtree(sub.items, item.x + 36, item.y + 52)
-    }
   }
 
   return { width: totalW, height: totalH, items: placedItems }
 }
 // パース済みD2グラフを完全なSVG文字列＋コネクター接続マップ（ConnectorRecord）へ変換
-
 export function convertD2ToEditorData(
   source: string,
   pickFont: (text: string, family: string, weight: 400 | 700) => string,
@@ -427,7 +438,6 @@ export function convertD2ToEditorData(
   connectors: Record<string, ConnectorRecord>
   nodePortCounts: Record<string, number>
 } {
-
   const parsed = parseD2Source(source)
   const layoutBoxes = new Map<string, LayoutBox>()
   const svgFragments: string[] = []
@@ -453,10 +463,20 @@ export function convertD2ToEditorData(
   const offsetX = Math.max(padCanvas, Math.round((canvasW - rootLayout.width) / 2))
   const offsetY = Math.max(padCanvas, Math.round((canvasH - rootLayout.height) / 2))
 
-  for (const box of layoutBoxes.values()) {
-    box.x += offsetX
-    box.y += offsetY
+  // ルートから子・孫コンテナへトップダウンで絶対座標を確定
+  const applyAbsolutePositions = (items: LayoutBox[], baseX: number, baseY: number) => {
+    for (const item of items) {
+      item.x += baseX
+      item.y += baseY
+      if (item.node.children.size > 0) {
+        const childItems = [...item.node.children.values()]
+          .map(ch => layoutBoxes.get(ch.fullId))
+          .filter(Boolean) as LayoutBox[]
+        applyAbsolutePositions(childItems, item.x + 36, item.y + 52)
+      }
+    }
   }
+  applyAbsolutePositions(rootLayout.items, offsetX, offsetY)
 
   // 親コンテナが最背面、子要素が前面になるよう深さ（ドット数）昇順でSVG要素を生成
   const sortedBoxes = [...layoutBoxes.values()].sort(
@@ -577,9 +597,6 @@ export function convertD2ToEditorData(
       `<text id="${labelId}" x="${cx}" y="${cy + 5}" font-family="${font}" font-size="13" font-weight="700" font-style="normal" text-anchor="middle" fill="#1E293B" fill-opacity="1">${escXml(n.label)}</text>`,
     )
   }
-
-  // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成
-
   // 4. エッジを本エディタのネイティブコネクター（ConnectorRecord）として接続生成（同一辺マルチポート自動分散付き）
   const connectors: Record<string, ConnectorRecord> = {}
   const edgeFragments: string[] = []
@@ -602,7 +619,7 @@ export function convertD2ToEditorData(
         return { x: b.x, y: b.y + b.height * ratio }
     }
   }
-
+/*
   const allNodeBoxes = [...layoutBoxes.values()].flatMap(b => {
     if (b.node.children.size === 0) {
       return [{ x: b.x, y: b.y, width: b.width, height: b.height }]
@@ -613,6 +630,19 @@ export function convertD2ToEditorData(
     }
     return []
   })
+*/
+
+  const allNodeBoxes = [...layoutBoxes.values()].flatMap(b => {
+    const boxes: { x: number; y: number; width: number; height: number }[] = [
+      { x: b.x, y: b.y, width: b.width, height: b.height },
+    ]
+    // ヘッダ帯付きコンテナの場合、上部タイトルバー領域（高さ36px）も独立した障害物として登録
+    if (b.node.children.size > 0 && !b.node.strokeDash) {
+      boxes.push({ x: b.x, y: b.y, width: b.width, height: 36 })
+    }
+    return boxes
+  })
+
 
   // パス1: 各エッジの接続辺（startPort / endPort）を決定してグループ化
   interface DraftEdge {
@@ -662,7 +692,35 @@ export function convertD2ToEditorData(
     string,
     { draft: DraftEdge; isStart: boolean; otherCenter: number; shapeId: string }[]
   >()
+/*
+  for (const d of draftEdges) {
+    const sKey = `${d.srcBox.primaryShapeId}:${d.startPort}`
+    const sOther =
+      d.startPort === 'left' || d.startPort === 'right'
+        ? d.dstBox.y + d.dstBox.height / 2
+        : d.dstBox.x + d.dstBox.width / 2
+    if (!sideBuckets.has(sKey)) sideBuckets.set(sKey, [])
+    sideBuckets.get(sKey)!.push({
+      draft: d,
+      isStart: true,
+      otherCenter: sOther,
+      shapeId: d.srcBox.primaryShapeId,
+    })
 
+    const eKey = `${d.dstBox.primaryShapeId}:${d.endPort}`
+    const eOther =
+      d.endPort === 'left' || d.endPort === 'right'
+        ? d.srcBox.y + d.srcBox.height / 2
+        : d.srcBox.x + d.srcBox.width / 2
+    if (!sideBuckets.has(eKey)) sideBuckets.set(eKey, [])
+    sideBuckets.get(eKey)!.push({
+      draft: d,
+      isStart: false,
+      otherCenter: eOther,
+      shapeId: d.dstBox.primaryShapeId,
+    })
+  }
+*/
   for (const d of draftEdges) {
     const sKey = `${d.srcBox.primaryShapeId}:${d.startPort}`
     const sOther =
@@ -779,7 +837,7 @@ export function convertD2ToEditorData(
   }
 
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
+    `<svg xmlns="http://w3.org" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
     ...containerFragments,
     ...nodeFragments,
     ...edgeFragments,
@@ -787,5 +845,4 @@ export function convertD2ToEditorData(
   ].join('\n')
 
   return { svg, connectors, nodePortCounts }
-
 }

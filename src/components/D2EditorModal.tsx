@@ -251,7 +251,7 @@ secondary: Standby Region (Osaka) {
 
 dns -> primary.p_app: Normal Traffic
 dns -> secondary.s_app: Failover {
-  style.curved: true
+  style.curved: false
 }
 primary.p_db -> secondary.s_db: Async Replication`,
   },
