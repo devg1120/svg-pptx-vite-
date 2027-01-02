@@ -2009,3 +2009,40 @@ summary.button-outline:hover {
   color: #c084fc;
 }
 
+
+/* D2モーダル 左右スプリッターバー ＆ 右ペインドラッグスクロール */
+.d2-modal-body-split .d2-editor-pane {
+  border-right: 0;
+}
+
+.d2-split-resizer {
+  width: 6px;
+  cursor: col-resize;
+  background: var(--line);
+  transition: background 0.15s;
+  touch-action: none;
+  user-select: none;
+}
+
+.d2-split-resizer:hover,
+.d2-split-resizer:active {
+  background: var(--accent);
+}
+
+.d2-preview-pane {
+  cursor: grab;
+  user-select: none;
+}
+
+.d2-preview-pane.is-panning {
+  cursor: grabbing;
+}
+
+.d2-preview-caption {
+  position: sticky;
+  top: 0;
+  left: 0;
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+

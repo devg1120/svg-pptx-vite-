@@ -26,6 +26,7 @@ EXCLUDE_DIRS=(
   "docs*"
   "src_*"
   "fonts"
+  "examples"
 )
 
 # 2. 除外したいファイルパターンの配列（ワイルドカード * 指定可）

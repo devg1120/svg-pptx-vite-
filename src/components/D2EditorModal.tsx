@@ -176,19 +176,134 @@ chat: AI Chat UI {
 docs -> etl.parser: Batch Load
 etl.embed -> vectordb: Upsert Vectors
 chat <-> vectordb: Similarity Search {
-  style.curved: true
+  style.curved: false
 }`,
   },
+  {
+    id: 'k8s-cluster',
+    label: 'Kubernetes クラスター ＆ 監視基盤',
+    code: `direction: right
+
+ingress: Ingress Controller {
+  icon: load-balancer
+}
+
+k8s: EKS Production Cluster {
+  ns_app: App Namespace {
+    style.stroke-dash: 4
+    pod_web: Frontend Pod {
+      icon: container
+    }
+    pod_api: Backend Pod {
+      icon: container
+    }
+    pod_web -> pod_api: Internal HTTP
+  }
+
+  ns_ops: Observability {
+    style.stroke-dash: 4
+    metrics: Metrics Collector {
+      icon: server
+    }
+  }
+
+  ns_app.pod_api -> ns_ops.metrics: Scrape {
+    style.curved: true
+  }
+}
+
+rds: Managed Aurora {
+  icon: database
+}
+
+ingress -> k8s.ns_app.pod_web: TLS
+k8s.ns_app.pod_api -> rds: Connection Pool`,
+  },
+  {
+    id: 'multi-region-dr',
+    label: 'マルチリージョン 災害復旧 (DR) 構成',
+    code: `direction: right
+
+dns: Global DNS / CDN {
+  icon: network
+}
+
+primary: Primary Region (Tokyo) {
+  p_app: Active Server {
+    icon: server
+  }
+  p_db: Primary DB {
+    icon: database
+  }
+  p_app -> p_db: Read / Write
+}
+
+secondary: Standby Region (Osaka) {
+  style.stroke-dash: 4
+  s_app: Warm Standby {
+    icon: server
+  }
+  s_db: Replica DB {
+    icon: database
+  }
+  s_app -> s_db: Read Only
+}
+
+dns -> primary.p_app: Normal Traffic
+dns -> secondary.s_app: Failover {
+  style.curved: true
+}
+primary.p_db -> secondary.s_db: Async Replication`,
+  },
+  {
+    id: 'cicd-pipeline',
+    label: 'CI/CD 自動デプロイパイプライン',
+    code: `direction: right
+
+dev: Developer {
+  icon: user
+}
+
+repo: Git Repository {
+  icon: cloud
+}
+
+ci: CI / Build Pipeline {
+  test: Unit & Lint Test {
+    shape: hexagon
+  }
+  build: Image Builder {
+    icon: container
+  }
+  scan: Security Scan {
+    icon: firewall
+  }
+  test -> build: Pass
+  build -> scan: Verify
+}
+
+registry: Container Registry {
+  icon: storage
+}
+
+prod: Production Server {
+  icon: server
+}
+
+dev -> repo: Git Push
+repo -> ci.test: Webhook
+ci.scan -> registry: Push Image
+registry -> prod: Rolling Deploy`,
+  },
 ]
+
 const escapeHtml = (s: string) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-// D2ライクコードをHTMLスパンに色分け変換（行単位で安全にトークン化）
 function highlightD2Code(source: string): string {
   const lines = source.split('\n')
   return lines
     .map(rawLine => {
-      // クォート外の # コメントを分離
       let codePart = rawLine
       let commentPart = ''
       let inQuote: string | null = null
@@ -204,7 +319,6 @@ function highlightD2Code(source: string): string {
         }
       }
 
-      // 文字列リテラル・キーワード・矢印・波括弧・識別子を順番にトークン化
       const tokenRegex =
         /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:direction|shape|icon|label|style\.fill|style\.stroke-dash|style\.stroke|style\.curved|style\.straight)\b)|(<->|->|<-|--)|([{}])|(:)/g
 
@@ -247,6 +361,8 @@ export default function D2EditorModal(props: { store: EditorStore }) {
   let textareaRef!: HTMLTextAreaElement
   let highlightPreRef!: HTMLPreElement
   let gutterRef!: HTMLDivElement
+  let modalBodyRef!: HTMLDivElement
+  let previewPaneRef!: HTMLDivElement
   let previewCanvasRef: HTMLDivElement | undefined
 
   const [draftCode, setDraftCode] = createSignal('')
@@ -255,17 +371,17 @@ export default function D2EditorModal(props: { store: EditorStore }) {
   const [parseError, setParseError] = createSignal<string | null>(null)
   const [previewZoom, setPreviewZoom] = createSignal<number>(1)
   const [isFullscreen, setIsFullscreen] = createSignal<boolean>(false)
+  const [leftPaneRatio, setLeftPaneRatio] = createSignal<number>(40)
+  const [isPanning, setIsPanning] = createSignal<boolean>(false)
 
   const highlightedHtml = createMemo(() => {
     const code = draftCode()
-    // 末尾が改行で終わる場合、preの高さをtextareaと一致させるためスペースを補完
     const suffix = code.endsWith('\n') ? ' ' : ''
     return highlightD2Code(code) + suffix
   })
 
   const lineCount = createMemo(() => Math.max(1, draftCode().split('\n').length))
 
-  // 生成されたSVGの元サイズを取得してズーム倍率を適用
   const applySvgZoom = (zoom: number) => {
     if (!previewCanvasRef) return
     const svgEl = previewCanvasRef.querySelector('svg')
@@ -296,7 +412,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
       requestAnimationFrame(() => applySvgZoom(previewZoom()))
     }
   }
-  // モーダルが開かれたタイミングで初期化（tracking scope内でSVG生成まで完了させる）
+
   createEffect(
     () => {
       const isOpen = props.store.d2EditorOpen()
@@ -322,7 +438,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     },
   )
 
-  // textarea とシンタックスハイライト層・行番号ガターのスクロール位置を完全同期
   const syncEditorScroll = () => {
     if (!textareaRef) return
     if (highlightPreRef) {
@@ -334,7 +449,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     }
   }
 
-  // 入力変更時にデバウンス付きでライブプレビューを更新
   let timer: number | undefined
   onCleanup(() => window.clearTimeout(timer))
 
@@ -347,7 +461,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     }, 220)
   }
 
-  // テンプレート切り替え
   const handleSelectTemplate = (templateId: string) => {
     const tpl = D2_TEMPLATES.find(t => t.id === templateId)
     if (!tpl) return
@@ -361,7 +474,66 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     updatePreview(tpl.code)
   }
 
-  // マウスホイールによる LIVE PREVIEW の Zoom IN / OUT
+  // 左右パネルのスプリットリサイズドラッグ
+  const handleSplitterPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0 || !modalBodyRef) return
+    e.preventDefault()
+    const splitter = e.currentTarget as HTMLElement
+    splitter.setPointerCapture(e.pointerId)
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = modalBodyRef.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const rawPct = ((ev.clientX - rect.left) / rect.width) * 100
+      const clamped = Math.max(20, Math.min(80, Number(rawPct.toFixed(1))))
+      setLeftPaneRatio(clamped)
+    }
+
+    const onUp = (ev: PointerEvent) => {
+      if (splitter.hasPointerCapture(ev.pointerId)) {
+        splitter.releasePointerCapture(ev.pointerId)
+      }
+      splitter.removeEventListener('pointermove', onMove)
+      splitter.removeEventListener('pointerup', onUp)
+    }
+
+    splitter.addEventListener('pointermove', onMove)
+    splitter.addEventListener('pointerup', onUp)
+  }
+
+  // 右ペイン（LIVE PREVIEW）のマウスドラッグスクロール（パン移動）
+  const handlePreviewPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0 || !previewPaneRef) return
+    const target = e.target as HTMLElement
+    if (target.closest('button')) return
+
+    e.preventDefault()
+    previewPaneRef.setPointerCapture(e.pointerId)
+    setIsPanning(true)
+
+    const startX = e.clientX
+    const startY = e.clientY
+    const startScrollLeft = previewPaneRef.scrollLeft
+    const startScrollTop = previewPaneRef.scrollTop
+
+    const onMove = (ev: PointerEvent) => {
+      previewPaneRef.scrollLeft = startScrollLeft - (ev.clientX - startX)
+      previewPaneRef.scrollTop = startScrollTop - (ev.clientY - startY)
+    }
+
+    const onUp = (ev: PointerEvent) => {
+      setIsPanning(false)
+      if (previewPaneRef.hasPointerCapture(ev.pointerId)) {
+        previewPaneRef.releasePointerCapture(ev.pointerId)
+      }
+      previewPaneRef.removeEventListener('pointermove', onMove)
+      previewPaneRef.removeEventListener('pointerup', onUp)
+    }
+
+    previewPaneRef.addEventListener('pointermove', onMove)
+    previewPaneRef.addEventListener('pointerup', onUp)
+  }
+
   const handlePreviewWheel = (e: WheelEvent) => {
     if (parseError()) return
     e.preventDefault()
@@ -376,7 +548,6 @@ export default function D2EditorModal(props: { store: EditorStore }) {
     applySvgZoom(1)
   }
 
-  // Tab キーで2スペースインデント挿入
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -478,7 +649,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
               <select
                 class="header-sample-select"
                 aria-label="D2サンプルテンプレートを選択"
-                style={{ height: '26px', 'line-height': '26px', 'font-size': '10px', 'min-width': '195px' }}
+                style={{ height: '26px', 'line-height': '26px', 'font-size': '10px', 'min-width': '220px' }}
                 value={selectedTemplateId()}
                 onChange={e => {
                   const id = e.currentTarget.value
@@ -515,7 +686,14 @@ export default function D2EditorModal(props: { store: EditorStore }) {
               .d2 ファイルを保存
             </button>
           </div>
-          <div class="d2-modal-body">
+
+          <div
+            ref={modalBodyRef}
+            class="d2-modal-body d2-modal-body-split"
+            style={{
+              'grid-template-columns': `${leftPaneRatio()}% 6px minmax(0, 1fr)`,
+            }}
+          >
             <div class="d2-editor-pane">
               <div class="d2-code-editor-wrap">
                 <div ref={gutterRef} class="d2-line-gutter" aria-hidden="true">
@@ -544,9 +722,25 @@ export default function D2EditorModal(props: { store: EditorStore }) {
                 </div>
               </div>
             </div>
-            <div class="d2-preview-pane" onWheel={handlePreviewWheel}>
+
+            <div
+              class="d2-split-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              title="ドラッグで左右パネル幅を調整（ダブルクリックでリセット）"
+              onPointerDown={handleSplitterPointerDown}
+              onDblClick={() => setLeftPaneRatio(40)}
+            />
+
+            <div
+              ref={previewPaneRef}
+              class={`d2-preview-pane${isPanning() ? ' is-panning' : ''}`}
+              onWheel={handlePreviewWheel}
+              onPointerDown={handlePreviewPointerDown}
+            >
+	    {/*
               <div class="d2-preview-caption">
-                LIVE PREVIEW（ホイールでズーム：{Math.round(previewZoom() * 100)}%）
+                LIVE PREVIEW（ドラッグで移動 / ホイールでズーム：{Math.round(previewZoom() * 100)}%）
                 <Show when={previewZoom() !== 1}>
                   <button
                     type="button"
@@ -557,6 +751,7 @@ export default function D2EditorModal(props: { store: EditorStore }) {
                   </button>
                 </Show>
               </div>
+	      */}
               <Show
                 when={!parseError()}
                 fallback={<div class="d2-preview-error">{parseError()}</div>}
