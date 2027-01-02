@@ -572,7 +572,7 @@ export function computeConnectorPoints(
       : null
 
 
-
+/*
   // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形）
   const toRect = (b: BoxBounds) => ({
     left: b.x - pad,
@@ -580,6 +580,51 @@ export function computeConnectorPoints(
     top: b.y - pad,
     bottom: b.y + b.height + pad,
   })
+*/
+
+/*
+  // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形・コンテナ）
+  // コンテナ等の大きな枠を迂回する際は、線上のラベルが枠線に接触しないよう広めの余白(32px)を確保
+  const toRect = (b: BoxBounds) => {
+    const isLargeContainer = b.width >= 200 || b.height >= 130
+    const extraPad = isLargeContainer ? 62 : pad
+    return {
+      left: b.x - extraPad,
+      right: b.x + b.width + extraPad,
+      top: b.y - extraPad,
+      bottom: b.y + b.height + extraPad,
+    }
+  }
+*/
+  // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形・コンテナ）
+  // コンテナ等の大きな枠を迂回する際は広めの余白(52px)を確保しつつ、始点・終点を飲み込まないよう自動調整
+  const toRect = (b: BoxBounds) => {
+    const isLargeContainer = b.width >= 200 || b.height >= 130
+    let topPad = isLargeContainer ? 52 : pad
+    let bottomPad = isLargeContainer ? 52 : pad
+    let leftPad = isLargeContainer ? 32 : pad
+    let rightPad = isLargeContainer ? 32 : pad
+
+    // 拡大した余白が始点・終点の座標を飲み込んでルート候補が消えるのを防止
+    if (sy < b.y) topPad = Math.min(topPad, Math.max(pad, b.y - sy - 8))
+    if (ey < b.y) topPad = Math.min(topPad, Math.max(pad, b.y - ey - 8))
+    if (sy > b.y + b.height) bottomPad = Math.min(bottomPad, Math.max(pad, sy - (b.y + b.height) - 8))
+    if (ey > b.y + b.height) bottomPad = Math.min(bottomPad, Math.max(pad, ey - (b.y + b.height) - 8))
+    if (sx < b.x) leftPad = Math.min(leftPad, Math.max(pad, b.x - sx - 8))
+    if (ex < b.x) leftPad = Math.min(leftPad, Math.max(pad, b.x - ex - 8))
+    if (sx > b.x + b.width) rightPad = Math.min(rightPad, Math.max(pad, sx - (b.x + b.width) - 8))
+    if (ex > b.x + b.width) rightPad = Math.min(rightPad, Math.max(pad, ex - (b.x + b.width) - 8))
+
+    return {
+      left: b.x - leftPad,
+      right: b.x + b.width + rightPad,
+      top: b.y - topPad,
+      bottom: b.y + b.height + bottomPad,
+    }
+  }
+
+
+
 
   const boxes = [sRect, eRect].filter(Boolean) as {
     left: number

@@ -364,7 +364,7 @@ function layoutD2Hierarchy(
   let cursorMain = 0
   let maxCross = 0
 */
-
+/*
   const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
   const gapMain = 108
   const gapCross = 42
@@ -374,6 +374,30 @@ function layoutD2Hierarchy(
   const hasContainerInScope =
     direction === 'right' && nodes.some(n => n.children.size > 0)
   const headerOffsetCross = hasContainerInScope ? 52 : 0
+
+  const placedItems: LayoutBox[] = []
+  let cursorMain = 0
+  let maxCross = 0
+*/
+
+  const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
+  const gapMain = 108
+  const gapCross = 42
+
+  // ノード配下のコンテナ入れ子深さ（1重=1, 2重=2...）を再帰的に算出
+  const getContainerDepth = (n: D2NodeAst): number => {
+    if (n.children.size === 0) return 0
+    let maxChildDepth = 0
+    for (const child of n.children.values()) {
+      maxChildDepth = Math.max(maxChildDepth, getContainerDepth(child))
+    }
+    return 1 + maxChildDepth
+  }
+
+  // 横方向レイアウト時、同階層にあるコンテナの最大ネスト数 × 52px だけ外側ノードを下げて高さを揃える
+  const maxContainerDepth =
+    direction === 'right' ? Math.max(0, ...nodes.map(getContainerDepth)) : 0
+  const headerOffsetCross = maxContainerDepth * 52
 
   const placedItems: LayoutBox[] = []
   let cursorMain = 0
