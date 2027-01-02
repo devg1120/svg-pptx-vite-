@@ -1042,7 +1042,7 @@ export function convertD2ToEditorData(
   }
 
   const svg = [
-    `<svg xmlns="http://w3.org" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}">`,
     ...containerFragments,
     ...nodeFragments,
     ...edgeFragments,
