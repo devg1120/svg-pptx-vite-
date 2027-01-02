@@ -598,12 +598,21 @@ export function computeConnectorPoints(
 */
   // 障害物となる図形の外枠（始点・終点 ＋ 経路上にある他の図形・コンテナ）
   // コンテナ等の大きな枠を迂回する際は広めの余白(52px)を確保しつつ、始点・終点を飲み込まないよう自動調整
+/*
   const toRect = (b: BoxBounds) => {
     const isLargeContainer = b.width >= 200 || b.height >= 130
     let topPad = isLargeContainer ? 52 : pad
     let bottomPad = isLargeContainer ? 52 : pad
     let leftPad = isLargeContainer ? 32 : pad
     let rightPad = isLargeContainer ? 32 : pad
+*/
+  const toRect = (b: BoxBounds) => {
+    const isLargeContainer = b.width >= 200 || b.height >= 130
+    const baseObstaclePad = isLargeContainer ? 52 : 18
+    let topPad = baseObstaclePad
+    let bottomPad = baseObstaclePad
+    let leftPad = isLargeContainer ? 32 : 14
+    let rightPad = isLargeContainer ? 32 : 14
 
     // 拡大した余白が始点・終点の座標を飲み込んでルート候補が消えるのを防止
     if (sy < b.y) topPad = Math.min(topPad, Math.max(pad, b.y - sy - 8))

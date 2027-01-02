@@ -349,6 +349,187 @@ function layoutD2Hierarchy(
     if (!layers.has(r)) layers.set(r, [])
     layers.get(r)!.push(n)
   }
+
+  const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
+  const gapMain = 108
+  const gapCross = 42
+
+  // ノード配下のコンテナ入れ子深さ（1重=1, 2重=2...）を再帰的に算出
+  const getContainerDepth = (n: D2NodeAst): number => {
+    if (n.children.size === 0) return 0
+    let maxChildDepth = 0
+    for (const child of n.children.values()) {
+      maxChildDepth = Math.max(maxChildDepth, getContainerDepth(child))
+    }
+    return 1 + maxChildDepth
+  }
+
+  // 横方向レイアウト時、同階層にあるコンテナの最大ネスト数 × 52px だけ外側ノードを下げて高さを揃える
+  const maxContainerDepth =
+    direction === 'right' ? Math.max(0, ...nodes.map(getContainerDepth)) : 0
+  const headerOffsetCross = maxContainerDepth * 52
+
+  // 各行（スロット）の標準サイズを算出し、高さの異なる図形（六角形64px / アイコン84px / ひし形92px）同士でも中心線が一直線に揃うようにする
+  const nonContainerNodes = nodes.filter(n => n.children.size === 0)
+  const standardCrossSize =
+    nonContainerNodes.length > 0
+      ? Math.max(
+          ...nonContainerNodes.map(n =>
+            direction === 'right' ? sizes.get(n.fullId)!.h : sizes.get(n.fullId)!.w,
+          ),
+        )
+      : 0
+
+  const placedItems: LayoutBox[] = []
+  let cursorMain = 0
+  let maxCross = 0
+
+  for (const r of sortedRanks) {
+    const group = layers.get(r)!
+    let layerMaxMain = 0
+    const isContainerRank = group.some(n => n.children.size > 0)
+    let cursorCross = isContainerRank ? 0 : headerOffsetCross
+
+    for (const n of group) {
+      const sz = sizes.get(n.fullId)!
+      const isLeaf = n.children.size === 0
+      const rawCross = direction === 'right' ? sz.h : sz.w
+      const slotCross = isLeaf ? Math.max(standardCrossSize, rawCross) : rawCross
+      const centerPad = isLeaf ? Math.round((slotCross - rawCross) / 2) : 0
+
+      const x = direction === 'right' ? cursorMain : cursorCross + centerPad
+      const y = direction === 'right' ? cursorCross + centerPad : cursorMain
+
+      const safeKey = n.fullId.replace(/[^a-zA-Z0-9_-]/g, '_')
+      const groupPrefix = `grp-${stamp}-${idxCounter.val++}--`
+      const primaryShapeId = `${groupPrefix}${safeKey}`
+
+      placedItems.push({
+        id: n.fullId,
+        x,
+        y,
+        width: sz.w,
+        height: sz.h,
+        node: n,
+        primaryShapeId,
+      })
+
+      if (direction === 'right') {
+        layerMaxMain = Math.max(layerMaxMain, sz.w)
+        cursorCross += slotCross + gapCross
+      } else {
+        layerMaxMain = Math.max(layerMaxMain, sz.h)
+        cursorCross += slotCross + gapCross
+      }
+    }
+
+    maxCross = Math.max(maxCross, Math.max(0, cursorCross - gapCross))
+    cursorMain += layerMaxMain + gapMain
+  }
+
+  const totalW = direction === 'right' ? Math.max(0, cursorMain - gapMain) : maxCross
+  const totalH = direction === 'right' ? maxCross : Math.max(0, cursorMain - gapMain)
+
+  // 4. この階層での相対座標を layoutBoxes に登録（子・孫の絶対座標はルートからトップダウンで確定）
+  for (const item of placedItems) {
+    layoutBoxes.set(item.id, item)
+  }
+
+  return { width: totalW, height: totalH, items: placedItems }
+}
+
+// エッジの依存関係からトポロジカルランク（段数）を計算し、ノード・コンテナの相対座標を自動配置
+function layoutD2Hierarchy___(
+  nodeMap: Map<string, D2NodeAst>,
+  edges: D2EdgeAst[],
+  direction: 'right' | 'down',
+  pickFont: (text: string, family: string, weight: 400 | 700) => string,
+  layoutBoxes: Map<string, LayoutBox>,
+  svgFragments: string[],
+  stamp: string,
+  idxCounter: { val: number },
+): { width: number; height: number; items: LayoutBox[] } {
+  const nodes = [...nodeMap.values()]
+  if (!nodes.length) return { width: 0, height: 0, items: [] }
+
+  // 1. 子コンテナがあれば先に再帰レイアウトして必要サイズを確定
+  const childLayouts = new Map<string, { width: number; height: number; items: LayoutBox[] }>()
+  for (const n of nodes) {
+    if (n.children.size > 0) {
+      const sub = layoutD2Hierarchy(
+        n.children,
+        edges,
+        direction,
+        pickFont,
+        layoutBoxes,
+        svgFragments,
+        stamp,
+        idxCounter,
+      )
+      childLayouts.set(n.fullId, sub)
+    }
+  }
+
+  // 2. 各ノードの標準サイズを決定
+  const sizes = new Map<string, { w: number; h: number }>()
+  for (const n of nodes) {
+    const sub = childLayouts.get(n.fullId)
+    if (sub) {
+      const padX = 36
+      const headerH = 52
+      const padBottom = 32
+      sizes.set(n.fullId, {
+        w: Math.max(240, sub.width + padX * 2),
+        h: Math.max(150, sub.height + headerH + padBottom),
+      })
+    } else if (n.icon || n.shape === 'cloud' || n.shape === 'person' || n.shape === 'queue') {
+      sizes.set(n.fullId, { w: 128, h: 84 })
+    } else if (n.shape === 'circle') {
+      sizes.set(n.fullId, { w: 96, h: 96 })
+    } else if (n.shape === 'diamond') {
+      sizes.set(n.fullId, { w: 144, h: 92 })
+    } else {
+      const labelW = Math.max(132, n.label.length * 11 + 36)
+      sizes.set(n.fullId, { w: labelW, h: 64 })
+    }
+  }
+
+  // 3. エッジ方向に基づくランク（段）割り当て（最長パス法）
+  const idSet = new Set(nodes.map(n => n.fullId))
+  const rank = new Map<string, number>()
+  for (const n of nodes) rank.set(n.fullId, 0)
+
+  // 子孫ノードIDを親コンテナIDへ射影するヘルパー
+  const mapToSibling = (fullId: string): string | null => {
+    if (idSet.has(fullId)) return fullId
+    for (const candidate of idSet) {
+      if (fullId.startsWith(`${candidate}.`)) return candidate
+    }
+    return null
+  }
+
+  for (let iter = 0; iter < nodes.length; iter++) {
+    let updated = false
+    for (const e of edges) {
+      const u = mapToSibling(e.arrow === '<-' ? e.to : e.from)
+      const v = mapToSibling(e.arrow === '<-' ? e.from : e.to)
+      if (!u || !v || u === v) continue
+      const nextRank = (rank.get(u) ?? 0) + 1
+      if (nextRank > (rank.get(v) ?? 0)) {
+        rank.set(v, nextRank)
+        updated = true
+      }
+    }
+    if (!updated) break
+  }
+
+  // ランクごとにグループ化
+  const layers = new Map<number, D2NodeAst[]>()
+  for (const n of nodes) {
+    const r = rank.get(n.fullId) ?? 0
+    if (!layers.has(r)) layers.set(r, [])
+    layers.get(r)!.push(n)
+  }
 /*
   const sortedRanks = [...layers.keys()].sort((a, b) => a - b)
   const gapMain = 84
