@@ -141,11 +141,12 @@ export default function App() {
         <LayerPanel store={store} />
 
         <section class="workspace">
+	{/*
           <div class="workspace-caption">
             <span class="status-dot" />
             <span>SLIDE CANVAS</span>
           </div>
-
+*/}
           <Canvas store={store} />
           {/*
           <div class="canvas-hints">
