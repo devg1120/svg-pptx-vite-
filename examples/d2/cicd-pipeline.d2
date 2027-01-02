@@ -1,0 +1,36 @@
+direction: right
+
+dev: Developer {
+  icon: user
+}
+
+repo: Git Repository {
+  icon: cloud
+}
+
+ci: CI / Build Pipeline {
+  test: Unit & Lint Test {
+    shape: hexagon
+  }
+  build: Image Builder {
+    icon: container
+  }
+  scan: Security Scan {
+    icon: firewall
+  }
+  test -> build: Pass
+  build -> scan: Verify
+}
+
+registry: Container Registry {
+  icon: storage
+}
+
+prod: Production Server {
+  icon: server
+}
+
+dev -> repo: Git Push
+repo -> ci.test: Webhook
+ci.scan -> registry: Push Image
+registry -> prod: Rolling Deploy

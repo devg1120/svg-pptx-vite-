@@ -1,0 +1,36 @@
+direction: right
+
+ingress: Ingress Controller {
+  icon: load-balancer
+}
+
+k8s: EKS Production Cluster {
+  ns_app: App Namespace {
+    style.stroke-dash: 4
+    pod_web: Frontend Pod {
+      icon: container
+    }
+    pod_api: Backend Pod {
+      icon: container
+    }
+    pod_web -> pod_api: Internal HTTP
+  }
+
+  ns_ops: Observability {
+    style.stroke-dash: 4
+    metrics: Metrics Collector {
+      icon: server
+    }
+  }
+
+  ns_app.pod_api -> ns_ops.metrics: Scrape {
+    style.curved: true
+  }
+}
+
+rds: Managed Aurora {
+  icon: database
+}
+
+ingress -> k8s.ns_app.pod_web: TLS
+k8s.ns_app.pod_api -> rds: Connection Pool

@@ -1,0 +1,36 @@
+direction: right
+
+applicant: 申請者 {
+  icon: user
+}
+
+draft: 申請書作成 {
+  shape: round
+}
+
+check: 金額 10万円以上? {
+  shape: diamond
+}
+
+manager: 部門長承認 {
+  shape: round
+  style.fill: "#FEF3C7"
+  style.stroke: "#D97706"
+}
+
+auto: 自動承認 {
+  shape: round
+  style.fill: "#DCFCE7"
+  style.stroke: "#16A34A"
+}
+
+done: 決済完了 {
+  shape: circle
+}
+
+applicant -> draft: 起票
+draft -> check: 提出
+check -> manager: Yes
+check -> auto: No
+manager -> done: 承認済
+auto -> done: 完了

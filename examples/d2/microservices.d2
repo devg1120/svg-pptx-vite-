@@ -1,0 +1,38 @@
+direction: right
+
+mobile: Mobile App {
+  icon: mobile
+}
+
+gw: API Gateway {
+  icon: api-gateway
+}
+
+core: Core Services {
+  order: Order Service {
+    icon: container
+  }
+  cache: Redis Cache {
+    icon: cache
+  }
+  queue: Event Broker {
+    icon: queue
+  }
+  notify: Notification Worker {
+    icon: microservice
+  }
+
+  order <-> cache: Read / Write
+  order -> queue: Publish Event
+  queue -> notify: Subscribe {
+    style.curved: true
+  }
+}
+
+s3: Audit Archive {
+  icon: storage
+}
+
+mobile -> gw: REST API
+gw -> core.order: Route
+core.notify -> s3: Store Log

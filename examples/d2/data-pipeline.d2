@@ -1,0 +1,30 @@
+direction: right
+
+docs: 社内ドキュメント {
+  icon: storage
+}
+
+etl: Ingestion Pipeline {
+  style.stroke-dash: 4
+  parser: Document Parser {
+    icon: microservice
+  }
+  embed: Embedding Model {
+    icon: ai-llm
+  }
+  parser -> embed: Chunks
+}
+
+vectordb: Vector Database {
+  icon: database
+}
+
+chat: AI Chat UI {
+  icon: browser
+}
+
+docs -> etl.parser: Batch Load
+etl.embed -> vectordb: Upsert Vectors
+chat <-> vectordb: Similarity Search {
+  style.curved: false
+}

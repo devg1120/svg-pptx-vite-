@@ -1,0 +1,32 @@
+direction: right
+
+dns: Global DNS / CDN {
+  icon: network
+}
+
+primary: Primary Region (Tokyo) {
+  p_app: Active Server {
+    icon: server
+  }
+  p_db: Primary DB {
+    icon: database
+  }
+  p_app -> p_db: Read / Write
+}
+
+secondary: Standby Region (Osaka) {
+  style.stroke-dash: 4
+  s_app: Warm Standby {
+    icon: server
+  }
+  s_db: Replica DB {
+    icon: database
+  }
+  s_app -> s_db: Read Only
+}
+
+dns -> primary.p_app: Normal Traffic
+dns -> secondary.s_app: Failover {
+  style.curved: false
+}
+primary.p_db -> secondary.s_db: Async Replication
